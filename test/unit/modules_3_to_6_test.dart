@@ -603,11 +603,14 @@ void main() {
 
     test('Saves valid attendance record and prepends to history', () async {
       final notifier = container.read(attendanceStateProvider.notifier);
+      await notifier.setBookingId('bk-7821');
       notifier.setStatus('PRESENT');
       notifier.setNotes('On time shift');
       notifier.setDate(DateTime.now());
 
-      final success = await notifier.saveAttendance();
+      final success = await notifier.saveAttendance(
+        bookingReference: '#BK-7821',
+      );
       expect(success, true);
       final state = container.read(attendanceStateProvider);
       expect(state.saveSuccess, true);

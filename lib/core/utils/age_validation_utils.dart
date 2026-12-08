@@ -43,7 +43,8 @@ class AgeValidationUtils {
     int targetDay = ref.day;
 
     if (targetMonth == DateTime.february && targetDay == 29) {
-      final isLeapYear = (targetYear % 4 == 0 &&
+      final isLeapYear =
+          (targetYear % 4 == 0 &&
           (targetYear % 100 != 0 || targetYear % 400 == 0));
       if (!isLeapYear) {
         targetDay = 28;
@@ -105,7 +106,31 @@ class AgeValidationUtils {
     if (dobString == null || dobString.trim().isEmpty) {
       return isRequired ? missingDobErrorMessage : null;
     }
-    final parsed = DateTime.tryParse(dobString.trim());
+    final trimmed = dobString.trim();
+    final isoDateMatch = RegExp(
+      r'^(\d{4})-(\d{2})-(\d{2})',
+    ).firstMatch(trimmed);
+    if (isoDateMatch != null) {
+      final year = int.tryParse(isoDateMatch.group(1)!);
+      final month = int.tryParse(isoDateMatch.group(2)!);
+      final day = int.tryParse(isoDateMatch.group(3)!);
+      if (year == null ||
+          month == null ||
+          day == null ||
+          month < 1 ||
+          month > 12 ||
+          day < 1 ||
+          day > 31) {
+        return invalidDateErrorMessage;
+      }
+      final candidate = DateTime(year, month, day);
+      if (candidate.year != year ||
+          candidate.month != month ||
+          candidate.day != day) {
+        return invalidDateErrorMessage;
+      }
+    }
+    final parsed = DateTime.tryParse(trimmed);
     if (parsed == null) {
       return invalidDateErrorMessage;
     }

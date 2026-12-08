@@ -7,7 +7,8 @@ class WorkerBankAccountModel {
   final String bankName;
   final String accountNumberMasked;
   final String ifscCode;
-  final String verificationStatus; // 'UNVERIFIED', 'PENDING', 'VERIFIED', 'REJECTED'
+  final String
+  verificationStatus; // 'UNKNOWN', 'UNVERIFIED', 'PENDING', 'VERIFIED', 'REJECTED'
   final bool isPrimary;
   final String? createdAt;
   final String? updatedAt;
@@ -18,7 +19,7 @@ class WorkerBankAccountModel {
     required this.bankName,
     required this.accountNumberMasked,
     required this.ifscCode,
-    this.verificationStatus = 'PENDING',
+    this.verificationStatus = 'UNKNOWN',
     this.isPrimary = false,
     this.createdAt,
     this.updatedAt,
@@ -27,16 +28,23 @@ class WorkerBankAccountModel {
   bool get isVerified => verificationStatus.toUpperCase() == 'VERIFIED';
   bool get isPending => verificationStatus.toUpperCase() == 'PENDING';
   bool get isRejected => verificationStatus.toUpperCase() == 'REJECTED';
+  bool get isVerificationUnknown =>
+      verificationStatus.trim().isEmpty ||
+      verificationStatus.toUpperCase() == 'UNKNOWN';
 
   factory WorkerBankAccountModel.fromJson(Map<String, dynamic> json) {
     return WorkerBankAccountModel(
       id: json['id'] as String? ?? '',
       accountHolderName: json['accountHolderName'] as String? ?? '',
       bankName: json['bankName'] as String? ?? '',
-      accountNumberMasked: json['accountNumberMasked'] as String? ??
+      accountNumberMasked:
+          json['accountNumberMasked'] as String? ??
           (json['maskedAccountNumber'] as String? ?? '••••••••'),
       ifscCode: (json['ifscCode'] as String? ?? '').toUpperCase(),
-      verificationStatus: (json['verificationStatus'] as String? ?? 'PENDING').toUpperCase(),
+      verificationStatus:
+          ((json['verificationStatus'] as String?)?.trim().isNotEmpty == true)
+          ? (json['verificationStatus'] as String).trim().toUpperCase()
+          : 'UNKNOWN',
       isPrimary: (json['isPrimary'] as bool?) ?? false,
       createdAt: json['createdAt'] as String?,
       updatedAt: json['updatedAt'] as String?,
@@ -122,11 +130,11 @@ class UpdateWorkerBankAccountDto {
   });
 
   Map<String, dynamic> toJson() => {
-    if (accountHolderName != null) 'accountHolderName': accountHolderName!.trim(),
+    if (accountHolderName != null)
+      'accountHolderName': accountHolderName!.trim(),
     if (bankName != null) 'bankName': bankName!.trim(),
     if (accountNumber != null) 'accountNumber': accountNumber!.trim(),
     if (ifscCode != null) 'ifscCode': ifscCode!.trim().toUpperCase(),
     if (isPrimary != null) 'isPrimary': isPrimary,
   };
 }
-

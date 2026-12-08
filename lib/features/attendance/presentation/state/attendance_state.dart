@@ -68,6 +68,7 @@ class AttendanceState {
     String? actionSuccess,
     List<AttendanceRecordModel>? history,
     String? selectedStatus,
+    bool clearSelectedStatus = false,
     DateTime? selectedDate,
     String? notes,
     Map<String, String>? fieldErrors,
@@ -86,7 +87,9 @@ class AttendanceState {
           ? null
           : (actionSuccess ?? this.actionSuccess),
       history: history ?? this.history,
-      selectedStatus: selectedStatus ?? this.selectedStatus,
+      selectedStatus: clearSelectedStatus
+          ? null
+          : (selectedStatus ?? this.selectedStatus),
       selectedDate: selectedDate ?? this.selectedDate,
       notes: notes ?? this.notes,
       fieldErrors: fieldErrors ?? this.fieldErrors,
@@ -96,7 +99,7 @@ class AttendanceState {
 }
 
 class AttendanceNotifier extends Notifier<AttendanceState> {
-  String _bookingId = 'bk-7821';
+  String _bookingId = '';
 
   @override
   AttendanceState build() {
@@ -104,12 +107,25 @@ class AttendanceNotifier extends Notifier<AttendanceState> {
   }
 
   Future<void> setBookingId(String bookingId) async {
-    _bookingId = bookingId;
-    await loadHistory(bookingId);
+    final normalized = bookingId.trim();
+    if (_bookingId != normalized) {
+      _bookingId = normalized;
+      state = state.copyWith(history: const [], clearActionMessages: true);
+    }
+    if (_bookingId.isEmpty) return;
+    await loadHistory(_bookingId);
   }
 
   Future<void> loadHistory([String? bookingId]) async {
-    final bId = bookingId ?? _bookingId;
+    final bId = (bookingId ?? _bookingId).trim();
+    if (bId.isEmpty) {
+      state = state.copyWith(
+        isLoading: false,
+        history: const [],
+        clearActionMessages: true,
+      );
+      return;
+    }
     state = state.copyWith(isLoading: true, clearActionMessages: true);
     final repo = ref.read(attendanceRepositoryProvider);
     try {
@@ -118,6 +134,7 @@ class AttendanceNotifier extends Notifier<AttendanceState> {
     } catch (_) {
       state = state.copyWith(
         isLoading: false,
+        history: const [],
         errorMessage: 'Unable to load attendance records.',
       );
     }
@@ -202,7 +219,13 @@ class AttendanceNotifier extends Notifier<AttendanceState> {
     return errors.isEmpty;
   }
 
-  Future<bool> saveAttendance({String bookingReference = '#BK-7821'}) async {
+  Future<bool> saveAttendance({String bookingReference = ''}) async {
+    if (_bookingId.trim().isEmpty) {
+      state = state.copyWith(
+        errorMessage: 'No booking selected for attendance.',
+      );
+      return false;
+    }
     if (!validateAll()) {
       return false;
     }
@@ -235,7 +258,7 @@ class AttendanceNotifier extends Notifier<AttendanceState> {
           saveSuccess: true,
           actionSuccess: 'Attendance recorded successfully.',
           notes: '',
-          selectedStatus: null,
+          clearSelectedStatus: true,
           fieldErrors: {},
         );
         return true;
@@ -251,10 +274,7 @@ class AttendanceNotifier extends Notifier<AttendanceState> {
       if (e is Failure && e.message.isNotEmpty) {
         userMessage = e.message;
       }
-      state = state.copyWith(
-        isSaving: false,
-        errorMessage: userMessage,
-      );
+      state = state.copyWith(isSaving: false, errorMessage: userMessage);
     }
     return false;
   }
@@ -282,11 +302,15 @@ class AttendanceNotifier extends Notifier<AttendanceState> {
     try {
       final latestHistory = await repo.getAttendanceHistory(bookingId);
       final now = DateTime.now();
-      final todayRec = latestHistory.where((r) =>
-          r.bookingId == bookingId &&
-          r.date.year == now.year &&
-          r.date.month == now.month &&
-          r.date.day == now.day).firstOrNull;
+      final todayRec = latestHistory
+          .where(
+            (r) =>
+                r.bookingId == bookingId &&
+                r.date.year == now.year &&
+                r.date.month == now.month &&
+                r.date.day == now.day,
+          )
+          .firstOrNull;
 
       if (todayRec != null && todayRec.isCheckedIn) {
         state = state.copyWith(
@@ -309,11 +333,13 @@ class AttendanceNotifier extends Notifier<AttendanceState> {
       final updatedList = List<AttendanceRecordModel>.from(list);
       if (rec != null) {
         final now = rec.date;
-        final idx = updatedList.indexWhere((e) =>
-            e.bookingId == bookingId &&
-            e.date.year == now.year &&
-            e.date.month == now.month &&
-            e.date.day == now.day);
+        final idx = updatedList.indexWhere(
+          (e) =>
+              e.bookingId == bookingId &&
+              e.date.year == now.year &&
+              e.date.month == now.month &&
+              e.date.day == now.day,
+        );
         if (idx >= 0) {
           updatedList[idx] = rec;
         } else {
@@ -338,8 +364,7 @@ class AttendanceNotifier extends Notifier<AttendanceState> {
           userMessage =
               'Attendance or check-in has already been recorded for today.';
         } else if (e.code == 'BOOKING_NOT_ACTIVE' ||
-            (e.statusCode == 409 &&
-                e.message.contains('BOOKING_NOT_ACTIVE'))) {
+            (e.statusCode == 409 && e.message.contains('BOOKING_NOT_ACTIVE'))) {
           userMessage = 'This booking is not active yet.';
         } else if (e.statusCode == 404) {
           userMessage = 'Booking not found or not assigned to you.';
@@ -389,11 +414,15 @@ class AttendanceNotifier extends Notifier<AttendanceState> {
     try {
       final latestHistory = await repo.getAttendanceHistory(bookingId);
       final now = DateTime.now();
-      final todayRec = latestHistory.where((r) =>
-          r.bookingId == bookingId &&
-          r.date.year == now.year &&
-          r.date.month == now.month &&
-          r.date.day == now.day).firstOrNull;
+      final todayRec = latestHistory
+          .where(
+            (r) =>
+                r.bookingId == bookingId &&
+                r.date.year == now.year &&
+                r.date.month == now.month &&
+                r.date.day == now.day,
+          )
+          .firstOrNull;
 
       if (todayRec != null && todayRec.isCheckedOut) {
         try {
@@ -419,11 +448,13 @@ class AttendanceNotifier extends Notifier<AttendanceState> {
       final updatedList = List<AttendanceRecordModel>.from(list);
       if (rec != null) {
         final now = rec.date;
-        final idx = updatedList.indexWhere((e) =>
-            e.bookingId == bookingId &&
-            e.date.year == now.year &&
-            e.date.month == now.month &&
-            e.date.day == now.day);
+        final idx = updatedList.indexWhere(
+          (e) =>
+              e.bookingId == bookingId &&
+              e.date.year == now.year &&
+              e.date.month == now.month &&
+              e.date.day == now.day,
+        );
         if (idx >= 0) {
           updatedList[idx] = rec;
         } else {
@@ -446,12 +477,10 @@ class AttendanceNotifier extends Notifier<AttendanceState> {
       String userMessage = 'Check-out failed. Please verify check-in status.';
       if (e is Failure) {
         if (e.code == 'CHECK_IN_REQUIRED' ||
-            (e.statusCode == 409 &&
-                e.message.contains('CHECK_IN_REQUIRED'))) {
+            (e.statusCode == 409 && e.message.contains('CHECK_IN_REQUIRED'))) {
           userMessage = 'Check-in is required before checking out.';
         } else if (e.code == 'BOOKING_NOT_ACTIVE' ||
-            (e.statusCode == 409 &&
-                e.message.contains('BOOKING_NOT_ACTIVE'))) {
+            (e.statusCode == 409 && e.message.contains('BOOKING_NOT_ACTIVE'))) {
           userMessage = 'This booking is not active yet.';
         } else if (e.statusCode == 404) {
           userMessage = 'Booking not found.';

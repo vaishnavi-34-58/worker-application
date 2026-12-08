@@ -284,7 +284,7 @@ class _RatingsReceivedScreenState extends ConsumerState<RatingsReceivedScreen> {
                                 'locality': 'Hyderabad',
                                 'roleTitle': item.categoryName,
                                 'bookingReference': item.bookingReference,
-                                'rating': item.score.toInt(),
+                                'rating': item.score?.toInt(),
                                 'date': item.date,
                                 'comment':
                                     item.remark ?? 'Great customer experience.',
@@ -423,11 +423,13 @@ class _RatingsReceivedScreenState extends ConsumerState<RatingsReceivedScreen> {
             Row(
               children: [
                 Text(
-                  '${item.score.toStringAsFixed(1)} ★',
-                  style: const TextStyle(
-                    fontSize: 28,
+                  item.formattedScore,
+                  style: TextStyle(
+                    fontSize: item.hasScore ? 28 : 18,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFFD97706),
+                    color: item.hasScore
+                        ? const Color(0xFFD97706)
+                        : AppColors.textMuted,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -542,27 +544,27 @@ class _RatingSummaryCard extends StatelessWidget {
     final int c5 = hasSummaryDist
         ? summary.fiveStarCount
         : (canDeriveFromReviews
-              ? reviews.where((r) => r.score.round() == 5).length
+              ? reviews.where((r) => r.score?.round() == 5).length
               : 0);
     final int c4 = hasSummaryDist
         ? summary.fourStarCount
         : (canDeriveFromReviews
-              ? reviews.where((r) => r.score.round() == 4).length
+              ? reviews.where((r) => r.score?.round() == 4).length
               : 0);
     final int c3 = hasSummaryDist
         ? summary.threeStarCount
         : (canDeriveFromReviews
-              ? reviews.where((r) => r.score.round() == 3).length
+              ? reviews.where((r) => r.score?.round() == 3).length
               : 0);
     final int c2 = hasSummaryDist
         ? summary.twoStarCount
         : (canDeriveFromReviews
-              ? reviews.where((r) => r.score.round() == 2).length
+              ? reviews.where((r) => r.score?.round() == 2).length
               : 0);
     final int c1 = hasSummaryDist
         ? summary.oneStarCount
         : (canDeriveFromReviews
-              ? reviews.where((r) => r.score.round() == 1).length
+              ? reviews.where((r) => r.score?.round() == 1).length
               : 0);
     final showBreakdownBars =
         hasSummaryDist || canDeriveFromReviews || summary.totalReviews == 0;
@@ -906,18 +908,28 @@ class _RatingCard extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                Row(
-                  children: List.generate(
-                    5,
-                    (i) => Icon(
-                      i < rating.score.round()
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      size: 16,
-                      color: const Color(0xFFD97706),
+                if (rating.score != null)
+                  Row(
+                    children: List.generate(
+                      5,
+                      (i) => Icon(
+                        i < rating.score!.round()
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        size: 16,
+                        color: const Color(0xFFD97706),
+                      ),
+                    ),
+                  )
+                else
+                  const Text(
+                    'Not rated',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textMuted,
                     ),
                   ),
-                ),
                 const SizedBox(width: 8),
                 Text(
                   rating.customerAlias,
@@ -953,7 +965,7 @@ class _MetricRow extends StatelessWidget {
   const _MetricRow({required this.label, required this.score});
 
   final String label;
-  final double score;
+  final double? score;
 
   @override
   Widget build(BuildContext context) {
@@ -972,17 +984,20 @@ class _MetricRow extends StatelessWidget {
           Row(
             children: [
               Text(
-                score.toStringAsFixed(1),
-                style: const TextStyle(
+                score != null ? score!.toStringAsFixed(1) : '—',
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
+                  color: score != null ? Colors.black : AppColors.textMuted,
                 ),
               ),
               const SizedBox(width: 2),
-              const Icon(
+              Icon(
                 Icons.star_rounded,
                 size: 14,
-                color: Color(0xFFD97706),
+                color: score != null
+                    ? const Color(0xFFD97706)
+                    : AppColors.textMuted,
               ),
             ],
           ),

@@ -49,9 +49,10 @@ class NotificationsState {
           .toList();
     }
     if (selectedFilter == 'Support') {
-      return notifications
-          .where((n) => n.category.contains('SUPPORT'))
-          .toList();
+      return notifications.where((n) {
+        final upperCat = n.category.toUpperCase();
+        return upperCat.contains('SUPPORT') || upperCat.contains('TICKET');
+      }).toList();
     }
     final upper = selectedFilter.toUpperCase();
     return notifications
@@ -147,20 +148,23 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
   }
 
   Future<void> markAsRead(String id) async {
-    final wasUnread = state.notifications.any((n) => n.id == id && !n.isRead);
-    final updated = state.notifications.map((n) {
+    final prevNotifications = state.notifications;
+    final prevCount = state.serverUnreadCount;
+    final wasUnread = prevNotifications.any((n) => n.id == id && !n.isRead);
+    final updated = prevNotifications.map((n) {
       if (n.id == id) return n.copyWith(isRead: true);
       return n;
     }).toList();
 
-    final newCount =
-        wasUnread &&
-            state.serverUnreadCount != null &&
-            state.serverUnreadCount! > 0
-        ? state.serverUnreadCount! - 1
-        : state.serverUnreadCount ?? 0;
+    final newCount = wasUnread && prevCount != null && prevCount > 0
+        ? prevCount - 1
+        : prevCount ?? updated.where((n) => !n.isRead).length;
 
-    state = state.copyWith(notifications: updated, serverUnreadCount: newCount);
+    state = state.copyWith(
+      notifications: updated,
+      serverUnreadCount: newCount,
+      clearErrors: true,
+    );
 
     final repo = ref.read(notificationsRepositoryProvider);
     try {
@@ -170,6 +174,15 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
       ]);
     } catch (e) {
       developer.log('Error syncing markAsRead: $e', name: 'Notifications');
+      if (!ref.mounted) return;
+      state = NotificationsState(
+        notifications: prevNotifications,
+        isLoading: state.isLoading,
+        isRefreshing: state.isRefreshing,
+        errorMessage: 'Unable to mark notification as read. Please retry.',
+        serverUnreadCount: prevCount,
+        selectedFilter: state.selectedFilter,
+      );
     }
   }
 
@@ -194,15 +207,15 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
   }
 
   void addNotification(NotificationItemModel item) {
-    final newCount = (state.serverUnreadCount ?? 0) + 1;
     // Check if notification already exists in list to avoid duplicates
     final exists = state.notifications.any((n) => n.id == item.id);
-    if (!exists) {
-      state = state.copyWith(
-        notifications: [item, ...state.notifications],
-        serverUnreadCount: newCount,
-      );
-    }
+    if (exists) return;
+
+    final nextCount = item.isRead ? state.unreadCount : state.unreadCount + 1;
+    state = state.copyWith(
+      notifications: [item, ...state.notifications],
+      serverUnreadCount: nextCount,
+    );
   }
 
   void reset() {

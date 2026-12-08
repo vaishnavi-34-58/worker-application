@@ -1,32 +1,43 @@
 class RatingItemModel {
   const RatingItemModel({
     required this.id,
-    required this.score,
+    this.score,
     required this.date,
     required this.bookingReference,
     required this.categoryName,
     required this.customerAlias,
     this.remark,
-    this.punctualityRating = 5.0,
-    this.hygieneRating = 5.0,
-    this.qualityRating = 5.0,
+    this.punctualityRating,
+    this.hygieneRating,
+    this.qualityRating,
   });
 
   final String id;
-  final double score;
+  final double? score;
   final String date;
   final String bookingReference;
   final String categoryName;
   final String customerAlias;
   final String? remark;
-  final double punctualityRating;
-  final double hygieneRating;
-  final double qualityRating;
+  final double? punctualityRating;
+  final double? hygieneRating;
+  final double? qualityRating;
+
+  bool get hasScore => score != null;
+
+  String get formattedScore =>
+      score != null ? '${score!.toStringAsFixed(1)} ★' : 'Not rated';
 
   factory RatingItemModel.fromJson(Map<String, dynamic> json) {
+    final rawScore = json['score'] ?? json['rating'];
+    final rawPunctuality = json['punctualityRating'] ?? json['punctuality'];
+    final rawHygiene = json['hygieneRating'] ?? json['hygiene'];
+    final rawQuality = json['qualityRating'] ?? json['quality'];
     return RatingItemModel(
       id: json['id']?.toString() ?? '',
-      score: (json['score'] ?? json['rating'] ?? 5.0).toDouble(),
+      score: rawScore is num
+          ? rawScore.toDouble()
+          : double.tryParse(rawScore?.toString() ?? ''),
       date: json['date']?.toString() ?? json['createdAt']?.toString() ?? '',
       bookingReference:
           json['bookingReference']?.toString() ??
@@ -45,12 +56,15 @@ class RatingItemModel {
           json['review']?.toString() ??
           json['comment']?.toString() ??
           json['feedback']?.toString(),
-      punctualityRating:
-          (json['punctualityRating'] ?? json['punctuality'] ?? 5.0).toDouble(),
-      hygieneRating: (json['hygieneRating'] ?? json['hygiene'] ?? 5.0)
-          .toDouble(),
-      qualityRating: (json['qualityRating'] ?? json['quality'] ?? 5.0)
-          .toDouble(),
+      punctualityRating: rawPunctuality is num
+          ? rawPunctuality.toDouble()
+          : double.tryParse(rawPunctuality?.toString() ?? ''),
+      hygieneRating: rawHygiene is num
+          ? rawHygiene.toDouble()
+          : double.tryParse(rawHygiene?.toString() ?? ''),
+      qualityRating: rawQuality is num
+          ? rawQuality.toDouble()
+          : double.tryParse(rawQuality?.toString() ?? ''),
     );
   }
 

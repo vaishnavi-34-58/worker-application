@@ -190,23 +190,11 @@ class OnboardingRepositoryImpl
 
   @override
   Future<void> updateRoles(List<String> categoryIds) async {
-    try {
-      await apiClient.put(
-        '/api/v1/workers/me/categories',
-        body: {'categoryIds': categoryIds},
-        requiresAuth: true,
-      );
-    } catch (e) {
-      debugPrint(
-        '[ONBOARDING] Primary updateRoles failed ($e), attempting fallback to categories key...',
-      );
-      // Fallback: If backend schema expects 'categories'
-      await apiClient.put(
-        '/api/v1/workers/me/categories',
-        body: {'categories': categoryIds},
-        requiresAuth: true,
-      );
-    }
+    await apiClient.put(
+      '/api/v1/workers/me/categories',
+      body: {'categoryIds': categoryIds},
+      requiresAuth: true,
+    );
   }
 
   @override
@@ -262,47 +250,11 @@ class OnboardingRepositoryImpl
       body['timeWindows'] = timeWindows;
     }
 
-    try {
-      await apiClient.patch(
-        '/api/v1/workers/me/availability',
-        body: body,
-        requiresAuth: true,
-      );
-    } on ValidationFailure catch (e) {
-      if (e.statusCode == 422 ||
-          (e.code ?? '').toUpperCase() == 'ENGAGEMENT_NOT_OFFERED') {
-        rethrow;
-      }
-      if (body.containsKey('areaIds')) {
-        final fallbackBody = Map<String, dynamic>.from(body)
-          ..remove('areaIds')
-          ..['areas'] = areaIds;
-        await apiClient.patch(
-          '/api/v1/workers/me/availability',
-          body: fallbackBody,
-          requiresAuth: true,
-        );
-      } else {
-        rethrow;
-      }
-    } catch (e) {
-      debugPrint(
-        '[ONBOARDING] Primary updateAvailability failed ($e), attempting fallback...',
-      );
-      // Fallback: If backend schema expects 'areas' instead of 'areaIds'
-      if (body.containsKey('areaIds')) {
-        final fallbackBody = Map<String, dynamic>.from(body)
-          ..remove('areaIds')
-          ..['areas'] = areaIds;
-        await apiClient.patch(
-          '/api/v1/workers/me/availability',
-          body: fallbackBody,
-          requiresAuth: true,
-        );
-      } else {
-        rethrow;
-      }
-    }
+    await apiClient.patch(
+      '/api/v1/workers/me/availability',
+      body: body,
+      requiresAuth: true,
+    );
   }
 
   @override
@@ -316,8 +268,10 @@ class OnboardingRepositoryImpl
         body: {'contentType': contentType, 'sizeBytes': sizeBytes},
         requiresAuth: true,
       );
-      final map = res as Map<String, dynamic>;
-      final upload = (map['upload'] as Map<String, dynamic>?) ?? map;
+      final map = ApiClient.expectJsonMap(res, context: 'photo upload request');
+      final upload = (map['upload'] is Map<String, dynamic>)
+          ? map['upload'] as Map<String, dynamic>
+          : map;
       return DocumentUploadInstructionModel(
         documentId: (map['photoId'] ?? map['id'] ?? map['documentId'] ?? '')
             .toString(),
@@ -326,7 +280,7 @@ class OnboardingRepositoryImpl
         httpMethod: (upload['method'] ?? upload['httpMethod'] ?? 'PUT')
             .toString(),
         contentType: (upload['contentType'] ?? contentType).toString(),
-        maxBytes: (upload['maxBytes'] ?? sizeBytes) as int,
+        maxBytes: ((upload['maxBytes'] ?? sizeBytes) as num).toInt(),
       );
     } on NotFoundFailure catch (e) {
       if (e.code == 'WORKER_PROFILE_NOT_FOUND' ||
@@ -338,8 +292,13 @@ class OnboardingRepositoryImpl
           body: {'contentType': contentType, 'sizeBytes': sizeBytes},
           requiresAuth: true,
         );
-        final map = res as Map<String, dynamic>;
-        final upload = (map['upload'] as Map<String, dynamic>?) ?? map;
+        final map = ApiClient.expectJsonMap(
+          res,
+          context: 'photo upload request',
+        );
+        final upload = (map['upload'] is Map<String, dynamic>)
+            ? map['upload'] as Map<String, dynamic>
+            : map;
         return DocumentUploadInstructionModel(
           documentId: (map['photoId'] ?? map['id'] ?? map['documentId'] ?? '')
               .toString(),
@@ -348,7 +307,7 @@ class OnboardingRepositoryImpl
           httpMethod: (upload['method'] ?? upload['httpMethod'] ?? 'PUT')
               .toString(),
           contentType: (upload['contentType'] ?? contentType).toString(),
-          maxBytes: (upload['maxBytes'] ?? sizeBytes) as int,
+          maxBytes: ((upload['maxBytes'] ?? sizeBytes) as num).toInt(),
         );
       }
       rethrow;
@@ -405,7 +364,7 @@ class OnboardingRepositoryImpl
       );
       sw.stop();
       final model = DocumentUploadInstructionModel.fromJson(
-        res as Map<String, dynamic>,
+        ApiClient.expectJsonMap(res, context: 'document upload request'),
       );
       DocumentUploadDiagnostics.instance.logStage(
         UploadDiagnosticStage.UPLOAD_URL_REQUEST_SUCCESS,
@@ -433,7 +392,7 @@ class OnboardingRepositoryImpl
         );
         sw.stop();
         final model = DocumentUploadInstructionModel.fromJson(
-          res as Map<String, dynamic>,
+          ApiClient.expectJsonMap(res, context: 'document upload request'),
         );
         DocumentUploadDiagnostics.instance.logStage(
           UploadDiagnosticStage.UPLOAD_URL_REQUEST_SUCCESS,
@@ -465,7 +424,7 @@ class OnboardingRepositoryImpl
         );
         sw.stop();
         final model = DocumentUploadInstructionModel.fromJson(
-          res as Map<String, dynamic>,
+          ApiClient.expectJsonMap(res, context: 'document upload request'),
         );
         DocumentUploadDiagnostics.instance.logStage(
           UploadDiagnosticStage.UPLOAD_URL_REQUEST_SUCCESS,
@@ -787,7 +746,9 @@ class OnboardingRepositoryImpl
       '/api/v1/workers/me/verification',
       requiresAuth: true,
     );
-    return VerificationStatusModel.fromJson(res as Map<String, dynamic>);
+    return VerificationStatusModel.fromJson(
+      ApiClient.expectJsonMap(res, context: 'verification status'),
+    );
   }
 
   @override
@@ -808,7 +769,9 @@ class OnboardingRepositoryImpl
         body: body,
         requiresAuth: true,
       );
-      return WorkerProfileModel.fromJson(res as Map<String, dynamic>);
+      return WorkerProfileModel.fromJson(
+        ApiClient.expectJsonMap(res, context: 'criminal declaration'),
+      );
     } on NotFoundFailure catch (e) {
       if (e.code == 'WORKER_PROFILE_NOT_FOUND' ||
           e.message.toLowerCase().contains('profile') ||
@@ -819,7 +782,9 @@ class OnboardingRepositoryImpl
           body: body,
           requiresAuth: true,
         );
-        return WorkerProfileModel.fromJson(res as Map<String, dynamic>);
+        return WorkerProfileModel.fromJson(
+          ApiClient.expectJsonMap(res, context: 'criminal declaration'),
+        );
       }
       rethrow;
     }

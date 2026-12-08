@@ -101,14 +101,33 @@ class SupportRepositoryImpl implements SupportRepository {
     return _defaultCategories;
   }
 
+  static String? _mapStatusFilter(String? statusFilter) {
+    if (statusFilter == null) return null;
+    final clean = statusFilter.trim();
+    if (clean.isEmpty || clean.toLowerCase() == 'all') return null;
+    switch (clean.toUpperCase()) {
+      case 'OPEN':
+        return 'OPEN';
+      case 'PENDING':
+      case 'IN_PROGRESS':
+        return 'IN_PROGRESS';
+      case 'ESCALATED':
+        return 'ESCALATED';
+      case 'RESOLVED':
+      case 'CLOSED':
+        return 'CLOSED';
+      default:
+        return clean.toUpperCase();
+    }
+  }
+
   @override
   Future<List<SupportTicketModel>> getTickets({String? statusFilter}) async {
+    final mappedStatus = _mapStatusFilter(statusFilter);
     try {
       final response = await apiClient.get(
         '/api/v1/support/tickets',
-        queryParams: statusFilter != null && statusFilter != 'All'
-            ? {'status': statusFilter}
-            : null,
+        queryParams: mappedStatus != null ? {'status': mappedStatus} : null,
       );
 
       if (response != null && response is Map<String, dynamic>) {
@@ -178,14 +197,12 @@ class SupportRepositoryImpl implements SupportRepository {
               : sanitizedSubject)
         : null;
 
-    // Resolve both categoryId (UUID) and category code for backend compatibility
+    // Resolve categoryId (UUID or code) cleanly against documented contract
     String categoryId = category;
-    String categoryCode = category;
     final allCats = _categoriesCache ?? _defaultCategories;
     for (final c in allCats) {
       if (c.id == category || c.code == category) {
         categoryId = c.id;
-        categoryCode = c.code;
         break;
       }
     }
@@ -195,15 +212,10 @@ class SupportRepositoryImpl implements SupportRepository {
 
     final payload = <String, dynamic>{
       'categoryId': categoryId,
-      'category': categoryCode,
       'description': description.trim(),
       if (trimmedSubject != null && trimmedSubject.isNotEmpty)
         'subject': trimmedSubject,
       if (hasValidBookingUuid) 'bookingId': trimmedBooking,
-      if (trimmedBooking != null &&
-          trimmedBooking.isNotEmpty &&
-          !hasValidBookingUuid)
-        'bookingReference': trimmedBooking,
     };
 
     final response = await apiClient.post(
@@ -214,7 +226,7 @@ class SupportRepositoryImpl implements SupportRepository {
     if (response != null && response is Map<String, dynamic>) {
       final data = response['data'] ?? response;
       final newTicket = SupportTicketModel.fromJson(
-        data as Map<String, dynamic>,
+        ApiClient.expectJsonMap(data, context: 'support ticket creation'),
       );
       _ticketsCache.insert(0, newTicket);
       return newTicket;

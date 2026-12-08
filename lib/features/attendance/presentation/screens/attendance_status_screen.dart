@@ -1048,16 +1048,22 @@ class _AttendanceStatusScreenState
                       return ListTile(
                         dense: true,
                         leading: Icon(
-                          rec.status == 'PRESENT'
-                              ? Icons.check_circle_rounded
-                              : Icons.schedule_rounded,
-                          color: rec.status == 'PRESENT'
-                              ? AppColors.success
-                              : AppColors.warning,
+                          !rec.hasKnownStatus
+                              ? Icons.help_outline_rounded
+                              : (rec.status == 'PRESENT'
+                                    ? Icons.check_circle_rounded
+                                    : Icons.schedule_rounded),
+                          color: !rec.hasKnownStatus
+                              ? AppColors.textMuted
+                              : (rec.status == 'PRESENT'
+                                    ? AppColors.success
+                                    : AppColors.warning),
                           size: 18,
                         ),
                         title: Text(
-                          rec.status.toDisplayLabel(),
+                          rec.hasKnownStatus
+                              ? rec.status.toDisplayLabel()
+                              : 'Status Unknown',
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,

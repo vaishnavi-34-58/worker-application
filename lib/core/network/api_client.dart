@@ -7,6 +7,26 @@ import 'package:sevanest_worker_app/core/config/app_config.dart';
 import 'package:sevanest_worker_app/core/errors/failures.dart';
 import 'package:sevanest_worker_app/core/security/token_storage.dart';
 
+class _TokenRefreshOutcome {
+  const _TokenRefreshOutcome.refreshed()
+    : refreshed = true,
+      isUnauthorized = false,
+      failure = null;
+
+  const _TokenRefreshOutcome.unauthorized()
+    : refreshed = false,
+      isUnauthorized = true,
+      failure = const UnauthorizedFailure();
+
+  const _TokenRefreshOutcome.transient(Failure this.failure)
+    : refreshed = false,
+      isUnauthorized = false;
+
+  final bool refreshed;
+  final bool isUnauthorized;
+  final Failure? failure;
+}
+
 class ApiClient {
   ApiClient({required this.tokenStorage, http.Client? httpClient})
     : _httpClient = httpClient ?? http.Client();
@@ -14,7 +34,32 @@ class ApiClient {
   final TokenStorage tokenStorage;
   final http.Client _httpClient;
 
-  Future<bool>? _refreshFuture;
+  Future<_TokenRefreshOutcome>? _refreshFuture;
+  int _idempotencySeq = 0;
+
+  String _nextIdempotencyKey() {
+    _idempotencySeq++;
+    return 'seva-${DateTime.now().microsecondsSinceEpoch}-$_idempotencySeq';
+  }
+
+  /// Validates that a decoded API payload is a JSON object map rather than a
+  /// raw String or primitive, throwing a typed [ServerFailure] instead of a
+  /// raw Dart `_TypeError`.
+  static Map<String, dynamic> expectJsonMap(
+    dynamic value, {
+    String context = 'response',
+  }) {
+    if (value is Map<String, dynamic>) {
+      return value;
+    }
+    if (value is Map) {
+      return Map<String, dynamic>.from(value);
+    }
+    throw ServerFailure(
+      message: 'Unexpected $context format received from server.',
+      code: 'MALFORMED_RESPONSE',
+    );
+  }
 
   Uri _buildUri(String path, [Map<String, dynamic>? queryParams]) {
     final base = Uri.parse(AppConfig.apiBaseUrl);
@@ -73,10 +118,12 @@ class ApiClient {
     dynamic body,
     bool requiresAuth = true,
   }) async {
+    final resolvedIdempotencyKey = _nextIdempotencyKey();
     return _sendWithRetry(
       () async {
         final uri = _buildUri(path);
         final headers = await _headers(requiresAuth: requiresAuth);
+        headers['Idempotency-Key'] = resolvedIdempotencyKey;
         final encodedBody = body != null ? jsonEncode(body) : null;
         return _httpClient
             .post(uri, headers: headers, body: encodedBody)
@@ -191,28 +238,55 @@ class ApiClient {
     }
   }
 
+  static const Set<String> _sensitiveKeys = {
+    'accesstoken',
+    'refreshtoken',
+    'token',
+    'password',
+    'otp',
+    'secret',
+    'authorization',
+    'apikey',
+  };
+
+  dynamic _redactJsonValue(dynamic value) {
+    if (value is Map) {
+      final redacted = <String, dynamic>{};
+      value.forEach((k, v) {
+        final keyStr = k.toString();
+        if (_sensitiveKeys.contains(keyStr.toLowerCase())) {
+          redacted[keyStr] = '***REDACTED***';
+        } else {
+          redacted[keyStr] = _redactJsonValue(v);
+        }
+      });
+      return redacted;
+    }
+    if (value is List) {
+      return value.map(_redactJsonValue).toList();
+    }
+    return value;
+  }
+
   String _sanitizeBody(String body) {
     if (body.isEmpty) return '<empty>';
     try {
       final parsed = jsonDecode(body);
-      if (parsed is Map<String, dynamic>) {
-        final copy = Map<String, dynamic>.from(parsed);
-        for (final key in [
-          'accessToken',
-          'refreshToken',
-          'token',
-          'password',
-          'otp',
-          'secret',
-        ]) {
-          if (copy.containsKey(key)) {
-            copy[key] = '***REDACTED***';
-          }
-        }
-        return jsonEncode(copy);
+      if (parsed is Map || parsed is List) {
+        return jsonEncode(_redactJsonValue(parsed));
       }
     } catch (_) {}
-    return body.length > 500 ? '${body.substring(0, 500)}...[truncated]' : body;
+    var sanitized = body;
+    sanitized = sanitized.replaceAllMapped(
+      RegExp(
+        r'("(?:accessToken|refreshToken|token|password|otp|secret)"\s*:\s*")[^"]*"',
+        caseSensitive: false,
+      ),
+      (m) => '${m.group(1)}***REDACTED***"',
+    );
+    return sanitized.length > 500
+        ? '${sanitized.substring(0, 500)}...[truncated]'
+        : sanitized;
   }
 
   Future<dynamic> _sendWithRetry(
@@ -248,27 +322,39 @@ class ApiClient {
         debugPrint('[ONBOARDING] Response error body: $sanitized');
       }
       if (response.statusCode == 401 && requiresAuth) {
-        final refreshed = await _attemptTokenRefresh();
-        if (refreshed) {
+        final refreshOutcome = await _attemptTokenRefresh();
+        if (refreshOutcome.refreshed) {
           debugPrint('[ONBOARDING] Retrying $method $path after token refresh');
           final retriedResponse = await requestFn();
           debugPrint(
             '[ONBOARDING] Response status: ${retriedResponse.statusCode} for retried $method $path',
           );
+          if (retriedResponse.statusCode >= 400) {
+            final sanitized = _sanitizeBody(retriedResponse.body);
+            debugPrint('[ONBOARDING] Response error body: $sanitized');
+          }
           return _handleResponse(retriedResponse);
-        } else {
+        } else if (refreshOutcome.isUnauthorized) {
           await tokenStorage.clearTokens();
           debugPrint(
             '[ONBOARDING] Request failed: Unauthorized session expired',
           );
           throw const UnauthorizedFailure();
+        } else {
+          // Transient network/server/409 error: preserve stored refresh token
+          throw refreshOutcome.failure ??
+              const ServerFailure(
+                message:
+                    'Session refresh temporarily unavailable. Please retry.',
+              );
         }
       }
       return _handleResponse(response);
     } on TimeoutException catch (e) {
       debugPrint('[ONBOARDING] Request timed out on $method $path: $e');
       throw const NetworkFailure(
-        message: 'Request timed out. Please check your connection and try again.',
+        message:
+            'Request timed out. Please check your connection and try again.',
         code: 'TIMEOUT_ERROR',
       );
     } on SocketException catch (e) {
@@ -280,7 +366,7 @@ class ApiClient {
     }
   }
 
-  Future<bool> _attemptTokenRefresh() {
+  Future<_TokenRefreshOutcome> _attemptTokenRefresh() {
     final activeRefresh = _refreshFuture;
     if (activeRefresh != null) {
       debugPrint('[ONBOARDING] Joining in-flight token refresh');
@@ -296,40 +382,102 @@ class ApiClient {
     });
   }
 
-  Future<bool> _performTokenRefresh() async {
+  Future<_TokenRefreshOutcome> _performTokenRefresh() async {
     try {
       final refreshToken = await tokenStorage.getRefreshToken();
-      if (refreshToken == null || refreshToken.isEmpty) return false;
+      if (refreshToken == null || refreshToken.isEmpty) {
+        return const _TokenRefreshOutcome.unauthorized();
+      }
 
       final refreshUri = _buildUri('/api/v1/auth/token/refresh');
-      final resp = await _httpClient
-          .post(
-            refreshUri,
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: jsonEncode({'refreshToken': refreshToken}),
-          )
-          .timeout(AppConfig.connectTimeout);
+      http.Response? resp;
+      for (int attempt = 0; attempt < 3; attempt++) {
+        resp = await _httpClient
+            .post(
+              refreshUri,
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+              },
+              body: jsonEncode({'refreshToken': refreshToken}),
+            )
+            .timeout(AppConfig.connectTimeout);
+
+        if (resp.statusCode == 409 && attempt < 2) {
+          await Future.delayed(Duration(milliseconds: 200 * (attempt + 1)));
+          continue;
+        }
+        break;
+      }
+
+      if (resp == null) {
+        return const _TokenRefreshOutcome.transient(
+          ServerFailure(message: 'Failed to refresh session.'),
+        );
+      }
 
       if (resp.statusCode == 200) {
-        final data = jsonDecode(resp.body) as Map<String, dynamic>;
-        final newAccessToken = data['accessToken'] as String?;
-        final newRefreshToken = data['refreshToken'] as String?;
-        if (newAccessToken != null && newRefreshToken != null) {
+        final decoded = jsonDecode(resp.body);
+        if (decoded is! Map<String, dynamic>) {
+          return const _TokenRefreshOutcome.transient(
+            ServerFailure(message: 'Unexpected response during token refresh.'),
+          );
+        }
+        final newAccessToken = decoded['accessToken'] as String?;
+        final newRefreshToken = decoded['refreshToken'] as String?;
+        if (newAccessToken != null &&
+            newAccessToken.isNotEmpty &&
+            newRefreshToken != null &&
+            newRefreshToken.isNotEmpty) {
           final workerId = await tokenStorage.getWorkerId();
           await tokenStorage.saveSession(
             accessToken: newAccessToken,
             refreshToken: newRefreshToken,
             workerId: workerId,
           );
-          return true;
+          return const _TokenRefreshOutcome.refreshed();
         }
+        return const _TokenRefreshOutcome.unauthorized();
       }
-      return false;
+
+      if (resp.statusCode == 400 ||
+          resp.statusCode == 401 ||
+          resp.statusCode == 403) {
+        return const _TokenRefreshOutcome.unauthorized();
+      }
+
+      if (resp.statusCode == 409) {
+        return const _TokenRefreshOutcome.transient(
+          ServerFailure(
+            message: 'Session refresh in progress. Please retry.',
+            code: 'REFRESH_IN_PROGRESS',
+            statusCode: 409,
+          ),
+        );
+      }
+
+      return _TokenRefreshOutcome.transient(
+        ServerFailure(
+          message: 'Session refresh failed (${resp.statusCode}). Please retry.',
+          statusCode: resp.statusCode,
+        ),
+      );
+    } on TimeoutException {
+      return const _TokenRefreshOutcome.transient(
+        NetworkFailure(
+          message:
+              'Request timed out. Please check your connection and try again.',
+          code: 'TIMEOUT_ERROR',
+        ),
+      );
+    } on SocketException {
+      return const _TokenRefreshOutcome.transient(NetworkFailure());
+    } on http.ClientException {
+      return const _TokenRefreshOutcome.transient(NetworkFailure());
     } catch (_) {
-      return false;
+      return const _TokenRefreshOutcome.transient(
+        ServerFailure(message: 'Unexpected error while refreshing session.'),
+      );
     }
   }
 

@@ -494,7 +494,8 @@ void main() {
 
         expect(mockClient.lastPath, equals('/api/v1/notifications/test-push'));
         expect(mockClient.lastMethod, equals('POST'));
-        expect(mockClient.lastBody['token'], equals('device_token_xyz'));
+        expect(mockClient.lastBody.containsKey('token'), isFalse);
+        expect(mockClient.lastBody.containsKey('data'), isFalse);
         expect(
           mockClient.lastBody['title'],
           equals('SevaNest Test Notification'),

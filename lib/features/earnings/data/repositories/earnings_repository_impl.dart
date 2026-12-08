@@ -20,13 +20,13 @@ class EarningsRepositoryImpl implements EarningsRepository {
   EarningsRepositoryImpl({required this.apiClient});
 
   @override
-  Future<WorkerEarningsViewModel> getEarnings({int page = 1, int limit = 20}) async {
+  Future<WorkerEarningsViewModel> getEarnings({
+    int page = 1,
+    int limit = 20,
+  }) async {
     final response = await apiClient.get(
       '/api/v1/workers/me/earnings',
-      queryParams: {
-        'page': page,
-        'limit': limit,
-      },
+      queryParams: {'page': page, 'limit': limit},
       requiresAuth: true,
     );
 
@@ -38,20 +38,16 @@ class EarningsRepositoryImpl implements EarningsRepository {
 
   @override
   Future<WalletSummaryModel> getWalletSummary() async {
-    try {
-      final response = await apiClient.get(
-        '/api/v1/workers/me/wallet/summary',
-        requiresAuth: true,
-      );
+    final response = await apiClient.get(
+      '/api/v1/workers/me/wallet/summary',
+      requiresAuth: true,
+    );
 
-      if (response is Map<String, dynamic>) {
-        final json = (response['data'] is Map<String, dynamic>)
-            ? response['data'] as Map<String, dynamic>
-            : response;
-        return WalletSummaryModel.fromJson(json);
-      }
-    } catch (_) {
-      // Gracefully handles 404 or backend startup delays
+    if (response is Map<String, dynamic>) {
+      final json = (response['data'] is Map<String, dynamic>)
+          ? response['data'] as Map<String, dynamic>
+          : response;
+      return WalletSummaryModel.fromJson(json);
     }
     return const WalletSummaryModel();
   }
@@ -81,7 +77,9 @@ class EarningsRepositoryImpl implements EarningsRepository {
   }
 
   @override
-  Future<WorkerBankAccountModel> createBankAccount(CreateWorkerBankAccountDto dto) async {
+  Future<WorkerBankAccountModel> createBankAccount(
+    CreateWorkerBankAccountDto dto,
+  ) async {
     final response = await apiClient.post(
       '/api/v1/workers/me/bank-accounts',
       body: dto.toJson(),
@@ -157,10 +155,7 @@ class EarningsRepositoryImpl implements EarningsRepository {
     String? type,
     String? status,
   }) async {
-    final queryParams = <String, dynamic>{
-      'page': page,
-      'limit': limit,
-    };
+    final queryParams = <String, dynamic>{'page': page, 'limit': limit};
     if (type != null && type.isNotEmpty && type != 'ALL') {
       queryParams['type'] = type;
     }
@@ -181,7 +176,9 @@ class EarningsRepositoryImpl implements EarningsRepository {
   }
 
   @override
-  Future<WithdrawalRecordModel> requestWithdrawal(CreateWithdrawalDto dto) async {
+  Future<WithdrawalRecordModel> requestWithdrawal(
+    CreateWithdrawalDto dto,
+  ) async {
     final response = await apiClient.post(
       '/api/v1/workers/me/wallet/withdrawals',
       body: dto.toJson(),
@@ -203,10 +200,7 @@ class EarningsRepositoryImpl implements EarningsRepository {
     int limit = 20,
     String? status,
   }) async {
-    final queryParams = <String, dynamic>{
-      'page': page,
-      'limit': limit,
-    };
+    final queryParams = <String, dynamic>{'page': page, 'limit': limit};
     if (status != null && status.isNotEmpty && status != 'ALL') {
       queryParams['status'] = status;
     }

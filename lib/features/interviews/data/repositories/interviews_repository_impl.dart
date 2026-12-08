@@ -65,8 +65,15 @@ class InterviewsRepositoryImpl implements InterviewsRepository {
     final res = await apiClient.post(
       '/api/v1/workers/me/interviews/$interviewId/accept',
     );
-    final data = res is Map<String, dynamic> ? (res['data'] ?? res) : res;
-    return InterviewModel.fromJson(data as Map<String, dynamic>);
+    final resMap = ApiClient.expectJsonMap(
+      res,
+      context: 'interview acceptance',
+    );
+    final data = ApiClient.expectJsonMap(
+      resMap['data'] ?? resMap,
+      context: 'interview acceptance',
+    );
+    return InterviewModel.fromJson(data);
   }
 
   @override
@@ -78,8 +85,12 @@ class InterviewsRepositoryImpl implements InterviewsRepository {
       '/api/v1/workers/me/interviews/$interviewId/decline',
       body: {'reason': reason.trim()},
     );
-    final data = res is Map<String, dynamic> ? (res['data'] ?? res) : res;
-    return InterviewModel.fromJson(data as Map<String, dynamic>);
+    final resMap = ApiClient.expectJsonMap(res, context: 'interview decline');
+    final data = ApiClient.expectJsonMap(
+      resMap['data'] ?? resMap,
+      context: 'interview decline',
+    );
+    return InterviewModel.fromJson(data);
   }
 
   @override
@@ -95,8 +106,12 @@ class InterviewsRepositoryImpl implements InterviewsRepository {
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       },
     );
-    final data = res is Map<String, dynamic> ? (res['data'] ?? res) : res;
-    return InterviewModel.fromJson(data as Map<String, dynamic>);
+    final resMap = ApiClient.expectJsonMap(res, context: 'interview proposal');
+    final data = ApiClient.expectJsonMap(
+      resMap['data'] ?? resMap,
+      context: 'interview proposal',
+    );
+    return InterviewModel.fromJson(data);
   }
 
   @override
@@ -108,8 +123,12 @@ class InterviewsRepositoryImpl implements InterviewsRepository {
       '/api/v1/workers/me/interviews/$interviewId/cancel',
       body: {'reason': reason.trim()},
     );
-    final data = res is Map<String, dynamic> ? (res['data'] ?? res) : res;
-    return InterviewModel.fromJson(data as Map<String, dynamic>);
+    final resMap = ApiClient.expectJsonMap(res, context: 'interview cancel');
+    final data = ApiClient.expectJsonMap(
+      resMap['data'] ?? resMap,
+      context: 'interview cancel',
+    );
+    return InterviewModel.fromJson(data);
   }
 
   @override

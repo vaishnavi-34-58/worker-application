@@ -46,12 +46,9 @@ void main() {
     });
 
     test('formatApplicationReference produces 4 characters and 8 digits', () {
-      // Null or empty fallback
-      expect(
-        DisplayFormatters.formatApplicationReference(null),
-        'SEVA20268849',
-      );
-      expect(DisplayFormatters.formatApplicationReference(''), 'SEVA20268849');
+      // Null or empty fallback returns empty string (never fabricates a fake reference)
+      expect(DisplayFormatters.formatApplicationReference(null), isEmpty);
+      expect(DisplayFormatters.formatApplicationReference(''), isEmpty);
 
       // UUID input formats to 4 characters + 8 digits
       final ref1 = DisplayFormatters.formatApplicationReference(
@@ -154,71 +151,73 @@ void main() {
       expect(find.text('Check Verification Status'), findsOneWidget);
     });
 
-    testWidgets('strictly blocks access when status is VERIFIED without commercial activation', (
-      tester,
-    ) async {
-      const verifiedOnlyStatus = VerificationStatusModel(
-        level: 'VERIFIED',
-        applicationStatus: 'VERIFIED',
-        requiredChecks: [],
-        checks: [],
-      );
+    testWidgets(
+      'strictly blocks access when status is VERIFIED without commercial activation',
+      (tester) async {
+        const verifiedOnlyStatus = VerificationStatusModel(
+          level: 'VERIFIED',
+          applicationStatus: 'VERIFIED',
+          requiredChecks: [],
+          checks: [],
+        );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingStateProvider.overrideWith(
-              () => _MockOnboardingNotifier(verifiedOnlyStatus),
-            ),
-          ],
-          child: const MaterialApp(
-            home: VerificationRouteGuard(
-              featureName: 'Job Opportunities',
-              child: Text('PROTECTED_JOB_CONTENT'),
-            ),
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-
-      // Protected content MUST NOT be displayed
-      expect(find.text('PROTECTED_JOB_CONTENT'), findsNothing);
-      expect(find.text('Awaiting Operations Activation'), findsOneWidget);
-    });
-
-    testWidgets('allows access to protected feature when worker is commercially ACTIVE', (
-      tester,
-    ) async {
-      const activeStatus = VerificationStatusModel(
-        level: 'VERIFIED',
-        applicationStatus: 'ACTIVE',
-        requiredChecks: [],
-        checks: [],
-      );
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingStateProvider.overrideWith(
-              () => _MockOnboardingNotifier(activeStatus),
-            ),
-          ],
-          child: const MaterialApp(
-            home: VerificationRouteGuard(
-              featureName: 'Job Opportunities',
-              child: Text('PROTECTED_JOB_CONTENT'),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingStateProvider.overrideWith(
+                () => _MockOnboardingNotifier(verifiedOnlyStatus),
+              ),
+            ],
+            child: const MaterialApp(
+              home: VerificationRouteGuard(
+                featureName: 'Job Opportunities',
+                child: Text('PROTECTED_JOB_CONTENT'),
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.pumpAndSettle();
+        await tester.pumpAndSettle();
 
-      // Protected content MUST be displayed
-      expect(find.text('PROTECTED_JOB_CONTENT'), findsOneWidget);
-      expect(find.text('Verification Required'), findsNothing);
-    });
+        // Protected content MUST NOT be displayed
+        expect(find.text('PROTECTED_JOB_CONTENT'), findsNothing);
+        expect(find.text('Awaiting Operations Activation'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'allows access to protected feature when worker is commercially ACTIVE',
+      (tester) async {
+        const activeStatus = VerificationStatusModel(
+          level: 'VERIFIED',
+          applicationStatus: 'ACTIVE',
+          requiredChecks: [],
+          checks: [],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingStateProvider.overrideWith(
+                () => _MockOnboardingNotifier(activeStatus),
+              ),
+            ],
+            child: const MaterialApp(
+              home: VerificationRouteGuard(
+                featureName: 'Job Opportunities',
+                child: Text('PROTECTED_JOB_CONTENT'),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+
+        // Protected content MUST be displayed
+        expect(find.text('PROTECTED_JOB_CONTENT'), findsOneWidget);
+        expect(find.text('Verification Required'), findsNothing);
+      },
+    );
   });
 
   group('Field-level validation tests', () {

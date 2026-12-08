@@ -614,7 +614,9 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
                               decoration: BoxDecoration(
                                 color: bank.isVerified
                                     ? const Color(0xFFDCFCE7)
-                                    : const Color(0xFFFEF3C7),
+                                    : (bank.isPending
+                                          ? const Color(0xFFFEF3C7)
+                                          : const Color(0xFFF1F5F9)),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -624,7 +626,9 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
                                   fontWeight: FontWeight.bold,
                                   color: bank.isVerified
                                       ? const Color(0xFF15803D)
-                                      : const Color(0xFFB45309),
+                                      : (bank.isPending
+                                            ? const Color(0xFFB45309)
+                                            : const Color(0xFF64748B)),
                                 ),
                               ),
                             ),
@@ -1077,16 +1081,22 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
                     decoration: BoxDecoration(
                       color: isCredit
                           ? const Color(0xFFDCFCE7)
-                          : const Color(0xFFEEF4FF),
+                          : (txn.isDebit
+                                ? const Color(0xFFEEF4FF)
+                                : const Color(0xFFF1F5F9)),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
                       isCredit
                           ? Icons.arrow_downward_rounded
-                          : Icons.arrow_upward_rounded,
+                          : (txn.isDebit
+                                ? Icons.arrow_upward_rounded
+                                : Icons.swap_horiz_rounded),
                       color: isCredit
                           ? const Color(0xFF15803D)
-                          : const Color(0xFF1D4ED8),
+                          : (txn.isDebit
+                                ? const Color(0xFF1D4ED8)
+                                : const Color(0xFF64748B)),
                       size: 18,
                     ),
                   ),
@@ -1098,7 +1108,11 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
                         Text(
                           txn.description.isNotEmpty
                               ? txn.description
-                              : (isCredit ? 'Credit Earning' : 'Debit Payout'),
+                              : (isCredit
+                                    ? 'Credit Earning'
+                                    : (txn.isDebit
+                                          ? 'Debit Payout'
+                                          : 'Transaction')),
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
@@ -1107,7 +1121,10 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${txn.referenceType} • ${txn.status}',
+                          [
+                            if (txn.referenceType.isNotEmpty) txn.referenceType,
+                            txn.displayStatus,
+                          ].join(' • '),
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFF64748B),
@@ -1120,7 +1137,7 @@ class _WalletHomeScreenState extends ConsumerState<WalletHomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        '${isCredit ? '+' : '-'}₹${txn.amountRupees.toStringAsFixed(2)}',
+                        '${isCredit ? '+' : (txn.isDebit ? '-' : '')}₹${txn.amountRupees.toStringAsFixed(2)}',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,

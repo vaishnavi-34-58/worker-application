@@ -43,7 +43,9 @@ class _TransactionHistoryScreenState
       if (!wallet.isTransactionsLoading &&
           wallet.transactions.length < meta.total) {
         _currentPage++;
-        ref.read(walletStateProvider.notifier).fetchTransactions(
+        ref
+            .read(walletStateProvider.notifier)
+            .fetchTransactions(
               page: _currentPage,
               type: _activeTypeFilter,
               status: _activeStatusFilter,
@@ -55,7 +57,9 @@ class _TransactionHistoryScreenState
 
   void _loadData() {
     _currentPage = 1;
-    ref.read(walletStateProvider.notifier).fetchTransactions(
+    ref
+        .read(walletStateProvider.notifier)
+        .fetchTransactions(
           page: 1,
           type: _activeTypeFilter,
           status: _activeStatusFilter,
@@ -72,7 +76,8 @@ class _TransactionHistoryScreenState
       if (_searchQuery.trim().isNotEmpty) {
         final q = _searchQuery.toLowerCase();
         final matchesDesc = txn.description.toLowerCase().contains(q);
-        final matchesRef = txn.referenceType.toLowerCase().contains(q) ||
+        final matchesRef =
+            txn.referenceType.toLowerCase().contains(q) ||
             (txn.referenceId?.toLowerCase().contains(q) ?? false);
         return matchesDesc || matchesRef;
       }
@@ -132,9 +137,14 @@ class _TransactionHistoryScreenState
                     decoration: InputDecoration(
                       hintText: 'Search by description or reference ID...',
                       hintStyle: const TextStyle(
-                          fontSize: 13, color: Color(0xFF94A3B8)),
-                      prefixIcon: const Icon(Icons.search_rounded,
-                          size: 20, color: Color(0xFF64748B)),
+                        fontSize: 13,
+                        color: Color(0xFF94A3B8),
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        size: 20,
+                        color: Color(0xFF64748B),
+                      ),
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.clear_rounded, size: 18),
@@ -147,7 +157,9 @@ class _TransactionHistoryScreenState
                       filled: true,
                       fillColor: const Color(0xFFF8FAFC),
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -170,11 +182,17 @@ class _TransactionHistoryScreenState
                       children: [
                         _buildFilterChip('All Types', 'ALL', isType: true),
                         const SizedBox(width: 8),
-                        _buildFilterChip('Earnings (Credits)', 'CREDIT',
-                            isType: true),
+                        _buildFilterChip(
+                          'Earnings (Credits)',
+                          'CREDIT',
+                          isType: true,
+                        ),
                         const SizedBox(width: 8),
-                        _buildFilterChip('Withdrawals (Debits)', 'DEBIT',
-                            isType: true),
+                        _buildFilterChip(
+                          'Withdrawals (Debits)',
+                          'DEBIT',
+                          isType: true,
+                        ),
                         const SizedBox(width: 14),
                         Container(
                           width: 1,
@@ -204,62 +222,62 @@ class _TransactionHistoryScreenState
                 child: isLoading
                     ? const Center(child: CircularProgressIndicator())
                     : filtered.isEmpty
-                        ? Center(
-                            child: SingleChildScrollView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.all(32.0),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(
-                                    Icons.receipt_long_outlined,
-                                    size: 52,
-                                    color: Color(0xFFCBD5E1),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  const Text(
-                                    'No Transactions Found',
-                                    style: TextStyle(
-                                      fontFamily: AppTheme.sans,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF1B3354),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  const Text(
-                                    'Transactions matching your selected filters will be recorded here.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF64748B),
-                                    ),
-                                  ),
-                                ],
+                    ? Center(
+                        child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(32.0),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.receipt_long_outlined,
+                                size: 52,
+                                color: Color(0xFFCBD5E1),
                               ),
-                            ),
-                          )
-                        : ListView.separated(
-                            controller: _scrollController,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.all(16),
-                            itemCount: filtered.length +
-                                (wallet.isTransactionsLoading ? 1 : 0),
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 10),
-                            itemBuilder: (ctx, idx) {
-                              if (idx == filtered.length) {
-                                return const Center(
-                                  child: Padding(
-                                    padding: EdgeInsets.all(16.0),
-                                    child: CircularProgressIndicator(),
-                                  ),
-                                );
-                              }
-                              final item = filtered[idx];
-                              return _buildTransactionCard(item);
-                            },
+                              const SizedBox(height: 14),
+                              const Text(
+                                'No Transactions Found',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.sans,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1B3354),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Transactions matching your selected filters will be recorded here.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
                           ),
+                        ),
+                      )
+                    : ListView.separated(
+                        controller: _scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(16),
+                        itemCount:
+                            filtered.length +
+                            (wallet.isTransactionsLoading ? 1 : 0),
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (ctx, idx) {
+                          if (idx == filtered.length) {
+                            return const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(16.0),
+                                child: CircularProgressIndicator(),
+                              ),
+                            );
+                          }
+                          final item = filtered[idx];
+                          return _buildTransactionCard(item);
+                        },
+                      ),
               ),
             ),
           ],
@@ -268,10 +286,10 @@ class _TransactionHistoryScreenState
     );
   }
 
-  Widget _buildFilterChip(String label, String value,
-      {required bool isType}) {
-    final isSelected =
-        isType ? _activeTypeFilter == value : _activeStatusFilter == value;
+  Widget _buildFilterChip(String label, String value, {required bool isType}) {
+    final isSelected = isType
+        ? _activeTypeFilter == value
+        : _activeStatusFilter == value;
     return ChoiceChip(
       label: Text(
         label,
@@ -344,16 +362,22 @@ class _TransactionHistoryScreenState
             decoration: BoxDecoration(
               color: isCredit
                   ? const Color(0xFFDCFCE7)
-                  : const Color(0xFFEEF4FF),
+                  : (txn.isDebit
+                        ? const Color(0xFFEEF4FF)
+                        : const Color(0xFFF1F5F9)),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               isCredit
                   ? Icons.arrow_downward_rounded
-                  : Icons.arrow_upward_rounded,
+                  : (txn.isDebit
+                        ? Icons.arrow_upward_rounded
+                        : Icons.swap_horiz_rounded),
               color: isCredit
                   ? const Color(0xFF15803D)
-                  : const Color(0xFF1D4ED8),
+                  : (txn.isDebit
+                        ? const Color(0xFF1D4ED8)
+                        : const Color(0xFF64748B)),
               size: 20,
             ),
           ),
@@ -365,7 +389,11 @@ class _TransactionHistoryScreenState
                 Text(
                   txn.description.isNotEmpty
                       ? txn.description
-                      : (isCredit ? 'Credit Earning' : 'Debit Withdrawal'),
+                      : (isCredit
+                            ? 'Credit Earning'
+                            : (txn.isDebit
+                                  ? 'Debit Withdrawal'
+                                  : 'Transaction')),
                   style: const TextStyle(
                     fontFamily: AppTheme.sans,
                     fontSize: 13.5,
@@ -386,13 +414,15 @@ class _TransactionHistoryScreenState
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: statusBg,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
-                        txn.status,
+                        txn.displayStatus,
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
@@ -404,7 +434,9 @@ class _TransactionHistoryScreenState
                     Text(
                       dateStr,
                       style: const TextStyle(
-                          fontSize: 11, color: Color(0xFF94A3B8)),
+                        fontSize: 11,
+                        color: Color(0xFF94A3B8),
+                      ),
                     ),
                   ],
                 ),
@@ -412,7 +444,7 @@ class _TransactionHistoryScreenState
             ),
           ),
           Text(
-            '${isCredit ? '+' : '-'}₹${txn.amountRupees.toStringAsFixed(2)}',
+            '${isCredit ? '+' : (txn.isDebit ? '-' : '')}₹${txn.amountRupees.toStringAsFixed(2)}',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w900,

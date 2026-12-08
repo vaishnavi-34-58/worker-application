@@ -11,8 +11,9 @@ class WorkBookingModel {
   final String dateDescription;
   final int monthlyRetainer;
   final String? budgetPeriod;
-  final String status; // 'UPCOMING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'CONFIRMED', 'ACTIVE', etc.
-  final bool isEscrowProtected;
+  final String
+  status; // 'UPCOMING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'CONFIRMED', 'ACTIVE', etc.
+  final bool? isEscrowProtected;
   final String? prepNote;
   final String? customerNote;
   final double distanceKm;
@@ -31,7 +32,7 @@ class WorkBookingModel {
     required this.monthlyRetainer,
     required this.status,
     this.budgetPeriod,
-    this.isEscrowProtected = true,
+    this.isEscrowProtected,
     this.prepNote,
     this.customerNote,
     this.distanceKm = 0.0,
@@ -39,6 +40,12 @@ class WorkBookingModel {
     this.latitude,
     this.longitude,
   });
+
+  bool get hasKnownEscrowStatus => isEscrowProtected != null;
+
+  String get escrowStatusLabel => isEscrowProtected == null
+      ? 'Protection status unavailable'
+      : (isEscrowProtected! ? 'Escrow Protected' : 'Not Escrow Protected');
 
   ChargeBasis? get chargeBasis => ChargeBasis.tryParse(budgetPeriod);
 
@@ -48,10 +55,8 @@ class WorkBookingModel {
 
   String get rateTitle => chargeBasis?.rateTitle ?? 'Agreed Rate';
 
-  String get formattedRate => ChargeBasis.formatAmount(
-        amount: monthlyRetainer,
-        basis: chargeBasis,
-      );
+  String get formattedRate =>
+      ChargeBasis.formatAmount(amount: monthlyRetainer, basis: chargeBasis);
 
   bool get isUpcoming {
     final s = status.toUpperCase();
@@ -85,10 +90,8 @@ class WorkBookingModel {
     return s == 'CANCELLED' || s == 'DECLINED' || s == 'REPLACED';
   }
 
-  String get displayStatusLabel => DisplayFormatters.formatBookingStatus(
-        status,
-        hasWorkerResponded: true,
-      );
+  String get displayStatusLabel =>
+      DisplayFormatters.formatBookingStatus(status, hasWorkerResponded: true);
 
   factory WorkBookingModel.fromJson(Map<String, dynamic> json) {
     String title = 'Household Service';
@@ -96,17 +99,14 @@ class WorkBookingModel {
       title = json['title'].toString();
     } else if (json['category'] is Map) {
       title =
-          (json['category'] as Map)['name']?.toString() ??
-          'Household Service';
+          (json['category'] as Map)['name']?.toString() ?? 'Household Service';
     } else if (json['category'] != null) {
       title = json['category'].toString();
     }
 
     String areaName = 'Hyderabad';
     if (json['area'] is Map) {
-      areaName =
-          (json['area'] as Map)['name']?.toString() ??
-          'Hyderabad';
+      areaName = (json['area'] as Map)['name']?.toString() ?? 'Hyderabad';
     } else if (json['area'] != null) {
       areaName = json['area'].toString();
     }
@@ -147,20 +147,24 @@ class WorkBookingModel {
       dateDesc = json['scheduledAt'].toString();
     }
 
-    String? customerAddress = json['customerAddress']?.toString() ??
+    String? customerAddress =
+        json['customerAddress']?.toString() ??
         json['address']?.toString() ??
         json['serviceAddress']?.toString() ??
         json['formattedAddress']?.toString();
     if (json['address'] is Map) {
       final addrMap = json['address'] as Map;
-      customerAddress = addrMap['formattedAddress']?.toString() ??
+      customerAddress =
+          addrMap['formattedAddress']?.toString() ??
           addrMap['fullAddress']?.toString() ??
           addrMap['streetAddress']?.toString();
     }
 
-    double? latitude = (json['latitude'] as num?)?.toDouble() ??
+    double? latitude =
+        (json['latitude'] as num?)?.toDouble() ??
         (json['lat'] as num?)?.toDouble();
-    double? longitude = (json['longitude'] as num?)?.toDouble() ??
+    double? longitude =
+        (json['longitude'] as num?)?.toDouble() ??
         (json['lng'] as num?)?.toDouble();
     if (json['address'] is Map && json['address']['coordinates'] is Map) {
       final coords = json['address']['coordinates'] as Map;
@@ -183,8 +187,9 @@ class WorkBookingModel {
       monthlyRetainer: retainer,
       budgetPeriod: resolvedBudgetPeriod,
       status: json['status'] as String? ?? 'UPCOMING',
-      isEscrowProtected: json['isEscrowProtected'] as bool? ?? true,
-      prepNote: json['prepNote'] as String? ?? json['requirementNote'] as String?,
+      isEscrowProtected: json['isEscrowProtected'] as bool?,
+      prepNote:
+          json['prepNote'] as String? ?? json['requirementNote'] as String?,
       customerNote: json['customerNote'] as String?,
       distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0.0,
       customerAddress: customerAddress,
@@ -205,7 +210,7 @@ class WorkBookingModel {
       'monthlyRetainer': monthlyRetainer,
       if (budgetPeriod != null) 'budgetPeriod': budgetPeriod,
       'status': status,
-      'isEscrowProtected': isEscrowProtected,
+      if (isEscrowProtected != null) 'isEscrowProtected': isEscrowProtected,
       'prepNote': prepNote,
       'customerNote': customerNote,
       'distanceKm': distanceKm,

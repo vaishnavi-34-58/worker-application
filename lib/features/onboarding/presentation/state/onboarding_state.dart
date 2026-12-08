@@ -1000,7 +1000,7 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
 
     await recordDocumentUpload(
       checkType: ct,
-      documentId: docId ?? 'draft_${DateTime.now().millisecondsSinceEpoch}',
+      documentId: isDeferred ? '' : (docId ?? ''),
       documentType: documentType,
       localFilePath: filePath,
       localBackPath: backPath,
@@ -1008,7 +1008,7 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
       fileSizeBytes: bytes.length,
       contentType: contentType,
       status: isDeferred ? 'PENDING_SUBMIT' : 'UPLOADED',
-      isUploaded: true,
+      isUploaded: !isDeferred,
       isDeferred: isDeferred,
     );
 
@@ -1123,7 +1123,7 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
       'dateOfBirth': trimmedDob,
       'gender': backendGender,
     };
-    await saveStepDraft(stepData, nextStep: 4);
+    await saveStepDraft(stepData);
 
     final repo = ref.read(onboardingRepositoryProvider);
     try {
@@ -1136,6 +1136,7 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
       }
       await repo.updateProfileStep(stepData, defaultName: trimmedName);
       final updatedProfile = await repo.getProfile();
+      await saveStepDraft(stepData, nextStep: 4);
       final effectiveProfile =
           updatedProfile ??
           (state.profile != null
@@ -1277,12 +1278,11 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
   }) async {
     if (state.isLoading) return false;
 
+    state = state.copyWith(isLoading: true, clearError: true);
     final rel = relationship ?? 'Previous employer';
     await saveStepDraft({
       'previousEmployer': {'name': name, 'mobile': phone, 'relationship': rel},
     });
-
-    state = state.copyWith(isLoading: true, clearError: true);
     final repo = ref.read(onboardingRepositoryProvider);
     try {
       await repo.updateProfileStep({
@@ -1330,6 +1330,11 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
   }) async {
     if (state.isLoading) return false;
 
+    state = state.copyWith(
+      isLoading: true,
+      clearError: true,
+      clearFieldErrors: true,
+    );
     await saveStepDraft({
       'roleCategoryIds': roleCategoryIds,
       'languages': languageCodes,
@@ -1338,12 +1343,6 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
           (languageCodes.isNotEmpty ? languageCodes.first : 'hi'),
       'experienceYears': experienceYears,
     });
-
-    state = state.copyWith(
-      isLoading: true,
-      clearError: true,
-      clearFieldErrors: true,
-    );
     final repo = ref.read(onboardingRepositoryProvider);
     try {
       final preferred =
@@ -1580,16 +1579,24 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
     if (state.isLoading) return false;
 
     final basis = ChargeBasis.tryParse(salaryCadence);
-    if (basis == null || expectedSalary <= 0) {
+    if (basis == null ||
+        expectedSalary <= 0 ||
+        expectedSalary > ChargeBasis.maxReasonableRupees) {
+      final salaryError = expectedSalary <= 0
+          ? 'Please enter a valid positive charge amount in ₹.'
+          : 'Entered amount exceeds maximum allowed limit (₹5,00,000).';
       state = state.copyWith(
         errorMessage: basis == null
             ? 'Please select Daily, Hourly, or Monthly charge basis.'
-            : 'Please enter a valid positive charge amount in ₹.',
+            : salaryError,
         fieldErrors: {
           if (basis == null)
             'salaryPeriod': 'Select Daily, Hourly, or Monthly basis',
-          if (expectedSalary <= 0)
-            'expectedSalary': 'Enter a positive amount in ₹',
+          if (expectedSalary <= 0 ||
+              expectedSalary > ChargeBasis.maxReasonableRupees)
+            'expectedSalary': expectedSalary <= 0
+                ? 'Enter a positive amount in ₹'
+                : 'Maximum allowed is ₹5,00,000',
         },
       );
       return false;
@@ -1641,14 +1648,27 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
     String? salaryPeriod,
   }) async {
     if (state.isLoading) return false;
-    if (expectedSalary <= 0) {
+    if (expectedSalary <= 0 ||
+        expectedSalary > ChargeBasis.maxReasonableRupees) {
+      final msg = expectedSalary <= 0
+          ? 'Please enter a valid positive charge amount in ₹.'
+          : 'Entered amount exceeds maximum allowed limit (₹5,00,000).';
       state = state.copyWith(
-        errorMessage: 'Please enter a valid positive charge amount in ₹.',
-        fieldErrors: const {'expectedSalary': 'Enter a positive amount in ₹'},
+        errorMessage: msg,
+        fieldErrors: {
+          'expectedSalary': expectedSalary <= 0
+              ? 'Enter a positive amount in ₹'
+              : 'Maximum allowed is ₹5,00,000',
+        },
       );
       return false;
     }
 
+    state = state.copyWith(
+      isLoading: true,
+      clearError: true,
+      clearFieldErrors: true,
+    );
     final basis = ChargeBasis.tryParse(salaryPeriod);
 
     debugPrint(
@@ -1672,8 +1692,6 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
       if (areaNames != null) ...{'areas': areaNames},
       'timeWindows': resolvedWindows,
     });
-
-    state = state.copyWith(isLoading: true, clearError: true);
     final repo = ref.read(onboardingRepositoryProvider);
     try {
       debugPrint(
@@ -1828,49 +1846,58 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
         categoryIds = currentProfile.categoryIds;
       }
       var validCategoryIds = categoryIds
-          .where((id) => RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(id))
+          .map((id) => id.trim())
+          .where((id) => id.isNotEmpty && !id.toLowerCase().startsWith('other'))
           .toList();
       if (validCategoryIds.isEmpty) {
-        try {
-          final categories = await repo.getServiceCategories();
-          if (categories.isNotEmpty) {
-            validCategoryIds = categories
-                .map((c) => c['id']?.toString() ?? '')
-                .where((id) => RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(id))
-                .toList();
-          }
-        } catch (e) {
-          debugPrint('[ONBOARDING] getServiceCategories note: $e');
-        }
+        throw const ValidationFailure(
+          message:
+              'Please select at least one service role before submitting your profile.',
+          fieldErrors: {
+            'roleCategoryIds': 'Select at least one service category',
+          },
+        );
       }
 
-      if (validCategoryIds.isNotEmpty) {
-        await repo.updateRoles(validCategoryIds);
-      }
+      await repo.updateRoles(validCategoryIds);
 
       // 2d. Availability Areas and Time Windows
       final draftAreas = draft['areaIds'];
       List<String> areaIdsList = [];
       if (draftAreas is List && draftAreas.isNotEmpty) {
-        areaIdsList = draftAreas.map((e) => e.toString()).toList();
+        areaIdsList = draftAreas
+            .map((e) => e.toString().trim())
+            .where((id) => id.isNotEmpty)
+            .toList();
       }
-      if (areaIdsList.isEmpty) {
+      if (areaIdsList.isEmpty &&
+          currentProfile != null &&
+          repo is CategoryPreferencesAvailabilityRepository) {
         try {
-          final availableAreas = await repo.getServiceAreas();
-          if (availableAreas.isNotEmpty) {
-            areaIdsList = availableAreas
-                .map((a) => a['id']?.toString() ?? '')
+          final avail =
+              await (repo as CategoryPreferencesAvailabilityRepository)
+                  .getAvailability();
+          final rawServerAreas = avail?['areaIds'] ?? avail?['areas'];
+          if (rawServerAreas is List) {
+            areaIdsList = rawServerAreas
+                .map(
+                  (a) => a is Map
+                      ? (a['id']?.toString() ?? '').trim()
+                      : a.toString().trim(),
+                )
                 .where((id) => id.isNotEmpty)
                 .toList();
           }
         } catch (e) {
-          debugPrint('[ONBOARDING] getServiceAreas note: $e');
+          debugPrint('[ONBOARDING] existing availability lookup note: $e');
         }
       }
 
       if (areaIdsList.isEmpty) {
-        throw Exception(
-          'Service areas are required for submission but could not be resolved. Please re-select your service areas.',
+        throw const ValidationFailure(
+          message:
+              'Please select at least one service area before submitting your profile.',
+          fieldErrors: {'areaIds': 'Select at least one service area'},
         );
       }
 
@@ -1891,10 +1918,43 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
         timeWindows: timeWindows,
       );
 
-      // 2e. Profile Experience & Languages
-      final draftExp = draft['experienceYears'] ?? 3;
-      final expYears = (draftExp is num) ? draftExp.toInt() : 3;
-      final expMonths = expYears * 12;
+      // 2e. Profile Experience & Languages (no invented 3-year or 'en' overwrite)
+      int? expMonths;
+      final rawExpMonths = draft['experienceMonths'];
+      final rawExpYears = draft['experienceYears'];
+      if (rawExpMonths is num) {
+        expMonths = rawExpMonths.toInt();
+      } else if (rawExpYears is num) {
+        expMonths = rawExpYears.toInt() * 12;
+      } else if (rawExpYears != null &&
+          int.tryParse(rawExpYears.toString()) != null) {
+        expMonths = int.parse(rawExpYears.toString()) * 12;
+      } else if (currentProfile?.experienceMonths != null) {
+        expMonths = currentProfile!.experienceMonths;
+      }
+
+      final draftLangs = draft['languages'];
+      List<String> resolvedLanguages = [];
+      if (draftLangs is List) {
+        resolvedLanguages = draftLangs
+            .map((e) => e.toString().trim())
+            .where((l) => l.isNotEmpty)
+            .toList();
+      }
+      if (resolvedLanguages.isEmpty &&
+          currentProfile != null &&
+          currentProfile.languages.isNotEmpty) {
+        resolvedLanguages = currentProfile.languages
+            .map((e) => e.trim())
+            .where((l) => l.isNotEmpty)
+            .toList();
+      }
+
+      final rawPreferredLang =
+          (draft['preferredLanguage'] as String?)?.trim() ?? '';
+      final String? preferredLang = rawPreferredLang.isNotEmpty
+          ? rawPreferredLang
+          : (resolvedLanguages.isNotEmpty ? resolvedLanguages.first : null);
 
       final draftSalary = draft['expectedSalary'];
       final parsedDraftSalary = (draftSalary is num)
@@ -1912,45 +1972,25 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
                 : null);
 
       final profilePatch = <String, dynamic>{
-        'experience': expMonths,
-        'experienceMonths': expMonths,
-        'experienceYears': expYears,
-        'languages': ['en'],
-        'preferredLanguage': 'en',
+        'experienceMonths': ?expMonths,
+        if (resolvedLanguages.isNotEmpty) 'languages': resolvedLanguages,
+        'preferredLanguage': ?preferredLang,
         'expectedSalary': ?salaryVal,
-        'engagementPreference': engagement,
       };
 
-      try {
-        await repo.updateProfileStep(profilePatch);
-      } catch (e) {
-        debugPrint('[ONBOARDING] profile patch note: $e');
+      if (profilePatch.isNotEmpty) {
+        try {
+          await repo.updateProfileStep(profilePatch);
+        } catch (e) {
+          debugPrint('[ONBOARDING] profile patch note: $e');
+        }
       }
 
-      // 3. Submit profile for verification
-      final submissionPayload = <String, dynamic>{
-        if (categoryIds.isNotEmpty) ...{
-          'categories': categoryIds,
-          'categoryIds': categoryIds,
-        },
-        'languages': ['en'],
-        'preferredLanguage': 'en',
-        'experience': expMonths,
-        'experienceMonths': expMonths,
-        'experienceYears': expYears,
-        if (areaIdsList.isNotEmpty) ...{
-          'areas': areaIdsList,
-          'areaIds': areaIdsList,
-        },
-        'timeWindows': timeWindows,
-        'expectedSalary': ?salaryVal,
-        'engagementPreference': engagement,
-      };
-
+      // 3. Submit profile for verification (OpenAPI expects no request body)
       debugPrint(
         '[ONBOARDING] Submitting profile to POST /api/v1/workers/me/submit...',
       );
-      await repo.submitProfileForVerification(submissionPayload);
+      await repo.submitProfileForVerification();
 
       // 4. Refresh profile state
       WorkerProfileModel? verifiedProfile;
@@ -2034,36 +2074,48 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
         String? fileName,
         String? docId,
       ) async {
-        if (docId != null && docId.isNotEmpty) return;
+        if (docId != null && docId.isNotEmpty && !docId.startsWith('draft_')) {
+          return;
+        }
         if (filePath == null || filePath.isEmpty) return;
-        try {
-          if (!kIsWeb) {
-            final file = File(filePath);
-            if (!await file.exists()) return;
-            final bytes = await file.readAsBytes();
-            final ext = (fileName ?? filePath).toLowerCase();
-            final contentType = ext.endsWith('.pdf')
-                ? 'application/pdf'
-                : (ext.endsWith('.png') ? 'image/png' : 'image/jpeg');
+        if (!kIsWeb) {
+          final file = File(filePath);
+          if (!await file.exists()) return;
+          final bytes = await file.readAsBytes();
+          final ext = (fileName ?? filePath).toLowerCase();
+          final contentType = ext.endsWith('.pdf')
+              ? 'application/pdf'
+              : (ext.endsWith('.png') ? 'image/png' : 'image/jpeg');
 
-            final instruction = await repo.requestDocumentUpload(
-              checkType: checkType,
-              contentType: contentType,
-              sizeBytes: bytes.length,
-            );
-            await repo.uploadDocumentFile(
-              uploadUrl: instruction.uploadUrl,
-              httpMethod: instruction.httpMethod,
-              fileBytes: bytes,
-              contentType: instruction.contentType,
-            );
-            await repo.confirmDocumentUpload(instruction.documentId);
-            debugPrint(
-              '[ONBOARDING] Uploaded deferred $checkType document: ${instruction.documentId}',
-            );
-          }
-        } catch (e) {
-          debugPrint('[ONBOARDING] Notice on deferred $checkType upload: $e');
+          final instruction = await repo.requestDocumentUpload(
+            checkType: checkType,
+            contentType: contentType,
+            sizeBytes: bytes.length,
+          );
+          await repo.uploadDocumentFile(
+            uploadUrl: instruction.uploadUrl,
+            httpMethod: instruction.httpMethod,
+            fileBytes: bytes,
+            contentType: instruction.contentType,
+          );
+          await repo.confirmDocumentUpload(instruction.documentId);
+          final existing = state.documents[checkType];
+          await recordDocumentUpload(
+            checkType: checkType,
+            documentId: instruction.documentId,
+            documentType: existing?.documentType,
+            localFilePath: filePath,
+            localBackPath: existing?.localBackPath,
+            fileName: fileName ?? existing?.fileName,
+            fileSizeBytes: bytes.length,
+            contentType: instruction.contentType,
+            status: 'UPLOADED',
+            isUploaded: true,
+            isDeferred: false,
+          );
+          debugPrint(
+            '[ONBOARDING] Uploaded deferred $checkType document: ${instruction.documentId}',
+          );
         }
       }
 
@@ -2104,16 +2156,24 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
             draft['skillDocId'] as String?,
       );
 
-      // 3. Now submit verification checks
-      if (state.isDocumentUploaded('IDENTITY') ||
+      // 3. Now submit verification checks (mandatory IDENTITY check must not silently succeed on failure)
+      final identityDoc = state.documents['IDENTITY'];
+      final hasIdentity =
+          state.isDocumentUploaded('IDENTITY') ||
+          (identityDoc?.isDeferred == true) ||
           draft['isAadhaarUploaded'] == true ||
           draft['aadhaarDocId'] != null ||
-          draft['aadhaarFilePath'] != null) {
+          draft['aadhaarFilePath'] != null;
+      if (hasIdentity) {
         try {
           debugPrint('[ONBOARDING] Submitting IDENTITY check...');
           await repo.submitCheck('IDENTITY');
-        } catch (e) {
-          debugPrint('[ONBOARDING] IDENTITY submitCheck note: $e');
+        } on Failure catch (e) {
+          final isAlreadySubmitted =
+              e.statusCode == 409 &&
+              ((e.code ?? '').toUpperCase().contains('ALREADY') ||
+                  e.message.toUpperCase().contains('ALREADY'));
+          if (!isAlreadySubmitted) rethrow;
         }
       }
 

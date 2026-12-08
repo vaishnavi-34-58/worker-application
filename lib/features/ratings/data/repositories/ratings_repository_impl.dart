@@ -16,16 +16,12 @@ class RatingsRepositoryImpl implements RatingsRepository {
 
   @override
   Future<RatingSummaryModel> getRatingSummary() async {
-    try {
-      final response = await apiClient.get(
-        '/api/v1/workers/me/ratings/summary',
+    final response = await apiClient.get('/api/v1/workers/me/ratings/summary');
+    if (response != null && response is Map<String, dynamic>) {
+      final data = response['data'] ?? response;
+      return RatingSummaryModel.fromJson(
+        ApiClient.expectJsonMap(data, context: 'rating summary'),
       );
-      if (response != null && response is Map<String, dynamic>) {
-        final data = response['data'] ?? response;
-        return RatingSummaryModel.fromJson(data as Map<String, dynamic>);
-      }
-    } catch (_) {
-      // Backend fallback or default summary
     }
     return const RatingSummaryModel();
   }
@@ -35,25 +31,19 @@ class RatingsRepositoryImpl implements RatingsRepository {
     int page = 1,
     int limit = 20,
   }) async {
-    try {
-      final response = await apiClient.get(
-        '/api/v1/workers/me/ratings',
-        queryParams: {'page': page, 'limit': limit},
-      );
-      if (response != null && response is Map<String, dynamic>) {
-        final rawList =
-            response['data'] ?? response['items'] ?? response['ratings'];
-        if (rawList is List) {
-          return rawList
-              .map(
-                (item) =>
-                    RatingItemModel.fromJson(item as Map<String, dynamic>),
-              )
-              .toList();
-        }
+    final response = await apiClient.get(
+      '/api/v1/workers/me/ratings',
+      queryParams: {'page': page, 'limit': limit},
+    );
+    if (response != null && response is Map<String, dynamic>) {
+      final rawList =
+          response['data'] ?? response['items'] ?? response['ratings'];
+      if (rawList is List) {
+        return rawList
+            .whereType<Map<String, dynamic>>()
+            .map(RatingItemModel.fromJson)
+            .toList();
       }
-    } catch (_) {
-      // On network failure or offline, return empty list rather than fake reviews
     }
     return const [];
   }

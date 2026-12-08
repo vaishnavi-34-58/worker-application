@@ -90,7 +90,7 @@ abstract final class DisplayFormatters {
     String prefix = 'SEVA',
   }) {
     if (rawId == null || rawId.trim().isEmpty) {
-      return '${prefix.toUpperCase()}20268849';
+      return '';
     }
     final trimmed = rawId.trim();
 
@@ -150,8 +150,12 @@ abstract final class DisplayFormatters {
         ? normalizedNoHash.substring(3)
         : normalizedNoHash;
 
+    final exactMatches = <String>{};
+    final prefixMatches = <String>{};
+
     for (final booking in bookings) {
       final id = getId(booking).trim();
+      if (id.isEmpty) continue;
       final ref = getRef(booking).trim();
       final formatted = formatBookingReference(
         id,
@@ -159,17 +163,24 @@ abstract final class DisplayFormatters {
       ).replaceFirst('#', '').toLowerCase();
       final cleanRef = ref.replaceFirst('#', '').toLowerCase();
 
-      final matches =
-          id.toLowerCase() == normalizedNoHash ||
+      if (id.toLowerCase() == normalizedNoHash ||
           (cleanRef.isNotEmpty && cleanRef == normalizedNoHash) ||
-          formatted == normalizedNoHash ||
-          (shortCode.length >= 6 &&
-              RegExp(r'^[0-9a-fA-F]+$').hasMatch(shortCode) &&
-              id.toLowerCase().startsWith(shortCode));
-
-      if (matches && id.isNotEmpty) {
-        return id;
+          formatted == normalizedNoHash) {
+        exactMatches.add(id);
+      } else if (shortCode.length >= 6 &&
+          RegExp(r'^[0-9a-fA-F]+$').hasMatch(shortCode) &&
+          id.toLowerCase().startsWith(shortCode)) {
+        prefixMatches.add(id);
       }
+    }
+    if (exactMatches.length == 1) {
+      return exactMatches.first;
+    }
+    if (exactMatches.length > 1) {
+      return null;
+    }
+    if (prefixMatches.length == 1) {
+      return prefixMatches.first;
     }
     return null;
   }
@@ -291,7 +302,7 @@ abstract final class DisplayFormatters {
     final isNegative = amount < 0;
     final absVal = amount.abs();
 
-    if (absVal >= 100000) {
+    if (absVal >= 99950) {
       final inLakhs = absVal / 100000;
       final formatted = inLakhs.toStringAsFixed(inLakhs % 1 == 0 ? 0 : 1);
       return '${isNegative ? '-' : ''}₹${formatted}L';

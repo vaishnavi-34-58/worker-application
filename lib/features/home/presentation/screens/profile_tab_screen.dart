@@ -299,7 +299,9 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
         joinedDate = '${months[dt.month - 1]} ${dt.year}';
       } catch (_) {}
     }
-    final workerSubtitle = '$refId • Joined $joinedDate';
+    final workerSubtitle = refId.isNotEmpty
+        ? '$refId • Joined $joinedDate'
+        : 'Joined $joinedDate';
 
     final appStatus = obState.verificationStatus?.applicationStatus
         ?.toUpperCase();

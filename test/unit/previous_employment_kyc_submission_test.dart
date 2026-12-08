@@ -47,11 +47,12 @@ class _MockOnboardingRepository implements OnboardingRepository {
     categoryIds: ['cat_cleaning'],
   );
 
-  VerificationStatusModel mockVerificationStatus = const VerificationStatusModel(
-    level: 'IN_PROGRESS',
-    applicationStatus: 'DRAFT',
-    checks: [],
-  );
+  VerificationStatusModel mockVerificationStatus =
+      const VerificationStatusModel(
+        level: 'IN_PROGRESS',
+        applicationStatus: 'DRAFT',
+        checks: [],
+      );
 
   final List<String> submittedChecks = [];
   final List<Map<String, dynamic>> patchedSteps = [];
@@ -98,7 +99,9 @@ class _MockOnboardingRepository implements OnboardingRepository {
   }) async => mockProfile ?? const WorkerProfileModel(name: 'Worker');
 
   @override
-  Future<void> submitProfileForVerification([Map<String, dynamic>? data]) async {
+  Future<void> submitProfileForVerification([
+    Map<String, dynamic>? data,
+  ]) async {
     submitProfileCallCount++;
     mockProfile = mockProfile?.copyWith(onboardingStatus: 'SUBMITTED');
   }
@@ -162,7 +165,8 @@ class _MockOnboardingRepository implements OnboardingRepository {
       mockVerificationStatus;
 
   @override
-  Future<Map<String, dynamic>?> getDraft() async => draftStorage.getOnboardingDraft();
+  Future<Map<String, dynamic>?> getDraft() async =>
+      draftStorage.getOnboardingDraft();
 
   @override
   Future<void> saveDraft(Map<String, dynamic> draft) async {
@@ -189,20 +193,17 @@ void main() {
       '1. Submitting verification with previousEmployer persists to PATCH /api/v1/workers/me and submits check',
       () async {
         final container = ProviderContainer(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(repo),
-          ],
+          overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
         );
 
         final notifier = container.read(onboardingStateProvider.notifier);
 
-        // Populate draft with previous employer details
+        // Populate draft with previous employer details and explicit worker selections
         await notifier.saveStepDraft({
           'dateOfBirth': '1995-05-15',
-          'previousEmployer': {
-            'name': 'Anita Verma',
-            'mobile': '9876543210',
-          },
+          'roleCategoryIds': ['cat_cleaning'],
+          'areaIds': ['area_indiranagar'],
+          'previousEmployer': {'name': 'Anita Verma', 'mobile': '9876543210'},
           'isReferenceUploaded': true,
           'referenceLetterPath': '/path/to/experience_letter.jpg',
         });
@@ -211,10 +212,18 @@ void main() {
         expect(success, isTrue);
 
         // Assert that updateProfileStep was called with previousEmployer
-        final pePatches = repo.patchedSteps.where((p) => p.containsKey('previousEmployer')).toList();
+        final pePatches = repo.patchedSteps
+            .where((p) => p.containsKey('previousEmployer'))
+            .toList();
         expect(pePatches, isNotEmpty);
-        expect(pePatches.first['previousEmployer']['name'], equals('Anita Verma'));
-        expect(pePatches.first['previousEmployer']['mobile'], equals('9876543210'));
+        expect(
+          pePatches.first['previousEmployer']['name'],
+          equals('Anita Verma'),
+        );
+        expect(
+          pePatches.first['previousEmployer']['mobile'],
+          equals('9876543210'),
+        );
 
         // Assert that PREVIOUS_EMPLOYMENT check was submitted
         expect(repo.submittedChecks, contains('PREVIOUS_EMPLOYMENT'));
@@ -225,16 +234,16 @@ void main() {
       '2. Submitting verification for first-time worker (isFirstTimeWorker = true) SKIPS PREVIOUS_EMPLOYMENT check',
       () async {
         final container = ProviderContainer(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(repo),
-          ],
+          overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
         );
 
         final notifier = container.read(onboardingStateProvider.notifier);
 
-        // Populate draft as first-time worker
+        // Populate draft as first-time worker with explicit worker selections
         await notifier.saveStepDraft({
           'dateOfBirth': '1995-05-15',
+          'roleCategoryIds': ['cat_cleaning'],
+          'areaIds': ['area_indiranagar'],
           'isFirstTimeWorker': true,
           'previousEmployer': null,
         });
@@ -251,16 +260,16 @@ void main() {
       '3. Submitting verification without any previous employer details SKIPS PREVIOUS_EMPLOYMENT check',
       () async {
         final container = ProviderContainer(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(repo),
-          ],
+          overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
         );
 
         final notifier = container.read(onboardingStateProvider.notifier);
 
-        // Draft has no employer details
+        // Draft has no employer details, with explicit worker selections
         await notifier.saveStepDraft({
           'dateOfBirth': '1995-05-15',
+          'roleCategoryIds': ['cat_cleaning'],
+          'areaIds': ['area_indiranagar'],
           'isFirstTimeWorker': false,
           'employerName': '',
           'employerMobile': '',
@@ -323,9 +332,7 @@ void main() {
           (c) => c.checkType == 'PREVIOUS_EMPLOYMENT',
         );
 
-        final status = category.evaluateStatus(
-          draft: {},
-        );
+        final status = category.evaluateStatus(draft: {});
 
         expect(status.rawStatus, equals('OPTIONAL'));
         expect(status.statusLabel, equals('Optional'));

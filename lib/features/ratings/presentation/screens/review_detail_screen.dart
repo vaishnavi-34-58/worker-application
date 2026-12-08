@@ -174,7 +174,9 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
           'tags': ['Punctual', 'Thorough Cooking', 'Hygienic', 'Polite'],
         };
 
-    final rating = review['rating'] as int? ?? 5;
+    final int? rating = review['rating'] is num
+        ? (review['rating'] as num).toInt()
+        : null;
     final tags =
         (review['tags'] as List?)?.map((e) => e.toString()).toList() ?? [];
 
@@ -319,17 +321,27 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Row(
-                                children: List.generate(5, (idx) {
-                                  return Icon(
-                                    idx < rating
-                                        ? Icons.star_rounded
-                                        : Icons.star_border_rounded,
-                                    size: 18,
-                                    color: const Color(0xFFF59E0B),
-                                  );
-                                }),
-                              ),
+                              if (rating != null)
+                                Row(
+                                  children: List.generate(5, (idx) {
+                                    return Icon(
+                                      idx < rating
+                                          ? Icons.star_rounded
+                                          : Icons.star_border_rounded,
+                                      size: 18,
+                                      color: const Color(0xFFF59E0B),
+                                    );
+                                  }),
+                                )
+                              else
+                                const Text(
+                                  'Not rated',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
                               const SizedBox(height: 2),
                               Text(
                                 review['date'] as String,

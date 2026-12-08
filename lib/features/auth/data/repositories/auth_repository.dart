@@ -1,3 +1,4 @@
+import 'package:sevanest_worker_app/core/errors/failures.dart';
 import 'package:sevanest_worker_app/core/network/api_client.dart';
 import 'package:sevanest_worker_app/core/security/token_storage.dart';
 import 'package:sevanest_worker_app/features/auth/data/models/auth_session.dart';
@@ -47,10 +48,15 @@ class AuthRepositoryImpl implements AuthRepository {
       requiresAuth: false,
     );
 
-    final session = AuthSession.fromJson(
-      response as Map<String, dynamic>,
-      mobile: mobile,
-    );
+    final map = ApiClient.expectJsonMap(response, context: 'OTP verification');
+    final session = AuthSession.fromJson(map, mobile: mobile);
+    if (session.accessToken.trim().isEmpty ||
+        session.refreshToken.trim().isEmpty) {
+      throw const ServerFailure(
+        message: 'Invalid authentication response: missing session tokens.',
+        code: 'INVALID_AUTH_SESSION',
+      );
+    }
     await tokenStorage.saveSession(
       accessToken: session.accessToken,
       refreshToken: session.refreshToken,
@@ -114,13 +120,15 @@ class AuthRepositoryImpl implements AuthRepository {
     );
     if (res is List) {
       return res
-          .map((e) => UserSessionModel.fromJson(e as Map<String, dynamic>))
+          .whereType<Map<String, dynamic>>()
+          .map(UserSessionModel.fromJson)
           .toList();
     } else if (res is Map<String, dynamic>) {
       final list = res['data'] ?? res['sessions'] ?? res['items'];
       if (list is List) {
         return list
-            .map((e) => UserSessionModel.fromJson(e as Map<String, dynamic>))
+            .whereType<Map<String, dynamic>>()
+            .map(UserSessionModel.fromJson)
             .toList();
       }
     }
@@ -144,8 +152,16 @@ class AuthRepositoryImpl implements AuthRepository {
       },
       requiresAuth: true,
     );
-    final data = res is Map<String, dynamic> ? (res['data'] ?? res) : res;
-    return DeletionRequestModel.fromJson(data as Map<String, dynamic>);
+    final resMap = ApiClient.expectJsonMap(
+      res,
+      context: 'account deletion request',
+    );
+    final rawData = resMap['data'] ?? resMap;
+    final data = ApiClient.expectJsonMap(
+      rawData,
+      context: 'account deletion request',
+    );
+    return DeletionRequestModel.fromJson(data);
   }
 
   @override

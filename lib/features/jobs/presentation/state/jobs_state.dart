@@ -30,18 +30,24 @@ class JobsState {
   /// (excludes closed, completed, cancelled, declined, and already confirmed jobs).
   int get activeRequestCount => newCount + scheduledCount;
 
-  int get newCount => opportunities.where((j) => j.isPendingMatch).length;
+  bool _isNewBucket(JobOpportunityModel j) {
+    final s = j.status.toUpperCase();
+    return j.isPendingMatch || s == 'NEW' || s == 'PENDING_REVIEW';
+  }
 
-  int get scheduledCount => opportunities.where((j) {
+  bool _isScheduledBucket(JobOpportunityModel j) {
     final s = j.status.toUpperCase();
     return s == 'INTERVIEW_SET' ||
         s == 'INTERVIEW_TRIAL_SCHEDULED' ||
         s == 'TRIAL_SCHEDULED' ||
         s == 'INTERVIEW_SCHEDULED' ||
+        s == 'UPCOMING' ||
+        s == 'PENDING_PAYMENT' ||
+        s == 'IN_PROGRESS' ||
         (s == 'MATCHED' && j.hasWorkerResponded);
-  }).length;
+  }
 
-  int get historyCount => opportunities.where((j) {
+  bool _isHistoryBucket(JobOpportunityModel j) {
     final s = j.status.toUpperCase();
     return s == 'COMPLETED' ||
         s == 'FINISHED' ||
@@ -49,31 +55,22 @@ class JobsState {
         s == 'DECLINED' ||
         s == 'REPLACED' ||
         s == 'INTERVIEW_TRIAL_COMPLETED';
-  }).length;
+  }
+
+  int get newCount => opportunities.where(_isNewBucket).length;
+
+  int get scheduledCount => opportunities.where(_isScheduledBucket).length;
+
+  int get historyCount => opportunities.where(_isHistoryBucket).length;
 
   List<JobOpportunityModel> get filteredOpportunities {
     switch (activeFilter) {
       case 'NEW':
-        return opportunities.where((j) => j.isPendingMatch).toList();
+        return opportunities.where(_isNewBucket).toList();
       case 'SCHEDULED':
-        return opportunities.where((j) {
-          final s = j.status.toUpperCase();
-          return s == 'INTERVIEW_SET' ||
-              s == 'INTERVIEW_TRIAL_SCHEDULED' ||
-              s == 'TRIAL_SCHEDULED' ||
-              s == 'INTERVIEW_SCHEDULED' ||
-              (s == 'MATCHED' && j.hasWorkerResponded);
-        }).toList();
+        return opportunities.where(_isScheduledBucket).toList();
       case 'HISTORY':
-        return opportunities.where((j) {
-          final s = j.status.toUpperCase();
-          return s == 'COMPLETED' ||
-              s == 'FINISHED' ||
-              s == 'CANCELLED' ||
-              s == 'DECLINED' ||
-              s == 'REPLACED' ||
-              s == 'INTERVIEW_TRIAL_COMPLETED';
-        }).toList();
+        return opportunities.where(_isHistoryBucket).toList();
       default:
         return opportunities
             .where((j) => j.status.toUpperCase() != 'DECLINED')
@@ -170,6 +167,7 @@ class JobsNotifier extends Notifier<JobsState> {
   }
 
   Future<bool> declineJob(String jobId, {String? reason}) async {
+    if (state.isProcessingAction) return false;
     state = state.copyWith(isProcessingAction: true, clearErrors: true);
     final repository = ref.read(jobsRepositoryProvider);
     try {

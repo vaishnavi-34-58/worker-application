@@ -17,22 +17,20 @@ class WorkBookingRepositoryImpl implements WorkBookingRepository {
 
   @override
   Future<List<WorkBookingModel>> getBookings() async {
-    try {
-      final res = await _apiClient.get('/api/v1/workers/me/bookings');
-      final rawList = res is Map<String, dynamic>
-          ? (res['data'] ?? res['items'])
-          : res;
-      if (rawList is List) {
-        final list = rawList
-            .map((e) => WorkBookingModel.fromJson(e as Map<String, dynamic>))
-            .toList();
-        _cache = list;
-        return list;
-      }
-    } catch (_) {
-      // Fallback on network failure
+    final res = await _apiClient.get('/api/v1/workers/me/bookings');
+    final rawList = res is Map<String, dynamic>
+        ? (res['data'] ?? res['items'])
+        : res;
+    if (rawList is List) {
+      final list = rawList
+          .whereType<Map<String, dynamic>>()
+          .map(WorkBookingModel.fromJson)
+          .toList();
+      _cache = list;
+      return list;
     }
-    return _cache;
+    _cache = const [];
+    return const [];
   }
 
   @override
@@ -66,10 +64,7 @@ class WorkBookingRepositoryImpl implements WorkBookingRepository {
       if (!isAlreadyCheckedIn) rethrow;
     }
     try {
-      await _apiClient.post(
-        '/api/v1/workers/me/bookings/$bookingId/start',
-        body: {'startedAt': DateTime.now().toIso8601String()},
-      );
+      await _apiClient.post('/api/v1/workers/me/bookings/$bookingId/start');
     } on Failure catch (e) {
       if (e.statusCode != 409) rethrow;
     }
@@ -102,8 +97,12 @@ class WorkBookingRepositoryImpl implements WorkBookingRepository {
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       },
     );
-    final data = res is Map<String, dynamic> ? (res['data'] ?? res) : res;
-    final updated = WorkBookingModel.fromJson(data as Map<String, dynamic>);
+    final resMap = ApiClient.expectJsonMap(res, context: 'propose slot');
+    final data = ApiClient.expectJsonMap(
+      resMap['data'] ?? resMap,
+      context: 'propose slot',
+    );
+    final updated = WorkBookingModel.fromJson(data);
     _updateLocalModel(updated);
     return updated;
   }
@@ -113,8 +112,12 @@ class WorkBookingRepositoryImpl implements WorkBookingRepository {
     final res = await _apiClient.post(
       '/api/v1/workers/me/bookings/$bookingId/complete',
     );
-    final data = res is Map<String, dynamic> ? (res['data'] ?? res) : res;
-    final updated = WorkBookingModel.fromJson(data as Map<String, dynamic>);
+    final resMap = ApiClient.expectJsonMap(res, context: 'complete booking');
+    final data = ApiClient.expectJsonMap(
+      resMap['data'] ?? resMap,
+      context: 'complete booking',
+    );
+    final updated = WorkBookingModel.fromJson(data);
     _updateLocalModel(updated);
     return updated;
   }
@@ -128,8 +131,12 @@ class WorkBookingRepositoryImpl implements WorkBookingRepository {
       '/api/v1/workers/me/bookings/$bookingId/cancel',
       body: {'reason': reason.trim()},
     );
-    final data = res is Map<String, dynamic> ? (res['data'] ?? res) : res;
-    final updated = WorkBookingModel.fromJson(data as Map<String, dynamic>);
+    final resMap = ApiClient.expectJsonMap(res, context: 'cancel booking');
+    final data = ApiClient.expectJsonMap(
+      resMap['data'] ?? resMap,
+      context: 'cancel booking',
+    );
+    final updated = WorkBookingModel.fromJson(data);
     _updateLocalModel(updated);
     return updated;
   }

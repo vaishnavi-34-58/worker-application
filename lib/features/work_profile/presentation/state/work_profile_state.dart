@@ -135,9 +135,20 @@ class WorkProfileNotifier extends Notifier<WorkProfileState> {
   }
 
   Future<bool> updateRoles(List<String> categoryIds) async {
+    if (state.isSaving) return false;
+    final cleanedIds = categoryIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toList();
+    if (cleanedIds.isEmpty) {
+      state = state.copyWith(
+        errorMessage: 'Please select at least one service role.',
+      );
+      return false;
+    }
     state = state.copyWith(isSaving: true, clearErrors: true);
     final updatedCats = <String>[];
-    for (final id in categoryIds) {
+    for (final id in cleanedIds) {
       final match = state.availableCategories.firstWhere(
         (c) => c['id']?.toString() == id,
         orElse: () => <String, dynamic>{},
@@ -147,12 +158,12 @@ class WorkProfileNotifier extends Notifier<WorkProfileState> {
 
     final repository = ref.read(workProfileRepositoryProvider);
     try {
-      await repository.updateRoles(categoryIds);
+      await repository.updateRoles(cleanedIds);
       if (!ref.mounted) return false;
       state = state.copyWith(
         isSaving: false,
         profile: state.profile.copyWith(
-          categoryIds: categoryIds,
+          categoryIds: cleanedIds,
           categoryNames: updatedCats,
         ),
         successMessage: 'Roles updated successfully',
@@ -285,9 +296,12 @@ class WorkProfileNotifier extends Notifier<WorkProfileState> {
     String? salaryPeriod,
   }) async {
     if (state.isSaving) return false;
-    if (expectedSalary <= 0) {
+    if (expectedSalary <= 0 ||
+        expectedSalary > ChargeBasis.maxReasonableRupees) {
       state = state.copyWith(
-        errorMessage: 'Enter a valid positive charge amount in ₹.',
+        errorMessage: expectedSalary <= 0
+            ? 'Enter a valid positive charge amount in ₹.'
+            : 'Entered amount exceeds maximum allowed limit (₹5,00,000).',
       );
       return false;
     }

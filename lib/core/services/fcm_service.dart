@@ -184,6 +184,7 @@ void navigateToTargetScreen(String? routeType, String? routeId) {
 
   switch (type) {
     case 'BOOKING':
+    case 'BOOKING_REQUEST':
     case 'JOB':
     case 'JOB_OFFER':
     case 'NEW_JOB':
@@ -271,6 +272,9 @@ void navigateToTargetScreen(String? routeType, String? routeId) {
       break;
 
     case 'WALLET':
+    case 'PAYOUT':
+    case 'PAYOUT_PAID':
+    case 'WITHDRAWAL':
       AppRouter.navigatorKey.currentState?.pushNamed(RouteNames.wallet);
       break;
 
@@ -333,6 +337,7 @@ void handleNotificationPayloadTap(Map<String, dynamic> data) {
       data['routeType']?.toString() ??
       data['type']?.toString() ??
       data['category']?.toString() ??
+      data['event']?.toString() ??
       data['eventType']?.toString() ??
       data['route']?.toString();
   final routeId =
@@ -1073,6 +1078,7 @@ class FcmService {
 
     switch (category) {
       case 'BOOKING':
+      case 'BOOKING_REQUEST':
       case 'JOB_OFFER':
       case 'NEW_JOB':
       case 'JOB_OPPORTUNITY':
@@ -1108,6 +1114,9 @@ class FcmService {
       case 'EARNINGS':
         return RouteNames.earnings;
       case 'WALLET':
+      case 'PAYOUT':
+      case 'PAYOUT_PAID':
+      case 'WITHDRAWAL':
         return RouteNames.wallet;
       case 'SUPPORT':
         return RouteNames.support;

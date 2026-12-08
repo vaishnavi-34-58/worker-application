@@ -75,7 +75,7 @@ class CategoryEngagementConfig {
     if (nameOrId == null || nameOrId.trim().isEmpty) {
       return all.first;
     }
-    final q = nameOrId.trim().toLowerCase();
+    final q = nameOrId.trim().toLowerCase().replaceAll(RegExp(r'[_-]+'), ' ');
 
     // Match exact or common aliases
     if (q.contains('driver')) {

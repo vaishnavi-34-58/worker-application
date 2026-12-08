@@ -26,10 +26,13 @@ class WalletScreenState {
   final WorkerEarningsViewModel earnings;
   final List<WorkerBankAccountModel> bankAccounts;
   final WalletAnalyticsResponse analytics;
-  final String selectedPeriod; // THIS_WEEK, THIS_MONTH, LAST_MONTH, ALL_TIME, CUSTOM
+  final String
+  selectedPeriod; // THIS_WEEK, THIS_MONTH, LAST_MONTH, ALL_TIME, CUSTOM
   final String? customFrom;
   final String? customTo;
   final List<WalletLedgerTransactionModel> transactions;
+  final String? transactionTypeFilter;
+  final String? transactionStatusFilter;
   final EarningsPageMetaModel transactionMeta;
   final List<WithdrawalRecordModel> payouts;
   final EarningsPageMetaModel payoutMeta;
@@ -52,6 +55,8 @@ class WalletScreenState {
     this.customFrom,
     this.customTo,
     this.transactions = const [],
+    this.transactionTypeFilter,
+    this.transactionStatusFilter,
     this.transactionMeta = const EarningsPageMetaModel(),
     this.payouts = const [],
     this.payoutMeta = const EarningsPageMetaModel(),
@@ -95,7 +100,13 @@ class WalletScreenState {
       branchName: primary.bankName,
       accountType: 'Savings',
       isVerified: primary.isVerified,
-      verifiedAt: primary.isVerified ? 'Verified by Penny-Drop' : (primary.isPending ? 'Verification in progress' : 'Unverified'),
+      verifiedAt: primary.isVerified
+          ? 'Verified'
+          : (primary.isPending
+                ? 'Verification in progress'
+                : (primary.isVerificationUnknown
+                      ? 'Status unknown'
+                      : 'Unverified')),
     );
   }
 
@@ -119,7 +130,12 @@ class WalletScreenState {
     String? selectedPeriod,
     String? customFrom,
     String? customTo,
+    bool clearCustomDates = false,
     List<WalletLedgerTransactionModel>? transactions,
+    String? transactionTypeFilter,
+    String? transactionStatusFilter,
+    bool clearTransactionTypeFilter = false,
+    bool clearTransactionStatusFilter = false,
     EarningsPageMetaModel? transactionMeta,
     List<WithdrawalRecordModel>? payouts,
     EarningsPageMetaModel? payoutMeta,
@@ -128,12 +144,14 @@ class WalletScreenState {
       isLoading: isLoading ?? this.isLoading,
       isBankLoading: isBankLoading ?? this.isBankLoading,
       isAnalyticsLoading: isAnalyticsLoading ?? this.isAnalyticsLoading,
-      isTransactionsLoading: isTransactionsLoading ?? this.isTransactionsLoading,
+      isTransactionsLoading:
+          isTransactionsLoading ?? this.isTransactionsLoading,
       isWithdrawalLoading: isWithdrawalLoading ?? this.isWithdrawalLoading,
       isPayoutsLoading: isPayoutsLoading ?? this.isPayoutsLoading,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
-      bankErrorMessage:
-          clearBankError ? null : (bankErrorMessage ?? this.bankErrorMessage),
+      bankErrorMessage: clearBankError
+          ? null
+          : (bankErrorMessage ?? this.bankErrorMessage),
       withdrawalErrorMessage: clearWithdrawalError
           ? null
           : (withdrawalErrorMessage ?? this.withdrawalErrorMessage),
@@ -142,9 +160,15 @@ class WalletScreenState {
       bankAccounts: bankAccounts ?? this.bankAccounts,
       analytics: analytics ?? this.analytics,
       selectedPeriod: selectedPeriod ?? this.selectedPeriod,
-      customFrom: customFrom ?? this.customFrom,
-      customTo: customTo ?? this.customTo,
+      customFrom: clearCustomDates ? null : (customFrom ?? this.customFrom),
+      customTo: clearCustomDates ? null : (customTo ?? this.customTo),
       transactions: transactions ?? this.transactions,
+      transactionTypeFilter: clearTransactionTypeFilter
+          ? null
+          : (transactionTypeFilter ?? this.transactionTypeFilter),
+      transactionStatusFilter: clearTransactionStatusFilter
+          ? null
+          : (transactionStatusFilter ?? this.transactionStatusFilter),
       transactionMeta: transactionMeta ?? this.transactionMeta,
       payouts: payouts ?? this.payouts,
       payoutMeta: payoutMeta ?? this.payoutMeta,
@@ -152,10 +176,13 @@ class WalletScreenState {
   }
 }
 
-final walletStateProvider =
-    NotifierProvider<WalletNotifier, WalletScreenState>(WalletNotifier.new);
+final walletStateProvider = NotifierProvider<WalletNotifier, WalletScreenState>(
+  WalletNotifier.new,
+);
 
 class WalletNotifier extends Notifier<WalletScreenState> {
+  bool _hasLoadedBankAccounts = false;
+
   @override
   WalletScreenState build() {
     Future.microtask(() => refreshAll());
@@ -179,8 +206,11 @@ class WalletNotifier extends Notifier<WalletScreenState> {
     try {
       final repo = ref.read(earningsRepositoryProvider);
       var summary = await repo.getWalletSummary();
-      if (summary.totalEarningsMinor == 0 && state.earnings.totals.amountMinor > 0) {
-        summary = summary.copyWith(totalEarningsMinor: state.earnings.totals.amountMinor);
+      if (summary.totalEarningsMinor == 0 &&
+          state.earnings.totals.amountMinor > 0) {
+        summary = summary.copyWith(
+          totalEarningsMinor: state.earnings.totals.amountMinor,
+        );
       }
       state = state.copyWith(summary: summary, clearError: true);
     } catch (e) {
@@ -194,7 +224,9 @@ class WalletNotifier extends Notifier<WalletScreenState> {
       final earnings = await repo.getEarnings();
       var summary = state.summary;
       if (summary.totalEarningsMinor == 0 && earnings.totals.amountMinor > 0) {
-        summary = summary.copyWith(totalEarningsMinor: earnings.totals.amountMinor);
+        summary = summary.copyWith(
+          totalEarningsMinor: earnings.totals.amountMinor,
+        );
       }
       state = state.copyWith(earnings: earnings, summary: summary);
     } catch (_) {}
@@ -205,6 +237,7 @@ class WalletNotifier extends Notifier<WalletScreenState> {
     try {
       final repo = ref.read(earningsRepositoryProvider);
       final accounts = await repo.listBankAccounts();
+      _hasLoadedBankAccounts = true;
       state = state.copyWith(
         isBankLoading: false,
         bankAccounts: accounts,
@@ -275,27 +308,30 @@ class WalletNotifier extends Notifier<WalletScreenState> {
     String? to,
   }) async {
     final activePeriod = period ?? state.selectedPeriod;
+    final switchingAwayFromCustom =
+        period != null && period != 'CUSTOM' && from == null && to == null;
+    final resolvedFrom = switchingAwayFromCustom
+        ? null
+        : (from ?? state.customFrom);
+    final resolvedTo = switchingAwayFromCustom ? null : (to ?? state.customTo);
+
     state = state.copyWith(
       isAnalyticsLoading: true,
       selectedPeriod: activePeriod,
-      customFrom: from ?? state.customFrom,
-      customTo: to ?? state.customTo,
+      customFrom: resolvedFrom,
+      customTo: resolvedTo,
+      clearCustomDates: switchingAwayFromCustom,
     );
     try {
       final repo = ref.read(earningsRepositoryProvider);
       final analytics = await repo.getWalletAnalytics(
         period: activePeriod,
-        from: from ?? state.customFrom,
-        to: to ?? state.customTo,
+        from: resolvedFrom,
+        to: resolvedTo,
       );
-      state = state.copyWith(
-        isAnalyticsLoading: false,
-        analytics: analytics,
-      );
+      state = state.copyWith(isAnalyticsLoading: false, analytics: analytics);
     } catch (e) {
-      state = state.copyWith(
-        isAnalyticsLoading: false,
-      );
+      state = state.copyWith(isAnalyticsLoading: false);
     }
   }
 
@@ -305,13 +341,25 @@ class WalletNotifier extends Notifier<WalletScreenState> {
     String? status,
     bool loadMore = false,
   }) async {
-    state = state.copyWith(isTransactionsLoading: true);
+    final resolvedType = type == 'ALL'
+        ? null
+        : (type ?? state.transactionTypeFilter);
+    final resolvedStatus = status == 'ALL'
+        ? null
+        : (status ?? state.transactionStatusFilter);
+    state = state.copyWith(
+      isTransactionsLoading: true,
+      transactionTypeFilter: resolvedType,
+      transactionStatusFilter: resolvedStatus,
+      clearTransactionTypeFilter: type == 'ALL',
+      clearTransactionStatusFilter: status == 'ALL',
+    );
     try {
       final repo = ref.read(earningsRepositoryProvider);
       final resp = await repo.getWalletTransactions(
         page: page,
-        type: type,
-        status: status,
+        type: resolvedType,
+        status: resolvedStatus,
       );
       final updatedList = loadMore
           ? [...state.transactions, ...resp.data]
@@ -335,7 +383,9 @@ class WalletNotifier extends Notifier<WalletScreenState> {
     try {
       final repo = ref.read(earningsRepositoryProvider);
       final resp = await repo.listPayouts(page: page, status: status);
-      final updatedList = loadMore ? [...state.payouts, ...resp.data] : resp.data;
+      final updatedList = loadMore
+          ? [...state.payouts, ...resp.data]
+          : resp.data;
       state = state.copyWith(
         isPayoutsLoading: false,
         payouts: updatedList,
@@ -351,9 +401,19 @@ class WalletNotifier extends Notifier<WalletScreenState> {
     required String bankAccountId,
     required String idempotencyKey,
   }) async {
+    if (state.isWithdrawalLoading) return null;
+    if (bankAccountId.trim().isEmpty ||
+        (_hasLoadedBankAccounts && state.bankAccounts.isEmpty)) {
+      state = state.copyWith(
+        withdrawalErrorMessage:
+            'Please link and verify a bank account before withdrawing.',
+      );
+      return null;
+    }
     if (amountMinor < 10000) {
       state = state.copyWith(
-        withdrawalErrorMessage: 'Minimum withdrawal amount is ₹100 (10,000 paise)',
+        withdrawalErrorMessage:
+            'Minimum withdrawal amount is ₹100 (10,000 paise)',
       );
       return null;
     }
@@ -379,11 +439,7 @@ class WalletNotifier extends Notifier<WalletScreenState> {
       final result = await repo.requestWithdrawal(dto);
 
       // Refresh balances, transactions, and payouts atomically
-      await Future.wait([
-        fetchSummary(),
-        fetchTransactions(),
-        fetchPayouts(),
-      ]);
+      await Future.wait([fetchSummary(), fetchTransactions(), fetchPayouts()]);
 
       state = state.copyWith(isWithdrawalLoading: false);
       return result;

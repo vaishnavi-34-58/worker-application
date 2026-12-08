@@ -180,6 +180,8 @@ class SupportNotifier extends Notifier<SupportState> {
       error = 'Please provide details for the request.';
     } else if (trimmed.length < 20) {
       error = 'Description must be at least 20 characters.';
+    } else if (trimmed.length > 4000) {
+      error = 'Description cannot exceed 4000 characters.';
     }
 
     state = state.copyWith(
@@ -212,6 +214,8 @@ class SupportNotifier extends Notifier<SupportState> {
       descErr = 'Please provide details for the request.';
     } else if (descTrim.length < 20) {
       descErr = 'Description must be at least 20 characters.';
+    } else if (descTrim.length > 4000) {
+      descErr = 'Description cannot exceed 4000 characters.';
     }
 
     state = state.copyWith(

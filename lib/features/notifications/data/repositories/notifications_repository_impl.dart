@@ -185,7 +185,7 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
   }) async {
     final response = await apiClient.post(
       '/api/v1/notifications/test-push',
-      body: {'token': token, 'title': title, 'body': body, 'data': data},
+      body: {'title': title, 'body': body},
     );
     return response;
   }

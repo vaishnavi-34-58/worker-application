@@ -25,6 +25,9 @@ class JobsRepositoryImpl implements JobsRepository {
   @override
   Future<List<JobOpportunityModel>> getOpportunities() async {
     final Map<String, JobOpportunityModel> merged = {};
+    bool oppSucceeded = false;
+    bool bookingsSucceeded = false;
+    Object? lastError;
 
     // 1. Fetch newly offered job opportunities
     try {
@@ -32,6 +35,7 @@ class JobsRepositoryImpl implements JobsRepository {
         '/api/v1/workers/me/opportunities',
         requiresAuth: true,
       );
+      oppSucceeded = true;
       if (res is Map<String, dynamic>) {
         final rawList = res['data'] ?? res['items'] ?? res['opportunities'];
         if (rawList is List) {
@@ -45,7 +49,9 @@ class JobsRepositoryImpl implements JobsRepository {
           }
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      lastError = e;
+    }
 
     // 2. Fetch worker bookings (scheduled trials, confirmed work, history)
     try {
@@ -53,6 +59,7 @@ class JobsRepositoryImpl implements JobsRepository {
         '/api/v1/workers/me/bookings',
         requiresAuth: true,
       );
+      bookingsSucceeded = true;
       if (res is Map<String, dynamic>) {
         final rawList = res['data'] ?? res['items'] ?? res['bookings'];
         if (rawList is List) {
@@ -67,16 +74,24 @@ class JobsRepositoryImpl implements JobsRepository {
           }
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      lastError = e;
+    }
+
+    if (!oppSucceeded && !bookingsSucceeded) {
+      if (lastError != null) {
+        throw lastError;
+      }
+      throw const ServerFailure(
+        message: 'Failed to load job opportunities and bookings.',
+      );
+    }
 
     final list = merged.values.toList();
-    if (list.isNotEmpty) {
-      _cachedOpportunities
-        ..clear()
-        ..addAll(list);
-      return list;
-    }
-    return List.unmodifiable(_cachedOpportunities);
+    _cachedOpportunities
+      ..clear()
+      ..addAll(list);
+    return list;
   }
 
   @override

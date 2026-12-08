@@ -33,6 +33,10 @@ class AttendanceRecordModel {
   bool get isCheckedOut =>
       checkOutAt != null || (checkOutTime != null && checkOutTime!.isNotEmpty);
 
+  bool get hasKnownStatus => status.trim().isNotEmpty;
+
+  String get displayStatus => hasKnownStatus ? status : 'UNKNOWN';
+
   String? get formattedCheckInTime {
     if (checkInAt != null) {
       final local = checkInAt!.toLocal();
@@ -87,12 +91,12 @@ class AttendanceRecordModel {
 
     return AttendanceRecordModel(
       id: json['id'] as String? ?? '',
-      bookingId: json['bookingId'] as String? ?? 'bk-7821',
-      bookingReference: json['bookingReference'] as String? ?? '#BK-7821',
+      bookingId: json['bookingId'] as String? ?? '',
+      bookingReference: json['bookingReference'] as String? ?? '',
       date: json['date'] != null
           ? DateTime.tryParse(json['date'] as String) ?? DateTime.now()
           : DateTime.now(),
-      status: json['status'] as String? ?? 'PRESENT',
+      status: json['status'] as String? ?? '',
       notes: json['notes'] as String? ?? json['note'] as String?,
       checkInTime: inTime,
       checkOutTime: outTime,

@@ -26,6 +26,9 @@ class WalletLedgerTransactionModel {
   });
 
   double get amountRupees => amountMinor / 100.0;
+  bool get hasKnownType => type.trim().isNotEmpty;
+  bool get hasKnownStatus => status.trim().isNotEmpty;
+  String get displayStatus => hasKnownStatus ? status.toUpperCase() : 'UNKNOWN';
   bool get isCredit => type.toUpperCase() == 'CREDIT';
   bool get isDebit => type.toUpperCase() == 'DEBIT';
   bool get isSettled => status.toUpperCase() == 'SETTLED';
@@ -37,8 +40,8 @@ class WalletLedgerTransactionModel {
       id: json['id'] as String? ?? '',
       amountMinor: (json['amountMinor'] as num?)?.toInt() ?? 0,
       currency: json['currency'] as String? ?? 'INR',
-      type: (json['type'] as String? ?? 'CREDIT').toUpperCase(),
-      status: (json['status'] as String? ?? 'SETTLED').toUpperCase(),
+      type: (json['type'] as String? ?? '').toUpperCase(),
+      status: (json['status'] as String? ?? '').toUpperCase(),
       description: json['description'] as String? ?? '',
       referenceType: json['referenceType'] as String? ?? '',
       referenceId: json['referenceId'] as String?,
@@ -72,8 +75,13 @@ class WalletTransactionPageResponse {
   factory WalletTransactionPageResponse.fromJson(Map<String, dynamic> json) {
     final list = json['data'] ?? json['items'] ?? json['transactions'];
     return WalletTransactionPageResponse(
-      data: (list as List<dynamic>?)
-              ?.map((e) => WalletLedgerTransactionModel.fromJson(e as Map<String, dynamic>))
+      data:
+          (list as List<dynamic>?)
+              ?.map(
+                (e) => WalletLedgerTransactionModel.fromJson(
+                  e as Map<String, dynamic>,
+                ),
+              )
               .toList() ??
           const [],
       meta: json['meta'] is Map<String, dynamic>
@@ -82,4 +90,3 @@ class WalletTransactionPageResponse {
     );
   }
 }
-

@@ -173,8 +173,8 @@ class JobOpportunityModel {
             ? ChargeBasis.monthly.apiValue
             : null);
 
-    // Resolve timings
-    String resolvedTimings = '07:00 AM - 12:00 PM';
+    // Resolve timings neutrally when backend omits schedule
+    String resolvedTimings = '';
     if (json['timings'] != null) {
       resolvedTimings = json['timings'].toString();
     } else if (json['availableFrom'] != null && json['availableTo'] != null) {

@@ -87,6 +87,7 @@ class WorkBookingNotifier extends Notifier<WorkBookingState> {
   }
 
   Future<bool> checkIn(String bookingId) async {
+    if (state.isCheckingIn) return false;
     state = state.copyWith(isCheckingIn: true, clearActionMessages: true);
     final repo = ref.read(workBookingRepositoryProvider);
     try {
@@ -116,6 +117,7 @@ class WorkBookingNotifier extends Notifier<WorkBookingState> {
   }
 
   Future<bool> checkOut(String bookingId) async {
+    if (state.isProcessingAction) return false;
     state = state.copyWith(isProcessingAction: true, clearActionMessages: true);
     final repo = ref.read(workBookingRepositoryProvider);
     try {
@@ -145,6 +147,7 @@ class WorkBookingNotifier extends Notifier<WorkBookingState> {
   }
 
   Future<bool> completeBooking(String bookingId) async {
+    if (state.isProcessingAction) return false;
     state = state.copyWith(isProcessingAction: true, clearActionMessages: true);
     final repo = ref.read(workBookingRepositoryProvider);
     try {
@@ -170,12 +173,21 @@ class WorkBookingNotifier extends Notifier<WorkBookingState> {
   }
 
   Future<bool> cancelBooking(String bookingId, {required String reason}) async {
+    if (state.isProcessingAction) return false;
+    final trimmedReason = reason.trim();
+    if (trimmedReason.isEmpty) {
+      state = state.copyWith(
+        clearActionMessages: true,
+        actionError: 'Please provide a cancellation reason.',
+      );
+      return false;
+    }
     state = state.copyWith(isProcessingAction: true, clearActionMessages: true);
     final repo = ref.read(workBookingRepositoryProvider);
     try {
       final updated = await repo.cancelBooking(
         bookingId,
-        reason: reason.trim(),
+        reason: trimmedReason,
       );
       final updatedList = state.bookings
           .map((b) => b.id == updated.id ? updated : b)
@@ -200,6 +212,7 @@ class WorkBookingNotifier extends Notifier<WorkBookingState> {
     required String proposedAt,
     String? note,
   }) async {
+    if (state.isProcessingAction) return false;
     state = state.copyWith(isProcessingAction: true, clearActionMessages: true);
     final repo = ref.read(workBookingRepositoryProvider);
     try {

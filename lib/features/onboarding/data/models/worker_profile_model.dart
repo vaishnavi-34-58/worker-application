@@ -65,7 +65,7 @@ class WorkerProfileModel {
       dateOfBirth: (json['dateOfBirth'] ?? json['dob']) as String?,
       gender: json['gender'] as String?,
       onboardingStatus: json['onboardingStatus'] as String?,
-      experienceMonths: json['experienceMonths'] as int?,
+      experienceMonths: (json['experienceMonths'] as num?)?.toInt(),
       expectedSalary: json['expectedSalary'],
       salaryPeriod: ChargeBasis.fromJson(json)?.apiValue,
       languages:
@@ -173,6 +173,7 @@ class WorkerProfileModel {
     String? applicationReference,
     String? status,
     String? createdAt,
+    bool? hasProfilePhoto,
   }) {
     return WorkerProfileModel(
       id: id ?? this.id,
@@ -195,6 +196,7 @@ class WorkerProfileModel {
       applicationReference: applicationReference ?? this.applicationReference,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
+      hasProfilePhoto: hasProfilePhoto ?? this.hasProfilePhoto,
     );
   }
 }

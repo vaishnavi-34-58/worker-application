@@ -83,12 +83,12 @@ class SupportTicketModel {
   }
 
   factory SupportTicketModel.fromJson(Map<String, dynamic> json) {
-    String resolvedCategory = 'PAYMENT';
+    String resolvedCategory = '';
     if (json['category'] is Map) {
       resolvedCategory =
           (json['category'] as Map)['name']?.toString() ??
           (json['category'] as Map)['id']?.toString() ??
-          'PAYMENT';
+          '';
     } else if (json['category'] != null) {
       resolvedCategory = json['category'].toString();
     }

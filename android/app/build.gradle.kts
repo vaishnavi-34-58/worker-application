@@ -25,6 +25,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     defaultConfig {
         applicationId = "com.sevanest.worker.sevanest_worker_app"
         minSdk = flutter.minSdkVersion
@@ -83,6 +87,9 @@ android {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
 }
 
 kotlin {
@@ -93,6 +100,13 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+tasks.matching { it.name == "packageDebugUnitTestForUnitTest" }.configureEach {
+    dependsOn("copyFlutterAssetsDebug")
+}
+tasks.matching { it.name == "packageReleaseUnitTestForUnitTest" }.configureEach {
+    dependsOn("copyFlutterAssetsRelease")
 }
 
 tasks.matching {

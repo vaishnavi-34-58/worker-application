@@ -138,17 +138,17 @@ class DocumentUploadDiagnostics {
     if (raw == null || raw.isEmpty) return null;
     var sanitized = raw;
     // Redact tokens and signatures
-    sanitized = sanitized.replaceAll(
+    sanitized = sanitized.replaceAllMapped(
       RegExp(r'(Bearer\s+)[A-Za-z0-9_\-\.]+'),
-      r'$1***REDACTED***',
+      (m) => '${m.group(1)}***REDACTED***',
     );
-    sanitized = sanitized.replaceAll(
+    sanitized = sanitized.replaceAllMapped(
       RegExp(r'(X-Amz-Signature=)[A-Za-z0-9]+'),
-      r'$1***REDACTED***',
+      (m) => '${m.group(1)}***REDACTED***',
     );
-    sanitized = sanitized.replaceAll(
+    sanitized = sanitized.replaceAllMapped(
       RegExp(r'(X-Amz-Credential=)[A-Za-z0-9%_\-]+'),
-      r'$1***REDACTED***',
+      (m) => '${m.group(1)}***REDACTED***',
     );
     return sanitized;
   }

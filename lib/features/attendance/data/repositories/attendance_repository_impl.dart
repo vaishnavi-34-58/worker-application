@@ -33,47 +33,49 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
   Future<List<AttendanceRecordModel>> getAttendanceHistory(
     String bookingId,
   ) async {
-    try {
-      final res = await _apiClient.get(
-        '/api/v1/workers/me/attendance/bookings/$bookingId',
-      );
-      final rawList = res is Map<String, dynamic>
-          ? (res['data'] ?? res['items'])
-          : res;
-      if (rawList is List) {
-        final list = rawList
-            .map(
-              (e) => AttendanceRecordModel.fromJson(e as Map<String, dynamic>),
-            )
-            .toList();
-        _history
-          ..clear()
-          ..addAll(list);
-        return list;
-      }
-    } catch (_) {
-      // Return cached history on network failure
+    final res = await _apiClient.get(
+      '/api/v1/workers/me/attendance/bookings/$bookingId',
+    );
+    final rawList = res is Map<String, dynamic>
+        ? (res['data'] ?? res['items'])
+        : res;
+    if (rawList is List) {
+      final list = rawList
+          .whereType<Map<String, dynamic>>()
+          .map(AttendanceRecordModel.fromJson)
+          .where((r) => r.bookingId.isEmpty || r.bookingId == bookingId)
+          .toList();
+      _history
+        ..removeWhere((r) => r.bookingId == bookingId)
+        ..addAll(list);
+      return list;
     }
-    return List.unmodifiable(_history);
+    return const [];
   }
 
   @override
   Future<bool> markAttendance(AttendanceRecordModel record) async {
-    // Map status to backend RecordAttendanceDto enum: PRESENT, ABSENT, EXCEPTION
+    // Map status to backend RecordAttendanceDto enum: PRESENT, ABSENT, LEAVE, EXCEPTION
     String backendStatus = record.status.toUpperCase();
     String? note = record.notes;
-    if (backendStatus != 'PRESENT' && backendStatus != 'ABSENT') {
+    if (backendStatus == 'ON_LEAVE' || backendStatus == 'LEAVE') {
+      backendStatus = 'LEAVE';
+    } else if (backendStatus != 'PRESENT' && backendStatus != 'ABSENT') {
       backendStatus = 'EXCEPTION';
       note = note != null && note.isNotEmpty
           ? '${record.status}: $note'
           : record.status;
     }
 
+    final formattedDate =
+        '${record.date.year.toString().padLeft(4, '0')}-${record.date.month.toString().padLeft(2, '0')}-${record.date.day.toString().padLeft(2, '0')}';
+
     try {
       final res = await _apiClient.post(
         '/api/v1/workers/me/attendance/bookings/${record.bookingId}',
         body: {
           'status': backendStatus,
+          'date': formattedDate,
           if (note != null && note.isNotEmpty) 'note': note,
         },
       );

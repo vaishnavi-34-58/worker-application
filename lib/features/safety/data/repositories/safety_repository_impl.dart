@@ -27,8 +27,12 @@ class SafetyRepositoryImpl implements SafetyRepository {
       },
       requiresAuth: true,
     );
-    final data = res is Map<String, dynamic> ? (res['data'] ?? res) : res;
-    return SafetyBlockModel.fromJson(data as Map<String, dynamic>);
+    final resMap = ApiClient.expectJsonMap(res, context: 'block customer');
+    final data = ApiClient.expectJsonMap(
+      resMap['data'] ?? resMap,
+      context: 'block customer',
+    );
+    return SafetyBlockModel.fromJson(data);
   }
 
   @override
@@ -77,7 +81,11 @@ class SafetyRepositoryImpl implements SafetyRepository {
       },
       requiresAuth: true,
     );
-    final data = res is Map<String, dynamic> ? (res['data'] ?? res) : res;
-    return SafetyReportModel.fromJson(data as Map<String, dynamic>);
+    final resMap = ApiClient.expectJsonMap(res, context: 'safety report');
+    final data = ApiClient.expectJsonMap(
+      resMap['data'] ?? resMap,
+      context: 'safety report',
+    );
+    return SafetyReportModel.fromJson(data);
   }
 }

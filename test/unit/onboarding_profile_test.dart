@@ -972,7 +972,10 @@ void main() {
             return http.Response('{"level":"IN_PROGRESS","checks":[]}', 200);
           }
           if (path.contains('/api/v1/service-categories')) {
-            return http.Response('{"data":[{"id":"00000000-0000-4000-8000-000000000001"}]}', 200);
+            return http.Response(
+              '{"data":[{"id":"00000000-0000-4000-8000-000000000001"}]}',
+              200,
+            );
           }
           if (path.contains('/api/v1/service-areas')) {
             return http.Response('{"data":[{"id":"area_01"}]}', 200);
@@ -993,9 +996,11 @@ void main() {
           overrides: [onboardingRepositoryProvider.overrideWithValue(realRepo)],
         );
 
-        // Prepopulate draft without categories or areas to verify automatic resolution
+        // Prepopulate draft with worker's explicit category and area selections (DEF-003/DEF-004: never auto-assign whole catalog)
         await fakeDraftStorage.saveOnboardingDraft({
           'dateOfBirth': '1995-05-15',
+          'roleCategoryIds': ['00000000-0000-4000-8000-000000000001'],
+          'areaIds': ['area_01'],
           'experienceYears': 3,
           'expectedSalary': 18000,
         });

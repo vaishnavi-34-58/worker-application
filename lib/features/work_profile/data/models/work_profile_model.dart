@@ -195,9 +195,9 @@ class WorkProfileModel {
     final exp =
         json['experienceYears'] ??
         ((json['experienceMonths'] is num)
-            ? ((json['experienceMonths'] as num) / 12).round()
+            ? ((json['experienceMonths'] as num) ~/ 12)
             : ((json['experience'] is num)
-                  ? ((json['experience'] as num) / 12).round()
+                  ? ((json['experience'] as num) ~/ 12)
                   : 0));
 
     final rawCats = json['categories'] ?? json['categoryIds'] ?? [];

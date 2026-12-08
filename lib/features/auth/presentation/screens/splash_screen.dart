@@ -34,6 +34,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   Timer? _autoAdvanceTimer;
   String? _targetRoute;
   bool? _isSubsequentLaunch;
+  String? _bootstrapOfflineError;
+  bool _isRetrying = false;
 
   bool get _isTestEnv {
     return WidgetsBinding.instance.runtimeType.toString().contains('Test');
@@ -70,39 +72,63 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
     if (!mounted) return;
 
+    _bootstrapOfflineError = null;
+    _targetRoute = null;
+
     if (authState.status == AuthStatus.authenticated) {
       await ref.read(onboardingStateProvider.notifier).loadInitialProgress();
       final obState = ref.read(onboardingStateProvider);
 
       if (!mounted) return;
 
-      final appStatus =
-          obState.verificationStatus?.applicationStatus?.toUpperCase();
-      final isActivated = appStatus == 'ACTIVE';
-      final onboardingStatus = obState.profile?.onboardingStatus;
+      final remainingToken = await ref
+          .read(tokenStorageProvider)
+          .getAccessToken();
+      if (!mounted) return;
 
-      if (obState.profile == null || onboardingStatus == 'DRAFT') {
-        _targetRoute = OnboardingFlow.resumeRoute(
-          obState.draftData,
-          obState.profile,
-          remotePhotoUrl: obState.photoUrl,
-          verificationStatus: obState.verificationStatus,
-        );
-      } else if (onboardingStatus == 'SUBMITTED') {
+      if (remainingToken == null || remainingToken.trim().isEmpty) {
+        await ref
+            .read(authStateProvider.notifier)
+            .markSessionExpired(message: obState.errorMessage);
+        if (!mounted) return;
+        _targetRoute = RouteNames.login;
+      } else {
+        final appStatus = obState.verificationStatus?.applicationStatus
+            ?.toUpperCase();
+        final isActivated = appStatus == 'ACTIVE';
+        final onboardingStatus = obState.profile?.onboardingStatus;
+
         if (isActivated) {
           _targetRoute = RouteNames.home;
-        } else {
+        } else if (onboardingStatus == 'SUBMITTED') {
           _targetRoute = RouteNames.verificationStatus;
+        } else if (obState.profile == null &&
+            (obState.isOfflineMode ||
+                (obState.errorMessage != null &&
+                    obState.errorMessage!.trim().isNotEmpty))) {
+          _autoAdvanceTimer?.cancel();
+          setState(() {
+            _bootstrapOfflineError =
+                obState.errorMessage ??
+                'Unable to verify your account right now. Please check your internet connection and retry.';
+            _isRetrying = false;
+          });
+          return;
+        } else if (obState.profile == null || onboardingStatus == 'DRAFT') {
+          _targetRoute = OnboardingFlow.resumeRoute(
+            obState.draftData,
+            obState.profile,
+            remotePhotoUrl: obState.photoUrl,
+            verificationStatus: obState.verificationStatus,
+          );
+        } else {
+          _targetRoute = OnboardingFlow.resumeRoute(
+            obState.draftData,
+            obState.profile,
+            remotePhotoUrl: obState.photoUrl,
+            verificationStatus: obState.verificationStatus,
+          );
         }
-      } else if (isActivated) {
-        _targetRoute = RouteNames.home;
-      } else {
-        _targetRoute = OnboardingFlow.resumeRoute(
-          obState.draftData,
-          obState.profile,
-          remotePhotoUrl: obState.photoUrl,
-          verificationStatus: obState.verificationStatus,
-        );
       }
     } else {
       // Unauthenticated user
@@ -129,7 +155,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
           } catch (_) {}
           if (!mounted) return;
           if (ModalRoute.of(context)?.isCurrent ?? true) {
-            Navigator.of(context).pushReplacementNamed(_targetRoute ?? RouteNames.login);
+            Navigator.of(
+              context,
+            ).pushReplacementNamed(_targetRoute ?? RouteNames.login);
           }
         }
       });
@@ -159,20 +187,120 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     Navigator.of(context).pushReplacementNamed(route);
   }
 
+  Future<void> _retryBootstrap() async {
+    if (_isRetrying) return;
+    setState(() {
+      _isRetrying = true;
+      _bootstrapOfflineError = null;
+    });
+    await _bootstrap();
+    if (mounted) {
+      setState(() => _isRetrying = false);
+    }
+  }
+
+  Widget _buildOfflineRetryOverlay() {
+    return Container(
+      color: Colors.black.withAlpha(90),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Card(
+          key: const Key('splashOfflineRetryCard'),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          elevation: 8,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.wifi_off_rounded,
+                  size: 40,
+                  color: AppColors.error,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Unable to Connect',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textNavy,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _bootstrapOfflineError ??
+                      'Please check your internet connection and retry.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textBody,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    key: const Key('splashRetryButton'),
+                    onPressed: _isRetrying ? null : _retryBootstrap,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(_isRetrying ? 'Retrying...' : 'Retry'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.navy,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _isRetrying
+                      ? null
+                      : () async {
+                          await ref.read(authStateProvider.notifier).logout();
+                          if (!mounted) return;
+                          Navigator.of(
+                            context,
+                          ).pushReplacementNamed(RouteNames.login);
+                        },
+                  child: const Text('Sign Out'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildCleanNativeSplash() {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: Center(
-        child: Image.asset(
-          'assets/welcome/sevanest-perfect-logo.png',
-          height: 48,
-          fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => Image.asset(
-            'assets/images/sevanest_logo.png',
-            height: 48,
-            fit: BoxFit.contain,
+      body: Stack(
+        children: [
+          Center(
+            child: Image.asset(
+              'assets/welcome/sevanest-perfect-logo.png',
+              height: 48,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => Image.asset(
+                'assets/images/sevanest_logo.png',
+                height: 48,
+                fit: BoxFit.contain,
+              ),
+            ),
           ),
-        ),
+          if (_bootstrapOfflineError != null) _buildOfflineRetryOverlay(),
+        ],
       ),
     );
   }
@@ -201,7 +329,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     // down alongside the feature rows, blending seamlessly into white.
     final heroWidth = screenWidth * (isCompactWidth ? 0.54 : 0.59);
     final heroHeight = heroWidth / (278.0 / 595.0);
-    final heroTop = topInset +
+    final heroTop =
+        topInset +
         (availHeight * (isCompactHeight ? 0.055 : 0.118)).clamp(22.0, 102.0);
     const heroRight = -4.0;
 
@@ -210,21 +339,22 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         : (screenWidth * 0.094).clamp(33.0, 39.0);
     final descFontSize = isCompactWidth ? 11.0 : 13.5;
     final supportFontSize = isCompactWidth ? 10.0 : 12.5;
-    final logoGap =
-        isCompactHeight ? 8.0 : (availHeight * 0.074).clamp(24.0, 66.0);
-    final featuresGap =
-        isCompactHeight ? 10.0 : (availHeight * 0.088).clamp(28.0, 78.0);
-    final featureSpacing =
-        isCompactHeight ? 7.0 : (availHeight * 0.025).clamp(12.0, 22.0);
+    final logoGap = isCompactHeight
+        ? 8.0
+        : (availHeight * 0.074).clamp(24.0, 66.0);
+    final featuresGap = isCompactHeight
+        ? 10.0
+        : (availHeight * 0.088).clamp(28.0, 78.0);
+    final featureSpacing = isCompactHeight
+        ? 7.0
+        : (availHeight * 0.025).clamp(12.0, 22.0);
 
     return Scaffold(
       backgroundColor: Colors.white,
       body: SingleChildScrollView(
         key: const Key('welcomeScrollView'),
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: screenHeight,
-          ),
+          constraints: BoxConstraints(minHeight: screenHeight),
           child: Stack(
             children: [
               // Large integrated worker hero artwork on the right
@@ -281,9 +411,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                 width: screenWidth * 0.36,
                 height: (screenHeight * 0.23).clamp(125.0, 210.0),
                 child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: _TopRightNavyWavePainter(),
-                  ),
+                  child: CustomPaint(painter: _TopRightNavyWavePainter()),
                 ),
               ),
 
@@ -297,8 +425,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                 ),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: (availHeight - verticalPad * 2)
-                        .clamp(0.0, double.infinity),
+                    minHeight: (availHeight - verticalPad * 2).clamp(
+                      0.0,
+                      double.infinity,
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -330,8 +460,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                           ConstrainedBox(
                             key: const Key('welcomeTextSection'),
                             constraints: BoxConstraints(
-                              maxWidth: screenWidth *
-                                  (isCompactWidth ? 0.54 : 0.455),
+                              maxWidth:
+                                  screenWidth * (isCompactWidth ? 0.54 : 0.455),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -390,8 +520,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                           ConstrainedBox(
                             key: const Key('welcomeFeaturesSection'),
                             constraints: BoxConstraints(
-                              maxWidth: screenWidth *
-                                  (isCompactWidth ? 0.54 : 0.50),
+                              maxWidth:
+                                  screenWidth * (isCompactWidth ? 0.54 : 0.50),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,9 +571,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: AppColors.infoTint,
-                              ),
+                              border: Border.all(color: AppColors.infoTint),
                               boxShadow: [
                                 BoxShadow(
                                   color: const Color(0xFF0F3B82).withAlpha(20),
@@ -464,15 +592,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                                       fit: BoxFit.contain,
                                       errorBuilder: (_, _, _) =>
                                           const CircleAvatar(
-                                        radius: 14,
-                                        backgroundColor:
-                                            AppColors.primarySurface,
-                                        child: Icon(
-                                          Icons.people_alt_rounded,
-                                          size: 16,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
+                                            radius: 14,
+                                            backgroundColor:
+                                                AppColors.primarySurface,
+                                            child: Icon(
+                                              Icons.people_alt_rounded,
+                                              size: 16,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
                                     ),
                                   ),
                                 ),
@@ -561,10 +689,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                                   ),
                                 ),
                                 SizedBox(width: 8),
-                                Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 18,
-                                ),
+                                Icon(Icons.arrow_forward_rounded, size: 18),
                               ],
                             ),
                           ),
@@ -574,6 +699,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                   ),
                 ),
               ),
+              if (_bootstrapOfflineError != null)
+                Positioned.fill(child: _buildOfflineRetryOverlay()),
             ],
           ),
         ),

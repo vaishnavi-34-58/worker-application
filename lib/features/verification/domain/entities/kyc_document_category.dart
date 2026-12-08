@@ -4,14 +4,7 @@ import 'package:sevanest_worker_app/features/verification/data/models/verificati
 
 /// The six backend-supported document and compliance categories.
 /// Used consistently across registration upload and verification screens.
-enum KycCategoryType {
-  aadhaar,
-  address,
-  police,
-  reference,
-  skill,
-  emergency,
-}
+enum KycCategoryType { aadhaar, address, police, reference, skill, emergency }
 
 class KycCategoryConfig {
   const KycCategoryConfig({
@@ -125,9 +118,12 @@ class KycCategoryConfig {
   }) {
     switch (type) {
       case KycCategoryType.address:
-        final city = profile?.address?.city ??
+        final city =
+            profile?.address?.city ??
             draft?['city'] ??
-            (draft?['address'] is Map ? (draft!['address'] as Map)['city'] : null);
+            (draft?['address'] is Map
+                ? (draft!['address'] as Map)['city']
+                : null);
         if (city != null && city.toString().trim().isNotEmpty) {
           return 'City: ${city.toString().trim()}';
         }
@@ -138,7 +134,8 @@ class KycCategoryConfig {
         if (expYears != null && expYears.toString().trim().isNotEmpty) {
           return '${expYears.toString().trim()} Yrs Experience';
         }
-        final expMonths = profile?.experienceMonths ?? draft?['experienceMonths'];
+        final expMonths =
+            profile?.experienceMonths ?? draft?['experienceMonths'];
         if (expMonths != null && expMonths is num && expMonths > 0) {
           final yrs = (expMonths / 12).round();
           return '$yrs Yrs Experience';
@@ -207,8 +204,8 @@ class KycCategoryConfig {
         statusLabel: isTerminal
             ? 'Disqualified'
             : (rawServerStatus == 'RECHECK_DUE'
-                ? 'Recheck Due'
-                : 'Action Needed'),
+                  ? 'Recheck Due'
+                  : 'Action Needed'),
         textColor: const Color(0xFF93000A),
         backgroundColor: const Color(0xFFFFDAD6),
         descriptionText: isTerminal
@@ -259,11 +256,15 @@ class KycCategoryConfig {
       );
     }
 
-    // Optional checks with backend NOT_SUBMITTED must render 'Optional' (not fallback 'Submitted')
+    // Optional checks with backend NOT_SUBMITTED must render 'Optional' (unless requiredChecks marks them required)
+    final isRequiredFromServer =
+        (statusModel?.isCheckRequired(checkType) ?? false) ||
+        (matchedCheck?.required ?? false);
     final isBackendOptionalNotSubmitted =
         matchedCheck != null &&
         rawServerStatus == 'NOT_SUBMITTED' &&
-        (!isMandatory || !matchedCheck.required);
+        !isMandatory &&
+        !isRequiredFromServer;
     if (isBackendOptionalNotSubmitted) {
       return const KycCategoryStatus(
         rawStatus: 'OPTIONAL',
@@ -283,8 +284,10 @@ class KycCategoryConfig {
     if (type == KycCategoryType.reference && matchedCheck == null) {
       final prevEmp = profile?.previousEmployer;
       final draftEmp = draft?['previousEmployer'] as Map<String, dynamic>?;
-      final hasEmployer = (prevEmp != null &&
-              (prevEmp.name.trim().isNotEmpty || prevEmp.mobile.trim().isNotEmpty)) ||
+      final hasEmployer =
+          (prevEmp != null &&
+              (prevEmp.name.trim().isNotEmpty ||
+                  prevEmp.mobile.trim().isNotEmpty)) ||
           (draftEmp != null &&
               (draftEmp['name']?.toString().trim().isNotEmpty == true ||
                   draftEmp['mobile']?.toString().trim().isNotEmpty == true)) ||
@@ -306,7 +309,8 @@ class KycCategoryConfig {
 
     // Category 6: EMERGENCY_CONTACT is completed during registration step 5
     if (type == KycCategoryType.emergency) {
-      final ecName = profile?.emergencyContact?.name ??
+      final ecName =
+          profile?.emergencyContact?.name ??
           draft?['emergencyName'] ??
           (draft?['emergencyContact'] is Map
               ? (draft!['emergencyContact'] as Map)['name']
@@ -328,17 +332,20 @@ class KycCategoryConfig {
 
     // Category 3: Criminal declaration
     if (type == KycCategoryType.police) {
-      final declConfirmed = draft?['criminalSelfDeclarationConfirmed'] == true ||
+      final declConfirmed =
+          draft?['criminalSelfDeclarationConfirmed'] == true ||
           draft?['criminalDeclarationAccepted'] == true ||
+          draft?['criminalConsentAccepted'] == true ||
           profile?.criminalDeclaration != null;
       final policeUploaded = draft?['isPoliceUploaded'] == true;
       if (declConfirmed || policeUploaded) {
         return const KycCategoryStatus(
           rawStatus: 'SUBMITTED',
-          statusLabel: 'Submitted',
+          statusLabel: 'Declaration Saved',
           textColor: Color(0xFF1D4ED8),
           backgroundColor: Color(0xFFDBEAFE),
-          descriptionText: 'Submitted — Pending review',
+          descriptionText:
+              'Self-declaration accepted; upload police clearance document if needed',
           isVerified: false,
           isActionRequired: false,
           isPending: true,
@@ -349,7 +356,8 @@ class KycCategoryConfig {
 
     // File categories: NEVER mark locally selected file paths as uploaded.
     // Only honor explicit upload confirmation flags when no backend check record exists yet.
-    final isUploadedInDraft = matchedCheck == null &&
+    final isUploadedInDraft =
+        matchedCheck == null &&
         switch (type) {
           KycCategoryType.aadhaar => draft?['isAadhaarUploaded'] == true,
           KycCategoryType.address => draft?['isAddressProofUploaded'] == true,

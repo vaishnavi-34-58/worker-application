@@ -36,7 +36,6 @@ class _MockOnboardingRepo implements OnboardingRepository {
     String? defaultName,
   }) async {}
 
-
   @override
   Future<void> updateRoles(List<String> categoryIds) async {}
 
@@ -51,15 +50,14 @@ class _MockOnboardingRepo implements OnboardingRepository {
   Future<DocumentUploadInstructionModel> requestPhotoUpload({
     required String contentType,
     required int sizeBytes,
-  }) async =>
-      const DocumentUploadInstructionModel(
-        documentId: 'p1',
-        checkType: 'PHOTO',
-        uploadUrl: 'https://storage.example.com/p',
-        httpMethod: 'PUT',
-        contentType: 'image/jpeg',
-        maxBytes: 5242880,
-      );
+  }) async => const DocumentUploadInstructionModel(
+    documentId: 'p1',
+    checkType: 'PHOTO',
+    uploadUrl: 'https://storage.example.com/p',
+    httpMethod: 'PUT',
+    contentType: 'image/jpeg',
+    maxBytes: 5242880,
+  );
 
   @override
   Future<void> confirmPhotoUpload(String photoId) async {}
@@ -123,14 +121,14 @@ class _MockOnboardingRepo implements OnboardingRepository {
   Future<List<Map<String, dynamic>>> getServiceCategories() async => [];
 
   @override
-  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async => [];
+  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async =>
+      [];
 
   @override
   Future<Map<String, dynamic>?> resolveServiceArea({
     required double latitude,
     required double longitude,
   }) async => null;
-
 
   @override
   Future<Map<String, dynamic>?> getPricingGuidance({
@@ -140,13 +138,17 @@ class _MockOnboardingRepo implements OnboardingRepository {
   }) async => null;
 
   @override
-  Future<Map<String, dynamic>?> getServiceCategoryById(String categoryId) async => null;
+  Future<Map<String, dynamic>?> getServiceCategoryById(
+    String categoryId,
+  ) async => null;
 
   @override
   Future<Map<String, dynamic>?> getServiceAreaById(String areaId) async => null;
 
   @override
-  Future<void> submitProfileForVerification([Map<String, dynamic>? data]) async {}
+  Future<void> submitProfileForVerification([
+    Map<String, dynamic>? data,
+  ]) async {}
 
   @override
   Future<VerificationStatusModel> getVerificationStatus() async =>
@@ -166,126 +168,133 @@ class _MockOnboardingRepo implements OnboardingRepository {
     required bool hasCriminalRecord,
     String? details,
     required bool accepted,
-  }) async =>
-      const WorkerProfileModel(id: 'w1', name: 'Worker');
+  }) async => const WorkerProfileModel(id: 'w1', name: 'Worker');
 }
 
 Widget _wrap(Widget child, _MockOnboardingRepo repo) {
   return ProviderScope(
-    overrides: [
-      onboardingRepositoryProvider.overrideWithValue(repo),
-    ],
-    child: MaterialApp(
-      home: Scaffold(body: child),
-    ),
+    overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
+    child: MaterialApp(home: Scaffold(body: child)),
   );
 }
 
 void main() {
   group('BUG-003: Aadhaar PDF Resubmission & Initial Upload Widget Tests', () {
-    testWidgets('1. Aadhaar resubmission displays "Choose Aadhaar PDF" and NO camera/gallery controls', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '1. Aadhaar resubmission displays "Choose Aadhaar PDF" and NO camera/gallery controls',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final repo = _MockOnboardingRepo();
-      await tester.pumpWidget(
-        _wrap(
-          const ResubmitDocumentScreen(
-            checkType: 'IDENTITY',
-            checkTitle: 'Identity Proof',
-            reviewerRemarks: 'Aadhaar image cut off. Upload PDF.',
+        final repo = _MockOnboardingRepo();
+        await tester.pumpWidget(
+          _wrap(
+            const ResubmitDocumentScreen(
+              checkType: 'IDENTITY',
+              checkTitle: 'Identity Proof',
+              reviewerRemarks: 'Aadhaar image cut off. Upload PDF.',
+            ),
+            repo,
           ),
-          repo,
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Verified PDF-only UI controls
-      expect(find.text('Choose Aadhaar PDF'), findsOneWidget);
-      expect(find.text('PDF format only (up to 5 MB)'), findsOneWidget);
-      expect(find.text('Upload Replacement Document'), findsOneWidget);
+        // Verified PDF-only UI controls
+        expect(find.text('Choose Aadhaar PDF'), findsOneWidget);
+        expect(find.text('PDF format only (up to 10 MB)'), findsOneWidget);
+        expect(find.text('Upload Replacement Document'), findsOneWidget);
 
-      // Camera and Photo Gallery controls are strictly NOT shown for Aadhaar
-      expect(find.text('Tap to Capture with Camera'), findsNothing);
-      expect(find.text('Or choose from photo gallery'), findsNothing);
-      expect(find.text('JPG or PNG up to 5 MB'), findsNothing);
-    });
+        // Camera and Photo Gallery controls are strictly NOT shown for Aadhaar
+        expect(find.text('Tap to Capture with Camera'), findsNothing);
+        expect(find.text('Or choose from photo gallery'), findsNothing);
+        expect(find.text('JPG or PNG up to 10 MB'), findsNothing);
+      },
+    );
 
-    testWidgets('2. Non-Aadhaar resubmission (ADDRESS) retains camera capture and photo gallery controls', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '2. Non-Aadhaar resubmission (ADDRESS) retains camera capture and photo gallery controls',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final repo = _MockOnboardingRepo();
-      await tester.pumpWidget(
-        _wrap(
-          const ResubmitDocumentScreen(
-            checkType: 'ADDRESS',
-            checkTitle: 'Residential Address Proof',
-            reviewerRemarks: 'Address proof was blurry.',
+        final repo = _MockOnboardingRepo();
+        await tester.pumpWidget(
+          _wrap(
+            const ResubmitDocumentScreen(
+              checkType: 'ADDRESS',
+              checkTitle: 'Residential Address Proof',
+              reviewerRemarks: 'Address proof was blurry.',
+            ),
+            repo,
           ),
-          repo,
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Camera and Photo Gallery controls ARE shown for non-Aadhaar documents
-      expect(find.text('Capture Replacement Document'), findsOneWidget);
-      expect(find.text('Tap to Capture with Camera'), findsOneWidget);
-      expect(find.text('JPG or PNG up to 5 MB'), findsOneWidget);
-      expect(find.text('Or choose from photo gallery'), findsOneWidget);
+        // Camera and Photo Gallery controls ARE shown for non-Aadhaar documents
+        expect(find.text('Capture Replacement Document'), findsOneWidget);
+        expect(find.text('Tap to Capture with Camera'), findsOneWidget);
+        expect(find.text('JPG or PNG up to 10 MB'), findsOneWidget);
+        expect(find.text('Or choose from photo gallery'), findsOneWidget);
 
-      // "Choose Aadhaar PDF" is strictly NOT shown for Address proof
-      expect(find.text('Choose Aadhaar PDF'), findsNothing);
-    });
+        // "Choose Aadhaar PDF" is strictly NOT shown for Address proof
+        expect(find.text('Choose Aadhaar PDF'), findsNothing);
+      },
+    );
 
-    testWidgets('3. Empty submission on Aadhaar resubmission is blocked and shows validation error', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '3. Empty submission on Aadhaar resubmission is blocked and shows validation error',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final repo = _MockOnboardingRepo();
-      await tester.pumpWidget(
-        _wrap(
-          const ResubmitDocumentScreen(
-            checkType: 'IDENTITY',
-            checkTitle: 'Identity Proof',
+        final repo = _MockOnboardingRepo();
+        await tester.pumpWidget(
+          _wrap(
+            const ResubmitDocumentScreen(
+              checkType: 'IDENTITY',
+              checkTitle: 'Identity Proof',
+            ),
+            repo,
           ),
-          repo,
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Tap Upload & Resubmit without choosing a file
-      final submitBtn = find.widgetWithText(ElevatedButton, 'Upload & Resubmit');
-      expect(submitBtn, findsOneWidget);
-      await tester.tap(submitBtn);
-      await tester.pumpAndSettle();
+        // Tap Upload & Resubmit without choosing a file
+        final submitBtn = find.widgetWithText(
+          ElevatedButton,
+          'Upload & Resubmit',
+        );
+        expect(submitBtn, findsOneWidget);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
 
-      // Shows inline validation error and no API call is made
-      expect(find.text('Upload the required document.'), findsOneWidget);
-      expect(repo.requestUploadCallCount, equals(0));
-      expect(repo.uploadDocumentCallCount, equals(0));
-    });
+        // Shows inline validation error and no API call is made
+        expect(find.text('Upload the required document.'), findsOneWidget);
+        expect(repo.requestUploadCallCount, equals(0));
+        expect(repo.uploadDocumentCallCount, equals(0));
+      },
+    );
 
-    testWidgets('4. Step 2 KYC initial Aadhaar upload tile enforces PDF subtitle and rejects JPG', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '4. Step 2 KYC initial Aadhaar upload tile enforces PDF subtitle and rejects JPG',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final repo = _MockOnboardingRepo();
-      await tester.pumpWidget(
-        _wrap(
-          OnboardingStep2KycScreen(onNext: () {}),
-          repo,
-        ),
-      );
-      await tester.pumpAndSettle();
+        final repo = _MockOnboardingRepo();
+        await tester.pumpWidget(
+          _wrap(OnboardingStep2KycScreen(onNext: () {}), repo),
+        );
+        await tester.pumpAndSettle();
 
-      // Aadhaar tile clearly specifies PDF
-      expect(find.text('Identity Proof (Aadhaar / Gov ID)'), findsOneWidget);
-      expect(find.text('Front and back or e-Aadhaar PDF *'), findsOneWidget);
-    });
+        // Aadhaar tile clearly specifies PDF
+        expect(find.text('Identity Proof (Aadhaar / Gov ID)'), findsOneWidget);
+        expect(find.text('Front and back or e-Aadhaar PDF *'), findsOneWidget);
+      },
+    );
   });
 }

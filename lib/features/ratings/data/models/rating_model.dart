@@ -27,13 +27,15 @@ class RatingItemModel {
     return RatingItemModel(
       id: json['id']?.toString() ?? '',
       score: (json['score'] ?? json['rating'] ?? 5.0).toDouble(),
-      date:
-          json['date']?.toString() ?? json['createdAt']?.toString() ?? 'Recent',
+      date: json['date']?.toString() ?? json['createdAt']?.toString() ?? '',
       bookingReference:
           json['bookingReference']?.toString() ??
           json['bookingId']?.toString() ??
-          'BK-REF',
-      categoryName: json['categoryName']?.toString() ?? 'Home Care',
+          '',
+      categoryName:
+          json['categoryName']?.toString() ??
+          json['serviceCategory']?.toString() ??
+          'Service Booking',
       customerAlias:
           json['customerAlias']?.toString() ??
           json['customerName']?.toString() ??
@@ -101,8 +103,7 @@ class RatingSummaryModel {
         : rawJson;
     final overall =
         json['average'] ?? json['overallScore'] ?? json['averageRating'];
-    final total =
-        json['count'] ?? json['totalReviews'] ?? json['totalCount'];
+    final total = json['count'] ?? json['totalReviews'] ?? json['totalCount'];
     return RatingSummaryModel(
       overallScore: (overall is num)
           ? overall.toDouble()

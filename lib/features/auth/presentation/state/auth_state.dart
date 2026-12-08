@@ -233,6 +233,7 @@ class AuthNotifier extends Notifier<AuthState> {
     try {
       final draftStorage = ref.read(draftStorageProvider);
       await draftStorage.clearOnboardingDraft();
+      await ref.read(workerSessionCacheProvider).clearSnapshot();
       _resetWorkerScopedState();
       try {
         ref.read(workBookingRepositoryProvider).clearCache();
@@ -269,7 +270,9 @@ class AuthNotifier extends Notifier<AuthState> {
     } catch (_) {}
     try {
       final attendanceRepo = ref.read(attendanceRepositoryProvider);
-      if (attendanceRepo is AttendanceRepositoryImpl) attendanceRepo.clearCache();
+      if (attendanceRepo is AttendanceRepositoryImpl) {
+        attendanceRepo.clearCache();
+      }
     } catch (_) {}
     try {
       ref.read(supportStateProvider.notifier).reset();
@@ -293,6 +296,19 @@ class AuthNotifier extends Notifier<AuthState> {
 
   void clearError() {
     state = state.copyWith(clearError: true);
+  }
+
+  /// Marks session unauthenticated after server 401 expiry without wiping
+  /// any unrelated local state beyond tokens already cleared by ApiClient.
+  Future<void> markSessionExpired({String? message}) async {
+    try {
+      await ref.read(workerSessionCacheProvider).clearSnapshot();
+    } catch (_) {}
+    _resetWorkerScopedState();
+    state = AuthState(
+      status: AuthStatus.unauthenticated,
+      errorMessage: message ?? 'Session expired. Please log in again.',
+    );
   }
 
   /// Exits an uncompleted registration flow back to the Login screen.

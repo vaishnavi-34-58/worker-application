@@ -135,7 +135,8 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
         ? draftRoleIds
         : (state.profile?.categoryIds ?? const []);
 
-    final engagements = (draft['engagementPreferences'] as List?)
+    final engagements =
+        (draft['engagementPreferences'] as List?)
             ?.map((e) => e.toString().toUpperCase())
             .toSet() ??
         {(draft['engagementPreference'] ?? '').toString().toUpperCase()};
@@ -164,8 +165,7 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
       _selectedBasis ??= ChargeBasis.hourly;
     }
 
-    final salary =
-        draft['expectedSalary'] ?? state.profile?.expectedSalary;
+    final salary = draft['expectedSalary'] ?? state.profile?.expectedSalary;
     if (salary != null && salary.toString().trim().isNotEmpty) {
       final salaryStr = salary.toString().trim();
       _salaryController.text = salaryStr;
@@ -206,8 +206,9 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
 
   Future<void> _loadCategoryNames() async {
     try {
-      final cats =
-          await ref.read(onboardingRepositoryProvider).getServiceCategories();
+      final cats = await ref
+          .read(onboardingRepositoryProvider)
+          .getServiceCategories();
       if (!mounted || cats.isEmpty) return;
       setState(() {
         _backendCategories = cats;
@@ -248,7 +249,9 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
       _salaryError = null;
     });
     ref.read(onboardingStateProvider.notifier).clearFieldError('salaryPeriod');
-    ref.read(onboardingStateProvider.notifier).clearFieldError('expectedSalary');
+    ref
+        .read(onboardingStateProvider.notifier)
+        .clearFieldError('expectedSalary');
   }
 
   bool _validateAll() {
@@ -363,11 +366,7 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
       if (matches.isEmpty) continue;
       final shift = matches.first;
       if (seen.add(shift.timeKey)) {
-        windows.add({
-          'start': shift.start,
-          'end': shift.end,
-          'days': daysList,
-        });
+        windows.add({'start': shift.start, 'end': shift.end, 'days': daysList});
       }
     }
 
@@ -433,11 +432,14 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
     final obState = ref.watch(onboardingStateProvider);
     final resolvedRoleNames = _resolvedRoleNamesFor(obState);
     final activeShifts = _activeShiftsFor(obState);
-    final dayNames = _selectedDays.isEmpty ? 'No days selected' : _selectedDays.join(', ');
+    final dayNames = _selectedDays.isEmpty
+        ? 'No days selected'
+        : _selectedDays.join(', ');
     return OnboardingShell(
       stepId: 'availability',
-      onBack: () =>
-          Navigator.of(context).pushReplacementNamed(RouteNames.workPreferences),
+      onBack: () => Navigator.of(
+        context,
+      ).pushReplacementNamed(RouteNames.workPreferences),
       title: 'Availability & expected pay',
       subtitle:
           'Set realistic hours and a fair payout so the right jobs reach you.',
@@ -602,7 +604,8 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                             setState(() {
                               _customTimeWindows.removeWhere(
                                 (item) =>
-                                    item['start'] == start && item['end'] == end,
+                                    item['start'] == start &&
+                                    item['end'] == end,
                               );
                             });
                           },
@@ -766,7 +769,9 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                     final selected = _selectedDays.contains(day);
                     return Expanded(
                       child: Padding(
-                        padding: EdgeInsets.only(right: day == _days.last ? 0 : 6),
+                        padding: EdgeInsets.only(
+                          right: day == _days.last ? 0 : 6,
+                        ),
                         child: GestureDetector(
                           onTap: () {
                             setState(() {
@@ -779,7 +784,9 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                                 _daysError = null;
                               }
                             });
-                            ref.read(onboardingStateProvider.notifier).clearFieldError('days');
+                            ref
+                                .read(onboardingStateProvider.notifier)
+                                .clearFieldError('days');
                           },
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 150),
@@ -808,7 +815,9 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                                   fontFamily: AppTheme.sans,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: selected ? Colors.white : AppColors.navy,
+                                  color: selected
+                                      ? Colors.white
+                                      : AppColors.navy,
                                 ),
                               ),
                             ),
@@ -879,13 +888,16 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                     }
                     if (_salaryError != null) {
                       setState(() => _salaryError = null);
-                      ref.read(onboardingStateProvider.notifier).clearFieldError('expectedSalary');
+                      ref
+                          .read(onboardingStateProvider.notifier)
+                          .clearFieldError('expectedSalary');
                     } else {
                       setState(() {});
                     }
                   },
                   decoration: InputDecoration(
-                    hintText: _selectedBasis?.exampleHint ?? 'Select basis & enter ₹',
+                    hintText:
+                        _selectedBasis?.exampleHint ?? 'Select basis & enter ₹',
                     prefixText: '₹ ',
                     suffixText: _selectedBasis?.shortUnit,
                     errorText: _salaryError,
@@ -893,7 +905,7 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Selected charge basis applies to your local draft and preview. The live worker profile API currently persists numeric expectedSalary without a separate period field.',
+                  'Enter your expected rate for the selected billing basis.',
                   style: TextStyle(
                     fontFamily: AppTheme.sans,
                     fontSize: 11.5,
@@ -915,7 +927,11 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
             child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.tips_and_updates_outlined, size: 20, color: AppColors.navy),
+                Icon(
+                  Icons.tips_and_updates_outlined,
+                  size: 20,
+                  color: AppColors.navy,
+                ),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(

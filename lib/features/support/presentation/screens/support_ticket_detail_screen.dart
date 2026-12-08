@@ -256,7 +256,7 @@ class _SupportTicketDetailScreenState
                               color: AppColors.textMuted,
                             ),
                             Text(
-                              'Created: ${ticket.createdAt}',
+                              'Created: ${DisplayFormatters.formatLocalTimestamp(ticket.createdAt, fallback: ticket.createdAt)}',
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: AppColors.textMuted,
@@ -370,8 +370,8 @@ class _SupportTicketDetailScreenState
                         Text(
                           ticket.resolutionNotes ??
                               (isInProgress
-                                  ? 'An area coordinator has been assigned to your query and is reviewing the recorded clock-out and retainer details.'
-                                  : 'Your request has been logged in our regional queue. A coordinator will review within 4 business hours.'),
+                                  ? 'An area coordinator has been assigned to your request and is reviewing your ticket details.'
+                                  : 'Your request has been logged in our support queue. A coordinator will review and respond as soon as possible.'),
                           style: TextStyle(
                             fontSize: 13,
                             color: isResolved
@@ -383,7 +383,7 @@ class _SupportTicketDetailScreenState
                         if (ticket.updatedAt != null) ...[
                           const SizedBox(height: 8),
                           Text(
-                            'Updated: ${ticket.updatedAt}',
+                            'Updated: ${DisplayFormatters.formatLocalTimestamp(ticket.updatedAt, fallback: ticket.updatedAt!)}',
                             style: const TextStyle(
                               fontSize: 11,
                               color: AppColors.textMuted,
@@ -506,9 +506,10 @@ class _SupportTicketDetailScreenState
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        msg.createdAt.length > 10
-                                            ? msg.createdAt.substring(0, 10)
-                                            : msg.createdAt,
+                                        DisplayFormatters.formatLocalTimestamp(
+                                          msg.createdAt,
+                                          fallback: msg.createdAt,
+                                        ),
                                         style: TextStyle(
                                           fontSize: 10,
                                           color: isUser

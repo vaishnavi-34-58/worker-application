@@ -321,11 +321,15 @@ class _JobsOpportunityListScreenState
         ? rawName.trim()
         : 'Partner';
     final items = jobsState.filteredOpportunities;
+    final activeRequests = jobsState.activeRequestCount;
+    final requestCountLabel = activeRequests == 1
+        ? '1 active request'
+        : '$activeRequests active requests';
 
     final cityArea = obState.profile?.address?.city.trim();
     final locationLabel = (cityArea != null && cityArea.isNotEmpty)
-        ? '$cityArea • ${items.length} active requests'
-        : 'Hyderabad • ${items.length} active requests';
+        ? '$cityArea • $requestCountLabel'
+        : 'Hyderabad • $requestCountLabel';
 
     final unreadCount = ref.watch(
       notificationsStateProvider.select((s) => s.unreadCount),
@@ -688,7 +692,7 @@ class _JobsOpportunityListScreenState
                             ),
                             SizedBox(height: 2),
                             Text(
-                              'Partner Manager: Suresh K. • Hyderabad Hub',
+                              'SevaNest Worker Support Desk',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: AppColors.textSecondary,
@@ -887,7 +891,9 @@ class _JobOpportunityCard extends StatelessWidget {
                   text: TextSpan(
                     children: [
                       TextSpan(
-                        text: job.monthlyRate > 0 ? '₹${job.monthlyRate}' : 'Not specified',
+                        text: job.monthlyRate > 0
+                            ? '₹${job.monthlyRate}'
+                            : 'Not specified',
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,

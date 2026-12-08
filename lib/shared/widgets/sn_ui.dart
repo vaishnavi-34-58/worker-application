@@ -134,7 +134,8 @@ class OnboardingHeader extends StatelessWidget {
                 child: (onBack != null || Navigator.of(context).canPop())
                     ? IconButton(
                         key: const Key('onboardingHeaderBackButton'),
-                        onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+                        onPressed:
+                            onBack ?? () => Navigator.of(context).maybePop(),
                         tooltip: 'Back',
                         style: IconButton.styleFrom(
                           backgroundColor: AppColors.surfaceSoft,
@@ -224,7 +225,7 @@ class OnboardingShell extends StatelessWidget {
                   horizontalPad,
                   8,
                   horizontalPad,
-                  0,
+                  10,
                 ),
                 child: OnboardingHeader(
                   stepId: stepId,
@@ -233,93 +234,100 @@ class OnboardingShell extends StatelessWidget {
                 ),
               ),
             ),
+            const Divider(
+              height: 1,
+              thickness: 1,
+              color: AppColors.borderSubtle,
+            ),
             Expanded(
-              child: scrollable
-                  ? SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(
-                        horizontalPad,
-                        20,
-                        horizontalPad,
-                        24,
-                      ),
-                      child: ResponsiveContentContainer(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (title != null)
-                              Text(
-                                title!,
-                                style: const TextStyle(
-                                  fontFamily: AppTheme.sans,
-                                  fontSize: 29,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.navy,
-                                  height: 1.12,
-                                  letterSpacing: -0.5,
+              child: ClipRect(
+                child: scrollable
+                    ? SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(
+                          horizontalPad,
+                          18,
+                          horizontalPad,
+                          24,
+                        ),
+                        child: ResponsiveContentContainer(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (title != null)
+                                Text(
+                                  title!,
+                                  style: const TextStyle(
+                                    fontFamily: AppTheme.sans,
+                                    fontSize: 29,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy,
+                                    height: 1.12,
+                                    letterSpacing: -0.5,
+                                  ),
                                 ),
-                              ),
-                            if (subtitle != null) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                subtitle!,
-                                style: const TextStyle(
-                                  fontFamily: AppTheme.sans,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textSecondary,
-                                  height: 1.45,
+                              if (subtitle != null) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  subtitle!,
+                                  style: const TextStyle(
+                                    fontFamily: AppTheme.sans,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textSecondary,
+                                    height: 1.45,
+                                  ),
                                 ),
-                              ),
+                              ],
+                              if (title != null || subtitle != null)
+                                const SizedBox(height: 22),
+                              body,
                             ],
-                            if (title != null || subtitle != null)
-                              const SizedBox(height: 22),
-                            body,
-                          ],
+                          ),
+                        ),
+                      )
+                    : Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          horizontalPad,
+                          20,
+                          horizontalPad,
+                          24,
+                        ),
+                        child: ResponsiveContentContainer(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (title != null)
+                                Text(
+                                  title!,
+                                  style: const TextStyle(
+                                    fontFamily: AppTheme.sans,
+                                    fontSize: 29,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy,
+                                    height: 1.12,
+                                    letterSpacing: -0.5,
+                                  ),
+                                ),
+                              if (subtitle != null) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  subtitle!,
+                                  style: const TextStyle(
+                                    fontFamily: AppTheme.sans,
+                                    fontSize: 14,
+                                    color: AppColors.textSecondary,
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ],
+                              if (title != null || subtitle != null)
+                                const SizedBox(height: 18),
+                              Expanded(child: body),
+                            ],
+                          ),
                         ),
                       ),
-                    )
-                  : Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        horizontalPad,
-                        20,
-                        horizontalPad,
-                        24,
-                      ),
-                      child: ResponsiveContentContainer(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (title != null)
-                              Text(
-                                title!,
-                                style: const TextStyle(
-                                  fontFamily: AppTheme.sans,
-                                  fontSize: 29,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.navy,
-                                  height: 1.12,
-                                  letterSpacing: -0.5,
-                                ),
-                              ),
-                            if (subtitle != null) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                subtitle!,
-                                style: const TextStyle(
-                                  fontFamily: AppTheme.sans,
-                                  fontSize: 14,
-                                  color: AppColors.textSecondary,
-                                  height: 1.45,
-                                ),
-                              ),
-                            ],
-                            if (title != null || subtitle != null)
-                              const SizedBox(height: 18),
-                            Expanded(child: body),
-                          ],
-                        ),
-                      ),
-                    ),
+              ),
             ),
             if (footer != null)
               Container(

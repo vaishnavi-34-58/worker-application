@@ -32,6 +32,7 @@ class _InterviewDetailsScreenState
   InterviewModel? _interview;
   JobOpportunityModel? _booking;
   bool _isLoading = true;
+  bool _isRefreshing = false;
   bool _isProcessing = false;
   bool _isActionDialogOpen = false;
   String? _error;
@@ -54,11 +55,12 @@ class _InterviewDetailsScreenState
     }
   }
 
-  Future<void> _loadLatest() async {
+  Future<void> _loadLatest({bool userInitiated = false}) async {
     final id = _interviewId;
     if (id == null || id.trim().isEmpty) {
       setState(() {
         _isLoading = false;
+        _isRefreshing = false;
         _error = 'No interview was selected.';
       });
       return;
@@ -67,16 +69,26 @@ class _InterviewDetailsScreenState
     if (!_hasProviderScope) {
       setState(() {
         _isLoading = false;
+        _isRefreshing = false;
         _error = null;
       });
       return;
     }
 
-    if (_interview == null) {
-      setState(() {
+    if (_isRefreshing && userInitiated) return;
+
+    setState(() {
+      if (_interview == null) {
         _isLoading = true;
-        _error = null;
-      });
+      }
+      if (userInitiated) {
+        _isRefreshing = true;
+      }
+      _error = null;
+    });
+
+    if (userInitiated) {
+      ref.invalidate(interviewsListProvider);
     }
 
     try {
@@ -96,6 +108,7 @@ class _InterviewDetailsScreenState
       if (!mounted) return;
       setState(() {
         _isLoading = false;
+        _isRefreshing = false;
         if (latest != null) {
           _interview = latest;
           _booking = booking;
@@ -108,6 +121,7 @@ class _InterviewDetailsScreenState
       if (!mounted) return;
       setState(() {
         _isLoading = false;
+        _isRefreshing = false;
         _error =
             'Unable to refresh interview details: ${PhoneNumberUtils.sanitizeErrorMessage(e.toString())}';
       });
@@ -584,12 +598,24 @@ class _InterviewDetailsScreenState
           ),
           actions: [
             IconButton(
+              key: const Key('interviewDetailsRefreshButton'),
               tooltip: 'Refresh',
-              icon: const Icon(
-                Icons.refresh_rounded,
-                color: AppColors.textNavy,
-              ),
-              onPressed: _isProcessing ? null : _loadLatest,
+              icon: _isRefreshing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.primary,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.refresh_rounded,
+                      color: AppColors.textNavy,
+                    ),
+              onPressed: (_isProcessing || _isRefreshing)
+                  ? null
+                  : () => _loadLatest(userInitiated: true),
             ),
           ],
         ),
@@ -618,286 +644,302 @@ class _InterviewDetailsScreenState
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton(
-                          onPressed: _loadLatest,
+                          onPressed: () => _loadLatest(userInitiated: true),
                           child: const Text('Retry'),
                         ),
                       ],
                     ),
                   ),
                 )
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (_error != null) ...[
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.amber.shade50,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.amber.shade300),
-                          ),
-                          child: Text(
-                            _error!,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.amber.shade900,
+              : RefreshIndicator(
+                  onRefresh: () => _loadLatest(userInitiated: true),
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_error != null) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.amber.shade50,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: Colors.amber.shade300),
+                            ),
+                            child: Text(
+                              _error!,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.amber.shade900,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                      _HeroCard(interview: interview),
-                      const SizedBox(height: 14),
-                      _DetailsCard(
-                        interview: interview,
-                        formatTime: _formatTime,
-                      ),
-                      const SizedBox(height: 14),
-                      _ShiftScheduleCard(
-                        interview: interview,
-                        booking: _booking,
-                      ),
-                      if (interview.note != null &&
-                          interview.note!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                        ],
+                        _HeroCard(interview: interview),
                         const SizedBox(height: 14),
-                        _ContentCard(
-                          title: 'Customer Note',
-                          child: Text(
-                            interview.note!,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textBody,
-                              height: 1.4,
+                        _DetailsCard(
+                          interview: interview,
+                          formatTime: _formatTime,
+                        ),
+                        const SizedBox(height: 14),
+                        _ShiftScheduleCard(
+                          interview: interview,
+                          booking: _booking,
+                        ),
+                        if (interview.note != null &&
+                            interview.note!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          _ContentCard(
+                            title: 'Customer Note',
+                            child: Text(
+                              interview.note!,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textBody,
+                                height: 1.4,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                      if (interview.declineReason != null &&
-                          interview.declineReason!.trim().isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        _ContentCard(
-                          title: 'Decline Reason',
-                          child: Text(
-                            interview.declineReason!,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textBody,
+                        ],
+                        if (interview.declineReason != null &&
+                            interview.declineReason!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          _ContentCard(
+                            title: 'Decline Reason',
+                            child: Text(
+                              interview.declineReason!,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textBody,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                      if (interview.cancelReason != null &&
-                          interview.cancelReason!.trim().isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        _ContentCard(
-                          title: 'Cancellation Reason',
-                          child: Text(
-                            interview.cancelReason!,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textBody,
+                        ],
+                        if (interview.cancelReason != null &&
+                            interview.cancelReason!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          _ContentCard(
+                            title: 'Cancellation Reason',
+                            child: Text(
+                              interview.cancelReason!,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textBody,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                      if (interview.timeline.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        _ContentCard(
-                          title: 'Timeline',
-                          child: Column(
-                            children: interview.timeline
-                                .map(
-                                  (entry) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const Icon(
-                                          Icons.circle,
-                                          size: 7,
-                                          color: AppColors.primary,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            entry.label,
+                        ],
+                        if (interview.timeline.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          _ContentCard(
+                            title: 'Timeline',
+                            child: Column(
+                              children: interview.timeline
+                                  .map(
+                                    (entry) => Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const Icon(
+                                            Icons.circle,
+                                            size: 7,
+                                            color: AppColors.primary,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              entry.label,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                color: AppColors.textBody,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            _formatTime(
+                                              entry.time,
+                                              state: entry.state,
+                                              fallback:
+                                                  _resolveTimelineFallback(
+                                                    entry,
+                                                    interview,
+                                                  ),
+                                            ),
                                             style: const TextStyle(
-                                              fontSize: 12.5,
-                                              color: AppColors.textBody,
+                                              fontSize: 11,
+                                              color: AppColors.textSecondary,
                                             ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          _formatTime(
-                                            entry.time,
-                                            state: entry.state,
-                                            fallback: _resolveTimelineFallback(
-                                              entry,
-                                              interview,
-                                            ),
-                                          ),
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ),
+                        ],
+                        if (conflictingInterview != null) ...[
+                          const SizedBox(height: 16),
+                          Container(
+                            key: const Key('interviewConflictBanner'),
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEE2E2),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFEF4444),
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(
+                                  Icons.event_busy_rounded,
+                                  color: Color(0xFFDC2626),
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'Schedule Conflict: Overlaps with your confirmed ${conflictingInterview.type == 'TRIAL' ? 'trial' : 'interview'} at ${_formatTime(conflictingInterview.displayTime)}.',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF991B1B),
                                     ),
                                   ),
-                                )
-                                .toList(),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                      if (conflictingInterview != null) ...[
-                        const SizedBox(height: 16),
-                        Container(
-                          key: const Key('interviewConflictBanner'),
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEE2E2),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFEF4444)),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        ],
+                        const SizedBox(height: 24),
+                        if (interview.canAccept || interview.canDecline)
+                          Row(
                             children: [
-                              const Icon(
-                                Icons.event_busy_rounded,
-                                color: Color(0xFFDC2626),
-                                size: 20,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Schedule Conflict: Overlaps with your confirmed ${conflictingInterview.type == 'TRIAL' ? 'trial' : 'interview'} at ${_formatTime(conflictingInterview.displayTime)}.',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF991B1B),
+                              if (interview.canDecline)
+                                Expanded(
+                                  child: SizedBox(
+                                    height: 48,
+                                    child: OutlinedButton(
+                                      onPressed: _isProcessing
+                                          ? null
+                                          : _declineInterview,
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: AppColors.error,
+                                        side: const BorderSide(
+                                          color: AppColors.error,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'Decline',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                              if (interview.canDecline && interview.canAccept)
+                                const SizedBox(width: 12),
+                              if (interview.canAccept)
+                                Expanded(
+                                  flex: 2,
+                                  child: SizedBox(
+                                    height: 48,
+                                    child: ElevatedButton(
+                                      key: const Key('acceptInterviewButton'),
+                                      onPressed:
+                                          (_isProcessing ||
+                                              conflictingInterview != null)
+                                          ? null
+                                          : _acceptInterview,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppColors.success,
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                      ),
+                                      child: _isProcessing
+                                          ? const SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(
+                                                color: Colors.white,
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : Text(
+                                              conflictingInterview != null
+                                                  ? 'Time Conflict'
+                                                  : 'Accept Interview',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
-                        ),
-                      ],
-                      const SizedBox(height: 24),
-                      if (interview.canAccept || interview.canDecline)
-                        Row(
-                          children: [
-                            if (interview.canDecline)
-                              Expanded(
-                                child: SizedBox(
-                                  height: 48,
-                                  child: OutlinedButton(
-                                    onPressed: _isProcessing
-                                        ? null
-                                        : _declineInterview,
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: AppColors.error,
-                                      side: const BorderSide(
-                                        color: AppColors.error,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    child: const Text(
-                                      'Decline',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                        if (interview.canPropose) ...[
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 46,
+                            child: OutlinedButton.icon(
+                              key: const Key('proposeAlternateTimeButton'),
+                              onPressed: _isProcessing
+                                  ? null
+                                  : _proposeAlternateTime,
+                              icon: const Icon(
+                                Icons.schedule_rounded,
+                                size: 18,
                               ),
-                            if (interview.canDecline && interview.canAccept)
-                              const SizedBox(width: 12),
-                            if (interview.canAccept)
-                              Expanded(
-                                flex: 2,
-                                child: SizedBox(
-                                  height: 48,
-                                  child: ElevatedButton(
-                                    key: const Key('acceptInterviewButton'),
-                                    onPressed:
-                                        (_isProcessing ||
-                                            conflictingInterview != null)
-                                        ? null
-                                        : _acceptInterview,
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: AppColors.success,
-                                      foregroundColor: Colors.white,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    child: _isProcessing
-                                        ? const SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                              color: Colors.white,
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                        : Text(
-                                            conflictingInterview != null
-                                                ? 'Time Conflict'
-                                                : 'Accept Interview',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                  ),
-                                ),
+                              label: const Text(
+                                'Propose New Time',
+                                style: TextStyle(fontWeight: FontWeight.bold),
                               ),
-                          ],
-                        ),
-                      if (interview.canPropose) ...[
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 46,
-                          child: OutlinedButton.icon(
-                            key: const Key('proposeAlternateTimeButton'),
-                            onPressed: _isProcessing
-                                ? null
-                                : _proposeAlternateTime,
-                            icon: const Icon(Icons.schedule_rounded, size: 18),
-                            label: const Text(
-                              'Propose New Time',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.primary,
-                              side: const BorderSide(color: AppColors.primary),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.primary,
+                                side: const BorderSide(
+                                  color: AppColors.primary,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                      if (!interview.canAccept &&
-                          !interview.canDecline &&
-                          interview.isPending) ...[
-                        const Text(
-                          'This request is waiting for the next scheduling step.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
+                        ],
+                        if (!interview.canAccept &&
+                            !interview.canDecline &&
+                            interview.isPending) ...[
+                          const Text(
+                            'This request is waiting for the next scheduling step.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
         ),

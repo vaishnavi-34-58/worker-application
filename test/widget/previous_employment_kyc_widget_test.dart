@@ -23,10 +23,10 @@ class _FakeOnboardingRepo implements OnboardingRepository {
 
   @override
   Future<WorkerProfileModel?> getProfile() async => const WorkerProfileModel(
-        id: 'worker-101',
-        name: 'Ramesh Patel',
-        onboardingStatus: 'DRAFT',
-      );
+    id: 'worker-101',
+    name: 'Ramesh Patel',
+    onboardingStatus: 'DRAFT',
+  );
 
   @override
   Future<VerificationStatusModel> getVerificationStatus() async =>
@@ -63,9 +63,7 @@ void main() {
 
         await tester.pumpWidget(
           ProviderScope(
-            overrides: [
-              onboardingRepositoryProvider.overrideWithValue(repo),
-            ],
+            overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
             child: const MaterialApp(home: KycUploadScreen()),
           ),
         );
@@ -74,13 +72,20 @@ void main() {
         // Check Category 4 title and elements
         expect(find.text('Prior Employment Reference'), findsOneWidget);
         expect(
-          find.text('I am a first-time worker / No previous employment reference'),
+          find.text(
+            'I am a first-time worker / No previous employment reference',
+          ),
           findsOneWidget,
         );
-        expect(find.text('Previous Employer / Supervisor Name'), findsOneWidget);
+        expect(
+          find.text('Previous Employer / Supervisor Name'),
+          findsOneWidget,
+        );
         expect(find.text('Supervisor Contact Number'), findsOneWidget);
         expect(
-          find.text('Experience Certificate / Recommendation Letter (Optional)'),
+          find.text(
+            'Experience Certificate / Recommendation Letter (Optional)',
+          ),
           findsOneWidget,
         );
       },
@@ -97,9 +102,7 @@ void main() {
 
         await tester.pumpWidget(
           ProviderScope(
-            overrides: [
-              onboardingRepositoryProvider.overrideWithValue(repo),
-            ],
+            overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
             child: const MaterialApp(home: KycUploadScreen()),
           ),
         );
@@ -115,7 +118,10 @@ void main() {
 
         final phoneField = find.widgetWithText(TextField, '9876543210');
         expect(phoneField, findsOneWidget);
-        await tester.enterText(phoneField, '12345'); // invalid length and starting digit
+        await tester.enterText(
+          phoneField,
+          '12345',
+        ); // invalid length and starting digit
 
         // Tap Submit for Verification
         final submitButton = find.text('Submit for Verification');
@@ -142,18 +148,16 @@ void main() {
 
         await tester.pumpWidget(
           ProviderScope(
-            overrides: [
-              onboardingRepositoryProvider.overrideWithValue(repo),
-            ],
+            overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
             child: const MaterialApp(home: KycUploadScreen()),
           ),
         );
         await tester.pumpAndSettle();
 
-        // Tap the third checkbox on the screen (1st: Criminal declaration, 2nd: Criminal consent, 3rd: First-time worker)
+        // Tap the First-time worker checkbox (1st: Criminal consent, 2nd: First-time worker; criminal declaration uses RadioGroup)
         final checkboxes = find.byType(Checkbox);
-        expect(checkboxes, findsNWidgets(3));
-        await tester.tap(checkboxes.at(2));
+        expect(checkboxes, findsNWidgets(2));
+        await tester.tap(checkboxes.at(1));
         await tester.pumpAndSettle();
 
         // Status label changes to First-time worker
@@ -174,9 +178,7 @@ void main() {
 
         final repo = _FakeOnboardingRepo();
         final container = ProviderContainer(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(repo),
-          ],
+          overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
         );
         addTearDown(container.dispose);
 

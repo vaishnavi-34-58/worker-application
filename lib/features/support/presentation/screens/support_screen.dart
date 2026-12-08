@@ -501,7 +501,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                     borderRadius: BorderRadius.circular(9999),
                   ),
                   child: Text(
-                    isResolved ? 'Resolved' : 'Under review',
+                    ticket.displayStatus,
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,

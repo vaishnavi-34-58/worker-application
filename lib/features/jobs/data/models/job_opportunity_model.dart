@@ -57,10 +57,8 @@ class JobOpportunityModel {
 
   String get rateTitle => chargeBasis?.rateTitle ?? 'Agreed Rate';
 
-  String get formattedRate => ChargeBasis.formatAmount(
-        amount: monthlyRate,
-        basis: chargeBasis,
-      );
+  String get formattedRate =>
+      ChargeBasis.formatAmount(amount: monthlyRate, basis: chargeBasis);
 
   /// Returns true if the worker has already accepted or declined this opportunity.
   bool get hasWorkerResponded =>
@@ -75,9 +73,9 @@ class JobOpportunityModel {
   bool get isPendingMatch => canWorkerAccept;
 
   String get displayStatusLabel => DisplayFormatters.formatBookingStatus(
-        status,
-        hasWorkerResponded: hasWorkerResponded,
-      );
+    status,
+    hasWorkerResponded: hasWorkerResponded,
+  );
 
   JobOpportunityModel copyWith({
     String? id,
@@ -227,8 +225,12 @@ class JobOpportunityModel {
           ? (json['responseDeadlineHours'] as num).toInt()
           : 4,
       requirementNote:
-          json['requirementNote']?.toString() ??
-          'Customer specifically requested verified domestic helper with proven background clearance.',
+          (json['requirementNote'] ??
+                  json['notes'] ??
+                  json['specialRequirements'])
+              ?.toString()
+              .trim() ??
+          '',
       interviewDate: resolvedInterviewDate,
       interviewTime: resolvedInterviewTime,
       interviewLocation: json['interviewLocation']?.toString(),

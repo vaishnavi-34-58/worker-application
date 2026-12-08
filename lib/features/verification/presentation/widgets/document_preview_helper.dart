@@ -10,11 +10,11 @@ abstract final class DocumentPreviewHelper {
     final name = (doc.fileName != null && doc.fileName!.trim().isNotEmpty)
         ? doc.fileName!.trim()
         : (doc.contentType?.toLowerCase().contains('pdf') == true
-            ? 'Submitted Document (PDF)'
-            : 'Submitted Document');
+              ? 'Submitted Document (PDF)'
+              : 'Submitted Document');
     final parts = <String>[name];
     if (doc.sizeBytes != null && doc.sizeBytes! > 0) {
-      parts.add(DocumentValidationUtils.formatBytesToMb(doc.sizeBytes!));
+      parts.add(DocumentValidationUtils.formatFileSize(doc.sizeBytes!));
     }
     if (doc.status.trim().isNotEmpty) {
       parts.add(doc.status.toUpperCase());
@@ -40,7 +40,8 @@ abstract final class DocumentPreviewHelper {
     }
 
     final uri = Uri.tryParse(url);
-    final isImage = doc.contentType?.toLowerCase().startsWith('image/') == true ||
+    final isImage =
+        doc.contentType?.toLowerCase().startsWith('image/') == true ||
         RegExp(r'\.(jpe?g|png|webp)(\?|$)', caseSensitive: false).hasMatch(url);
 
     if (isImage) {

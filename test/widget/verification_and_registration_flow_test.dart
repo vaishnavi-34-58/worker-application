@@ -441,7 +441,9 @@ void main() {
         expect(find.text('9876543210'), findsOneWidget);
 
         // 3. Tap Send OTP on RegisterScreen -> dispatches OTP request and navigates to OtpVerificationScreen
-        await tester.ensureVisible(find.byKey(const Key('registerSendOtpButton')));
+        await tester.ensureVisible(
+          find.byKey(const Key('registerSendOtpButton')),
+        );
         await tester.tap(find.byKey(const Key('registerSendOtpButton')));
         await tester.pumpAndSettle();
 
@@ -484,10 +486,7 @@ void main() {
         await tester.tap(find.byKey(const Key('continueButton')));
         await tester.pumpAndSettle();
 
-        expect(
-          find.text('Please enter your mobile number'),
-          findsOneWidget,
-        );
+        expect(find.text('Please enter your mobile number'), findsOneWidget);
 
         // 2. Enter valid 10-digit mobile number
         await tester.enterText(find.byType(TextFormField), '9876543210');
@@ -1043,8 +1042,8 @@ void main() {
         expect(find.text('Resubmit Identity Proof'), findsOneWidget);
         expect(find.text('Card corners cut off'), findsOneWidget);
         expect(find.text('Choose Aadhaar PDF'), findsOneWidget);
-        expect(find.text('PDF format only (up to 5 MB)'), findsOneWidget);
-        expect(find.text('JPG or PNG up to 5 MB'), findsNothing);
+        expect(find.text('PDF format only (up to 10 MB)'), findsOneWidget);
+        expect(find.text('JPG or PNG up to 10 MB'), findsNothing);
 
         // Tap Upload & Resubmit without picking file
         final submitBtn = find.widgetWithText(

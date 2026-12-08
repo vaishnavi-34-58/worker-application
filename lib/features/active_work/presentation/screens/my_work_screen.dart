@@ -39,8 +39,9 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
 
     final allBookings = state.bookings;
     final acceptedBookings = allBookings.where((b) => b.isUpcoming).toList();
-    final inProgressBookings =
-        allBookings.where((b) => b.isInProgress).toList();
+    final inProgressBookings = allBookings
+        .where((b) => b.isInProgress)
+        .toList();
     final completedBookings = allBookings
         .where(
           (b) =>
@@ -61,15 +62,17 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
       visibleBookings = allBookings;
     }
 
-    final ratedBookings =
-        allBookings.where((b) => b.monthlyRetainer > 0).toList();
+    final ratedBookings = allBookings
+        .where((b) => b.monthlyRetainer > 0)
+        .toList();
     final distinctBases = ratedBookings
         .map((b) => b.chargeBasis)
         .whereType<ChargeBasis>()
         .toSet();
     final bool hasMixedBases = distinctBases.length > 1;
-    final ChargeBasis? singleBasis =
-        distinctBases.length == 1 ? distinctBases.first : null;
+    final ChargeBasis? singleBasis = distinctBases.length == 1
+        ? distinctBases.first
+        : null;
     final int totalOffer = allBookings.fold(
       0,
       (sum, b) => sum + b.monthlyRetainer,
@@ -151,274 +154,282 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
                               ),
                               const SizedBox(width: 4),
                             ],
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: Image.asset(
-                              'assets/images/sevanest_icon.png',
-                              width: 28,
-                              height: 28,
-                              fit: BoxFit.contain,
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: Image.asset(
+                                'assets/images/sevanest_icon.png',
+                                width: 28,
+                                height: 28,
+                                fit: BoxFit.contain,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: RichText(
-                                text: const TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: 'Seva',
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.navy,
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: RichText(
+                                  text: const TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: 'Seva',
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.navy,
+                                        ),
                                       ),
-                                    ),
-                                    TextSpan(
-                                      text: 'Nest',
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w400,
-                                        color: AppColors.teal,
+                                      TextSpan(
+                                        text: 'Nest',
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w400,
+                                          color: AppColors.teal,
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Tab status pill
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: allBookings.isEmpty
-                              ? AppColors.surfaceSoft
-                              : AppColors.tealTint,
-                          borderRadius: BorderRadius.circular(9999),
-                          border: Border.all(
-                            color: allBookings.isEmpty
-                                ? AppColors.lineStrong
-                                : AppColors.teal.withAlpha(50),
-                          ),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            allBookings.isEmpty
-                                ? 'No accepted jobs'
-                                : '${allBookings.length} accepted',
-                            maxLines: 1,
-                            softWrap: false,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: allBookings.isEmpty
-                                  ? AppColors.textMuted
-                                  : AppColors.tealInk,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // Eyebrow & Title
-                const Text(
-                  'WORKER DASHBOARD',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.teal,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'My Work',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.navy,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Quick Metrics Bar (3 columns in a rounded card)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceSoft,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.lineWarm),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          children: [
-                            Text(
-                              summaryTitle,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textMuted,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              summaryValue,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.teal,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
                           ],
                         ),
                       ),
-                      Container(
-                        height: 36,
-                        width: 1,
-                        color: AppColors.lineWarm,
-                      ),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            const Text(
-                              'Accepted jobs',
+                      const SizedBox(width: 8),
+                      // Tab status pill
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color:
+                                (acceptedBookings.length +
+                                        inProgressBookings.length) ==
+                                    0
+                                ? AppColors.surfaceSoft
+                                : AppColors.tealTint,
+                            borderRadius: BorderRadius.circular(9999),
+                            border: Border.all(
+                              color:
+                                  (acceptedBookings.length +
+                                          inProgressBookings.length) ==
+                                      0
+                                  ? AppColors.lineStrong
+                                  : AppColors.teal.withAlpha(50),
+                            ),
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              (acceptedBookings.length +
+                                          inProgressBookings.length) ==
+                                      0
+                                  ? 'No active jobs'
+                                  : '${acceptedBookings.length + inProgressBookings.length} Active',
+                              maxLines: 1,
+                              softWrap: false,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: AppColors.textMuted,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${allBookings.length}',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.navy,
+                                fontWeight: FontWeight.bold,
+                                color:
+                                    (acceptedBookings.length +
+                                            inProgressBookings.length) ==
+                                        0
+                                    ? AppColors.textMuted
+                                    : AppColors.tealInk,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        height: 36,
-                        width: 1,
-                        color: AppColors.lineWarm,
-                      ),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            const Text(
-                              'Shift starts',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textMuted,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              firstShiftStart,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.navy,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Offer amounts are shown for reference and are not payment records.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 16),
+                  const SizedBox(height: 16),
 
-                // Filter Pills Tab List
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceSoft,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.lineWarm),
-                  ),
-                  child: Row(
-                    children: [
-                      _buildFilterTab(
-                        'All',
-                        'All (${allBookings.length})',
-                        _activeFilter == 'All',
-                      ),
-                      _buildFilterTab(
-                        'Accepted',
-                        'Accepted (${acceptedBookings.length})',
-                        _activeFilter == 'Accepted',
-                      ),
-                      _buildFilterTab(
-                        'In Progress',
-                        'Active (${inProgressBookings.length})',
-                        _activeFilter == 'In Progress',
-                      ),
-                      _buildFilterTab(
-                        'Completed',
-                        'Done (${completedBookings.length})',
-                        _activeFilter == 'Completed',
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Booking Feed or Empty State
-                if (state.isLoading)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(32),
-                      child: CircularProgressIndicator(color: AppColors.teal),
+                  // Eyebrow & Title
+                  const Text(
+                    'WORKER DASHBOARD',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.teal,
+                      letterSpacing: 0.8,
                     ),
-                  )
-                else if (visibleBookings.isEmpty)
-                  _buildEmptyState()
-                else
-                  ...visibleBookings.map((b) => _buildBookingCard(b)),
-                const SizedBox(height: 32),
-              ],
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'My Work',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.navy,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Quick Metrics Bar (3 columns in a rounded card)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceSoft,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.lineWarm),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Text(
+                                summaryTitle,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textMuted,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                summaryValue,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.teal,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          height: 36,
+                          width: 1,
+                          color: AppColors.lineWarm,
+                        ),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              const Text(
+                                'Accepted jobs',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textMuted,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${acceptedBookings.length}',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          height: 36,
+                          width: 1,
+                          color: AppColors.lineWarm,
+                        ),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              const Text(
+                                'Shift starts',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textMuted,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                firstShiftStart,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.navy,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Offer amounts are shown for reference and are not payment records.',
+                    style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Filter Pills Tab List
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceSoft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.lineWarm),
+                    ),
+                    child: Row(
+                      children: [
+                        _buildFilterTab(
+                          'All',
+                          'All (${allBookings.length})',
+                          _activeFilter == 'All',
+                        ),
+                        _buildFilterTab(
+                          'Accepted',
+                          'Accepted (${acceptedBookings.length})',
+                          _activeFilter == 'Accepted',
+                        ),
+                        _buildFilterTab(
+                          'In Progress',
+                          'Active (${inProgressBookings.length})',
+                          _activeFilter == 'In Progress',
+                        ),
+                        _buildFilterTab(
+                          'Completed',
+                          'Done (${completedBookings.length})',
+                          _activeFilter == 'Completed',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Booking Feed or Empty State
+                  if (state.isLoading)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(32),
+                        child: CircularProgressIndicator(color: AppColors.teal),
+                      ),
+                    )
+                  else if (visibleBookings.isEmpty)
+                    _buildEmptyState()
+                  else
+                    ...visibleBookings.map((b) => _buildBookingCard(b)),
+                  const SizedBox(height: 32),
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -483,7 +494,10 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
       badgeBorderColor = AppColors.success.withAlpha(60);
       badgeText = booking.displayStatusLabel;
     } else if (isConfirmed) {
-      badgeBg = statusUpper == 'ACTIVE' || statusUpper == 'IN_PROGRESS' || statusUpper == 'WORKING'
+      badgeBg =
+          statusUpper == 'ACTIVE' ||
+              statusUpper == 'IN_PROGRESS' ||
+              statusUpper == 'WORKING'
           ? AppColors.tealTint
           : AppColors.successLight;
       badgeTextColor = AppColors.successStrong;
@@ -534,7 +548,10 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
               const SizedBox(width: 8),
               Flexible(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: badgeBg,
                     borderRadius: BorderRadius.circular(9999),
@@ -580,10 +597,7 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
           // Locality & Distance
           Text(
             '${booking.area} • ${booking.distanceKm > 0 ? '${booking.distanceKm.toStringAsFixed(1)} km' : 'Within cluster'}',
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AppColors.textMuted,
-            ),
+            style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
           ),
           const SizedBox(height: 12),
 
@@ -674,7 +688,67 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
           ),
 
           // Action Buttons
-          if (isCompleted) ...[
+          if (isCancelled) ...[
+            Container(
+              key: const Key('myWorkCancelledBanner'),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.dangerTint,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.danger.withAlpha(60)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.block_rounded,
+                    size: 16,
+                    color: AppColors.dangerStrong,
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Booking cancelled — attendance & check-in are disabled.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.dangerStrong,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              height: 42,
+              child: OutlinedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (ctx) =>
+                          ConfirmedBookingScreen(booking: booking),
+                    ),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.lineWarm),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'View Cancelled Booking Details',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.navy,
+                  ),
+                ),
+              ),
+            ),
+          ] else if (isCompleted) ...[
             SizedBox(
               width: double.infinity,
               child: OutlinedButton(
@@ -740,7 +814,11 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.location_on_rounded, size: 16, color: Colors.white),
+                        Icon(
+                          Icons.location_on_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
                         SizedBox(width: 6),
                         Flexible(
                           child: Text(
@@ -767,9 +845,8 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (ctx) => ConfirmedBookingScreen(
-                            booking: booking,
-                          ),
+                          builder: (ctx) =>
+                              ConfirmedBookingScreen(booking: booking),
                         ),
                       );
                     },
@@ -872,10 +949,7 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
               ),
               child: const Text(
                 'Browse Job Requests',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
               ),
             ),
           ),

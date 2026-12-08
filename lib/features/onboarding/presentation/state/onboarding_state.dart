@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -37,6 +38,7 @@ class OnboardingWizardState {
     this.fieldErrors = const {},
     this.uploadProgress = 0.0,
     this.documents = const {},
+    this.isOfflineMode = false,
   });
 
   final int
@@ -53,6 +55,7 @@ class OnboardingWizardState {
   final String? errorMessage;
   final Map<String, String> fieldErrors;
   final double uploadProgress;
+  final bool isOfflineMode;
 
   /// Strongly-typed map of independent document states, keyed by checkType
   /// ('IDENTITY', 'ADDRESS', 'POLICE_VERIFICATION', 'SKILL_CERTIFICATE', 'LICENSE', 'PREVIOUS_EMPLOYMENT').
@@ -105,6 +108,7 @@ class OnboardingWizardState {
     Map<String, String>? fieldErrors,
     double? uploadProgress,
     Map<String, KycDocumentItemModel>? documents,
+    bool? isOfflineMode,
     bool clearError = false,
     bool clearFieldErrors = false,
     bool clearPhotoPath = false,
@@ -128,6 +132,7 @@ class OnboardingWizardState {
           : (fieldErrors ?? this.fieldErrors),
       uploadProgress: uploadProgress ?? this.uploadProgress,
       documents: documents ?? this.documents,
+      isOfflineMode: isOfflineMode ?? this.isOfflineMode,
     );
   }
 }
@@ -198,22 +203,42 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
             e.message.toLowerCase().contains('worker') ||
             e.code == null) {
           profile = null;
+          unawaited(ref.read(workerSessionCacheProvider).clearSnapshot());
         } else {
           rethrow;
         }
+      } on UnauthorizedFailure {
+        unawaited(ref.read(workerSessionCacheProvider).clearSnapshot());
+        rethrow;
       } catch (e) {
         if (e.toString().contains('WORKER_PROFILE_NOT_FOUND')) {
           profile = null;
+          unawaited(ref.read(workerSessionCacheProvider).clearSnapshot());
         } else {
           rethrow;
         }
       }
 
       VerificationStatusModel? status;
+      bool verificationFetchFailed = false;
       try {
         status = await repo.getVerificationStatus();
+      } on UnauthorizedFailure {
+        unawaited(ref.read(workerSessionCacheProvider).clearSnapshot());
+        rethrow;
       } catch (_) {
+        verificationFetchFailed = true;
         status = null;
+      }
+      if (verificationFetchFailed && profile != null) {
+        try {
+          final cached = await ref
+              .read(workerSessionCacheProvider)
+              .loadSnapshot();
+          if (cached?.verificationStatus != null) {
+            status = cached!.verificationStatus;
+          }
+        } catch (_) {}
       }
 
       // Restore and synchronize all independent document records
@@ -491,15 +516,26 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
                     mergedDraft['engagementPreference'].toString().isEmpty)) {
               mergedDraft['engagementPreference'] = eng;
             }
+            final rawAreas =
+                backendAvail['areas'] ??
+                backendAvail['areaIds'] ??
+                backendAvail['serviceAreas'];
             if ((mergedDraft['areaIds'] as List?)?.isNotEmpty != true &&
-                backendAvail['areas'] is List) {
-              final rawAreas = backendAvail['areas'] as List;
+                rawAreas is List) {
               final ids = <String>[];
               final names = <String>[];
               for (final a in rawAreas) {
                 if (a is Map) {
-                  final id = (a['id'] ?? a['areaId'] ?? '').toString();
-                  final name = (a['name'] ?? a['areaName'] ?? id).toString();
+                  final nested = a['area'] is Map ? a['area'] as Map : null;
+                  final id = (a['id'] ?? a['areaId'] ?? nested?['id'] ?? '')
+                      .toString();
+                  final name =
+                      (a['name'] ??
+                              a['areaName'] ??
+                              a['label'] ??
+                              nested?['name'] ??
+                              id)
+                          .toString();
                   if (id.isNotEmpty) {
                     ids.add(id);
                     names.add(name);
@@ -634,18 +670,69 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
       }
 
       final draftPhotoUrl = mergedDraft['profilePhotoUrl'] as String?;
+      final resolvedPhotoUrl =
+          remotePhotoUrl ?? draftPhotoUrl ?? state.photoUrl;
 
       state = state.copyWith(
         profile: profile,
         verificationStatus: status,
         draftData: mergedDraft,
         photoPath: mergedDraft['profilePhotoPath'] as String?,
-        photoUrl: remotePhotoUrl ?? draftPhotoUrl ?? state.photoUrl,
+        photoUrl: resolvedPhotoUrl,
         currentStep: calculatedStep,
         documents: docs,
+        isOfflineMode: verificationFetchFailed && status != null,
+        clearError: !verificationFetchFailed,
+      );
+
+      if (profile != null || status != null) {
+        unawaited(
+          ref
+              .read(workerSessionCacheProvider)
+              .saveSnapshot(
+                profile: profile,
+                verificationStatus: status,
+                photoUrl: resolvedPhotoUrl,
+              ),
+        );
+      }
+    } on UnauthorizedFailure catch (e) {
+      unawaited(ref.read(workerSessionCacheProvider).clearSnapshot());
+      state = state.copyWith(
+        isOfflineMode: false,
+        errorMessage: _userFriendlyErrorMessage(e),
       );
     } catch (e) {
-      state = state.copyWith(errorMessage: _userFriendlyErrorMessage(e));
+      final isConnectivityError =
+          e is NetworkFailure || e is TimeoutException || e is SocketException;
+      if (isConnectivityError) {
+        final cached = await ref
+            .read(workerSessionCacheProvider)
+            .loadSnapshot();
+        final cachedProfile = cached?.profile ?? state.profile;
+        final cachedStatus =
+            cached?.verificationStatus ?? state.verificationStatus;
+        final cachedPhoto = cached?.photoUrl ?? state.photoUrl;
+        if (cachedProfile != null || cachedStatus != null) {
+          state = state.copyWith(
+            profile: cachedProfile,
+            verificationStatus: cachedStatus,
+            photoUrl: cachedPhoto,
+            currentStep: cachedProfile?.onboardingStatus == 'SUBMITTED'
+                ? 7
+                : state.currentStep,
+            isOfflineMode: true,
+            errorMessage: _userFriendlyErrorMessage(e),
+          );
+          return;
+        }
+        state = state.copyWith(
+          isOfflineMode: true,
+          errorMessage: _userFriendlyErrorMessage(e),
+        );
+      } else {
+        state = state.copyWith(errorMessage: _userFriendlyErrorMessage(e));
+      }
     } finally {
       state = state.copyWith(isLoading: false, isInitialLoading: false);
     }

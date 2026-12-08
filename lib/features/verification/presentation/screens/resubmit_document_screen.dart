@@ -58,7 +58,11 @@ class _ResubmitDocumentScreenState
 
   late final TextEditingController _docNumberController;
   late final TextEditingController _expiresOnController;
+  late final TextEditingController _employerNameController;
+  late final TextEditingController _employerMobileController;
   String? _expiresOnError;
+  String? _employerNameError;
+  String? _employerMobileError;
   late bool _isTerminalLocal;
 
   void _resetPendingUploadProgress() {
@@ -72,6 +76,14 @@ class _ResubmitDocumentScreenState
     return ct == 'IDENTITY' || ct.contains('AADHAAR');
   }
 
+  bool get _isPreviousEmploymentCheck {
+    final ct = widget.checkType.toUpperCase();
+    return ct == 'PREVIOUS_EMPLOYMENT' ||
+        ct == 'EMPLOYMENT' ||
+        ct == 'REFERENCE' ||
+        ct == 'PRIOR_REFERENCE';
+  }
+
   bool get _requiresExpiryDate {
     final ct = widget.checkType.toUpperCase();
     return ct.contains('LICENSE') || ct.contains('POLICE');
@@ -83,12 +95,32 @@ class _ResubmitDocumentScreenState
     _isTerminalLocal = widget.isTerminal;
     _docNumberController = TextEditingController();
     _expiresOnController = TextEditingController();
+    final obState = ref.read(onboardingStateProvider);
+    final profEmp = obState.profile?.previousEmployer;
+    final draftEmp =
+        obState.draftData['previousEmployer'] as Map<String, dynamic>?;
+    final initialEmpName =
+        (profEmp?.name.trim().isNotEmpty == true
+            ? profEmp!.name.trim()
+            : (draftEmp?['name']?.toString().trim() ??
+                  obState.draftData['employerName']?.toString().trim())) ??
+        '';
+    final initialEmpMob =
+        (profEmp?.mobile.trim().isNotEmpty == true
+            ? profEmp!.mobile.trim()
+            : (draftEmp?['mobile']?.toString().trim() ??
+                  obState.draftData['employerMobile']?.toString().trim())) ??
+        '';
+    _employerNameController = TextEditingController(text: initialEmpName);
+    _employerMobileController = TextEditingController(text: initialEmpMob);
   }
 
   @override
   void dispose() {
     _docNumberController.dispose();
     _expiresOnController.dispose();
+    _employerNameController.dispose();
+    _employerMobileController.dispose();
     super.dispose();
   }
 
@@ -239,7 +271,7 @@ class _ResubmitDocumentScreenState
       final validation = DocumentValidationUtils.validateAadhaarPdf(
         fileName: _selectedFileName,
         bytes: _selectedFileBytes,
-        maxBytes: DocumentValidationUtils.maxFileSize5Mb,
+        maxBytes: DocumentValidationUtils.maxFileSize10Mb,
       );
       if (!validation.isValid) {
         setState(() {
@@ -247,6 +279,32 @@ class _ResubmitDocumentScreenState
         });
         return;
       }
+    }
+
+    String? validatedEmpName;
+    String? validatedEmpMobile;
+    if (_isPreviousEmploymentCheck) {
+      final empName = _employerNameController.text.trim();
+      final empMobile = PhoneNumberUtils.normalize(
+        _employerMobileController.text.trim(),
+      );
+      String? nameErr;
+      String? mobErr;
+      if (empName.isEmpty) {
+        nameErr = 'Please enter employer or supervisor name.';
+      }
+      if (!PhoneNumberUtils.isValidIndianMobile(empMobile)) {
+        mobErr = 'Enter a valid 10-digit employer mobile number.';
+      }
+      if (nameErr != null || mobErr != null) {
+        setState(() {
+          _employerNameError = nameErr;
+          _employerMobileError = mobErr;
+        });
+        return;
+      }
+      validatedEmpName = empName;
+      validatedEmpMobile = empMobile;
     }
 
     String? expiresOn;
@@ -283,6 +341,8 @@ class _ResubmitDocumentScreenState
       _uploadError = null;
       _isRetryableError = false;
       _expiresOnError = null;
+      _employerNameError = null;
+      _employerMobileError = null;
     });
 
     final repo = ref.read(onboardingRepositoryProvider);
@@ -343,21 +403,15 @@ class _ResubmitDocumentScreenState
             isUploaded: true,
           );
 
-      if (widget.checkType.toUpperCase() == 'PREVIOUS_EMPLOYMENT') {
-        final obState = ref.read(onboardingStateProvider);
-        if (obState.profile?.previousEmployer == null) {
-          final draftEmp =
-              obState.draftData['previousEmployer'] as Map<String, dynamic>?;
-          final empName = draftEmp?['name']?.toString().trim() ?? '';
-          final empMobile = draftEmp?['mobile']?.toString().trim() ?? '';
-          if (empName.isNotEmpty && empMobile.isNotEmpty) {
-            try {
-              await repo.updateProfileStep({
-                'previousEmployer': {'name': empName, 'mobile': empMobile},
-              });
-            } catch (_) {}
-          }
-        }
+      if (_isPreviousEmploymentCheck &&
+          validatedEmpName != null &&
+          validatedEmpMobile != null) {
+        await repo.updateProfileStep({
+          'previousEmployer': {
+            'name': validatedEmpName,
+            'mobile': validatedEmpMobile,
+          },
+        });
       }
 
       await repo.submitCheck(
@@ -483,15 +537,24 @@ class _ResubmitDocumentScreenState
         return;
       }
 
-      final cleanErr = PhoneNumberUtils.sanitizeErrorMessage(
-        failure?.message ?? errStr,
-        defaultMessage:
-            'Some required document information is missing. Please review and try again.',
-      );
+      final rawMsg = failure?.message ?? errStr;
+      final isCheckIncomplete =
+          code == 'CHECK_INCOMPLETE' ||
+          rawMsg.toUpperCase().contains('CHECK_INCOMPLETE');
+      final cleanErr = isCheckIncomplete
+          ? (_isPreviousEmploymentCheck
+                ? 'Please provide valid previous employer name, 10-digit mobile number, and upload your experience or reference document.'
+                : 'Some required verification details are still incomplete. Please fill in all required fields and try again.')
+          : PhoneNumberUtils.sanitizeErrorMessage(
+              rawMsg,
+              defaultMessage:
+                  'Some required document information is missing. Please review and try again.',
+            );
       final isCheckNotReady =
-          _isUploadConfirmed &&
-          (cleanErr.toLowerCase().contains('cannot be submitted') ||
-              lowerErr.contains('cannot be submitted'));
+          isCheckIncomplete ||
+          (_isUploadConfirmed &&
+              (cleanErr.toLowerCase().contains('cannot be submitted') ||
+                  lowerErr.contains('cannot be submitted')));
       if (isCheckNotReady) {
         unawaited(
           ref
@@ -505,8 +568,10 @@ class _ResubmitDocumentScreenState
       setState(() {
         _isUploading = false;
         _isRetryableError = !isValidationError && !isCheckNotReady;
-        _uploadError = isCheckNotReady
-            ? (widget.checkType.toUpperCase() == 'PREVIOUS_EMPLOYMENT'
+        _uploadError = isCheckIncomplete
+            ? cleanErr
+            : isCheckNotReady
+            ? (_isPreviousEmploymentCheck
                   ? 'Document uploaded, but previous employer details are required before submitting this check.'
                   : 'Document uploaded, but $cleanErr — please review your profile and required document details.')
             : isValidationError
@@ -543,11 +608,15 @@ class _ResubmitDocumentScreenState
             onPressed: () =>
                 InAppBackGuard.handleBack(context, fallbackHomeTabIndex: 3),
           ),
-          title: Text(
-            widget.isInitialUpload
-                ? 'Upload ${widget.checkTitle}'
-                : 'Resubmit ${widget.checkTitle}',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          title: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              widget.isInitialUpload
+                  ? 'Upload ${widget.checkTitle}'
+                  : 'Resubmit ${widget.checkTitle}',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+            ),
           ),
           backgroundColor: Colors.white,
           foregroundColor: AppColors.textHeadline,
@@ -769,6 +838,68 @@ class _ResubmitDocumentScreenState
                 ],
 
                 if (!_isTerminalLocal) ...[
+                  if (_isPreviousEmploymentCheck) ...[
+                    const Text(
+                      'Previous Employer Details',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textHeadline,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      key: const Key('resubmitEmployerNameField'),
+                      controller: _employerNameController,
+                      decoration: InputDecoration(
+                        labelText: 'Employer / Supervisor Name *',
+                        hintText: 'e.g. Rajesh Sharma',
+                        errorText: _employerNameError,
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: AppColors.borderLight,
+                          ),
+                        ),
+                      ),
+                      onChanged: (_) {
+                        if (_employerNameError != null) {
+                          setState(() => _employerNameError = null);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const Key('resubmitEmployerMobileField'),
+                      controller: _employerMobileController,
+                      keyboardType: TextInputType.phone,
+                      maxLength: 10,
+                      decoration: InputDecoration(
+                        labelText: 'Employer Contact Mobile *',
+                        hintText: '10-digit mobile number',
+                        prefixText: '+91 ',
+                        counterText: '',
+                        errorText: _employerMobileError,
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: AppColors.borderLight,
+                          ),
+                        ),
+                      ),
+                      onChanged: (_) {
+                        if (_employerMobileError != null) {
+                          setState(() => _employerMobileError = null);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+
                   // Document Details (Optional documentNumber, Conditional expiresOn)
                   Text(
                     '${widget.checkTitle} Details',
@@ -935,7 +1066,7 @@ class _ResubmitDocumentScreenState
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        DocumentValidationUtils.formatBytesToMb(
+                                        DocumentValidationUtils.formatFileSize(
                                           _selectedFileSize ?? 0,
                                         ),
                                         style: const TextStyle(
@@ -1077,7 +1208,7 @@ class _ResubmitDocumentScreenState
                               ),
                               const SizedBox(height: 6),
                               const Text(
-                                'PDF format only (up to 5 MB)',
+                                'PDF format only (up to 10 MB)',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 12,
@@ -1220,7 +1351,7 @@ class _ResubmitDocumentScreenState
                                     ),
                                     const SizedBox(height: 4),
                                     const Text(
-                                      'JPG or PNG up to 5 MB',
+                                      'JPG or PNG up to 10 MB',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: 12,
@@ -1285,7 +1416,7 @@ class _ResubmitDocumentScreenState
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                '${_selectedFileName!} (${DocumentValidationUtils.formatBytesToMb(_selectedFileSize ?? 0)})',
+                                '${_selectedFileName!} (${DocumentValidationUtils.formatFileSize(_selectedFileSize ?? 0)})',
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 12.5,

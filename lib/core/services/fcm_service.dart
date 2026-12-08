@@ -935,8 +935,7 @@ class FcmService {
         ? rawNotifId
         : (rawDataId != null && rawDataId.isNotEmpty)
         ? rawDataId
-        : (message.messageId ??
-              'fcm_${DateTime.now().millisecondsSinceEpoch}');
+        : (message.messageId ?? 'fcm_${DateTime.now().millisecondsSinceEpoch}');
     final category = _extractCategory(message);
     final title = _extractTitle(message);
     final body = _extractBody(message);
@@ -990,7 +989,7 @@ class FcmService {
       final messenger = ScaffoldMessenger.maybeOf(navContext);
       if (messenger != null) {
         messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(
+        final controller = messenger.showSnackBar(
           SnackBar(
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1034,6 +1033,7 @@ class FcmService {
             ),
             backgroundColor: const Color(0xFF003733),
             behavior: SnackBarBehavior.floating,
+            dismissDirection: DismissDirection.horizontal,
             duration: const Duration(seconds: 4),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
@@ -1055,6 +1055,13 @@ class FcmService {
             ),
           ),
         );
+        // Ensure foreground banner never persists (~40s on Accessibility services) blocking bottom CTAs.
+        final dismissTimer = Timer(const Duration(seconds: 4), () {
+          try {
+            controller.close();
+          } catch (_) {}
+        });
+        unawaited(controller.closed.whenComplete(dismissTimer.cancel));
       }
     }
   }

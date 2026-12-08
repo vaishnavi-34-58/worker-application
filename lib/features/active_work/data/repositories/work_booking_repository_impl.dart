@@ -1,3 +1,4 @@
+import 'package:sevanest_worker_app/core/errors/failures.dart';
 import 'package:sevanest_worker_app/core/network/api_client.dart';
 import 'package:sevanest_worker_app/features/active_work/data/models/work_booking_model.dart';
 import 'package:sevanest_worker_app/features/active_work/domain/repositories/work_booking_repository.dart';
@@ -56,15 +57,22 @@ class WorkBookingRepositoryImpl implements WorkBookingRepository {
       await _apiClient.post(
         '/api/v1/workers/me/attendance/bookings/$bookingId/check-in',
       );
-    } catch (_) {
-      // If attendance was already checked in, continue to ensure booking is in-progress
+    } on Failure catch (e) {
+      final isAlreadyCheckedIn =
+          e.statusCode == 409 &&
+          (e.code == 'ATTENDANCE_ALREADY_RECORDED' ||
+              e.message.toUpperCase().contains('ATTENDANCE_ALREADY_RECORDED') ||
+              e.message.toLowerCase().contains('already'));
+      if (!isAlreadyCheckedIn) rethrow;
     }
     try {
       await _apiClient.post(
         '/api/v1/workers/me/bookings/$bookingId/start',
         body: {'startedAt': DateTime.now().toIso8601String()},
       );
-    } catch (_) {}
+    } on Failure catch (e) {
+      if (e.statusCode != 409) rethrow;
+    }
     _updateLocalStatus(bookingId, 'IN_PROGRESS');
     return true;
   }

@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/app/route_names.dart';
+import 'package:sevanest_worker_app/core/config/support_contact_config.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
+import 'package:sevanest_worker_app/core/constants/category_engagement_config.dart';
 import 'package:sevanest_worker_app/core/utils/charge_basis.dart';
 import 'package:sevanest_worker_app/core/utils/display_formatters.dart';
 import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
@@ -35,6 +37,155 @@ class ProfileTabScreen extends ConsumerStatefulWidget {
 class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
   String? _pendingEmergencyContactRequest;
   SupportTicketModel? _activeEmergencyTicket;
+
+  bool _isResolvingSos = false;
+
+  Future<void> _handleSosHelpPressed() async {
+    if (_isResolvingSos) return;
+    setState(() => _isResolvingSos = true);
+    try {
+      final contact = await ref
+          .read(supportContactRepositoryProvider)
+          .getSupportContact();
+      if (!mounted) return;
+
+      final phone = contact.sanitizedPhone;
+      if (phone == null || phone.isEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            key: const Key('sosPhoneUnavailableDialog'),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: const Row(
+              children: [
+                Icon(Icons.phone_disabled_rounded, color: AppColors.error),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Emergency Helpline Unavailable',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            content: const Text(
+              'The 24x7 SevaNest emergency helpline number is not configured on the server right now. Please raise an urgent support ticket from the Support tab or call local emergency services (112).',
+              style: TextStyle(fontSize: 13, color: AppColors.textBody),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  Navigator.of(context).pushNamed(RouteNames.support);
+                },
+                child: const Text('Open Support'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+
+      final displayPhone = (contact.phone?.trim().isNotEmpty ?? false)
+          ? contact.phone!.trim()
+          : phone;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const Key('sosConfirmCallDialog'),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: const Row(
+            children: [
+              Icon(Icons.phone_in_talk_rounded, color: AppColors.error),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Call Emergency Helpline',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'Do you want to call SevaNest 24x7 Emergency Helpline ($displayPhone)?',
+            style: const TextStyle(fontSize: 13, color: AppColors.textBody),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              key: const Key('confirmSosCallButton'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.error,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Call Now'),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed != true || !mounted) return;
+
+      final launched = await ref.read(phoneCallLauncherProvider)(
+        Uri(scheme: 'tel', path: phone),
+      );
+      if (!mounted || launched) return;
+
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: const Text(
+            'Unable to Open Dialer',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'No phone dialer app could be opened on this device. You can dial the helpline manually:',
+                style: TextStyle(fontSize: 13, color: AppColors.textBody),
+              ),
+              const SizedBox(height: 10),
+              SelectableText(
+                displayPhone,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textNavy,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isResolvingSos = false);
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -189,8 +340,9 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
         ? '${summary.overallScore.toStringAsFixed(1)} ★'
         : 'New ★';
 
-    final onTimeStr =
-        '${summary.punctualityPct > 0 ? summary.punctualityPct : (summary.totalReviews > 0 ? 99 : 100)}%';
+    final onTimeStr = summary.punctualityPct > 0
+        ? '${summary.punctualityPct}%'
+        : 'N/A';
 
     final ecName = obProfile?.emergencyContact?.name;
     final ecMobile = obProfile?.emergencyContact?.mobile;
@@ -199,7 +351,8 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
         ecName.isNotEmpty &&
         ecMobile != null &&
         ecMobile.isNotEmpty) {
-      emergencyContactStr = '$ecName • +91 $ecMobile';
+      emergencyContactStr =
+          '$ecName • ${PhoneNumberUtils.formatIndianDisplay(ecMobile)}';
     } else if (ecName != null && ecName.isNotEmpty) {
       emergencyContactStr = ecName;
     } else {
@@ -307,17 +460,8 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
           Container(
             margin: const EdgeInsets.symmetric(vertical: 10),
             child: TextButton.icon(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Connecting to SevaNest Emergency Helpline (24x7)...',
-                    ),
-                    backgroundColor: AppColors.error,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              },
+              key: const Key('profileSosHelpButton'),
+              onPressed: _isResolvingSos ? null : _handleSosHelpPressed,
               icon: const Icon(
                 Icons.phone_in_talk_rounded,
                 size: 13,
@@ -695,16 +839,126 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
                     const SizedBox(height: 8),
                     _PreferenceRow(
                       label: 'Engagement & Timings',
-                      value: workProfile.engagementPreference.isNotEmpty
-                          ? workProfile.engagementPreference.toDisplayLabel()
-                          : 'Not specified',
+                      value: () {
+                        final tokens = <String>[];
+                        final seen = <String>{};
+                        void addToken(String raw) {
+                          final norm = raw.trim().toUpperCase();
+                          if (norm.isNotEmpty && seen.add(norm)) {
+                            tokens.add(norm.toDisplayLabel());
+                          }
+                        }
+
+                        if (workProfile.categoryPreferences.isNotEmpty) {
+                          for (final c in workProfile.categoryPreferences) {
+                            for (final e in c.engagementTypes) {
+                              addToken(e);
+                            }
+                          }
+                        }
+                        if (tokens.isEmpty &&
+                            (obProfile?.categoryPreferences.isNotEmpty ??
+                                false)) {
+                          for (final c in obProfile!.categoryPreferences) {
+                            for (final e in c.engagementTypes) {
+                              addToken(e);
+                            }
+                          }
+                        }
+                        if (tokens.isEmpty) {
+                          for (final e
+                              in workProfile.effectiveEngagementTypes) {
+                            if (workProfile.id != null ||
+                                workProfile
+                                    .legacyEngagementPreferences
+                                    .isNotEmpty ||
+                                workProfile.categoryIds.isNotEmpty) {
+                              addToken(e);
+                            }
+                          }
+                        }
+                        if (tokens.isEmpty) {
+                          final draftPrefs =
+                              CategoryEngagementPreference.parseList(
+                                obState.draftData['categoryPreferences'],
+                              );
+                          for (final c in draftPrefs) {
+                            for (final e in c.engagementTypes) {
+                              addToken(e);
+                            }
+                          }
+                        }
+                        if (tokens.isEmpty) {
+                          final draftLegacy =
+                              obState.draftData['engagementPreferences'];
+                          if (draftLegacy is List) {
+                            for (final e in draftLegacy) {
+                              addToken(e?.toString() ?? '');
+                            }
+                          }
+                          final singleDraft = obState
+                              .draftData['engagementPreference']
+                              ?.toString();
+                          if (singleDraft != null && singleDraft.isNotEmpty) {
+                            addToken(singleDraft);
+                          }
+                        }
+                        if (tokens.isEmpty &&
+                            workProfile.engagementPreference.isNotEmpty &&
+                            !workProfileState.isLoading) {
+                          addToken(workProfile.engagementPreference);
+                        }
+                        return tokens.isNotEmpty
+                            ? tokens.join(', ')
+                            : 'Not specified';
+                      }(),
                     ),
                     const SizedBox(height: 8),
                     _PreferenceRow(
                       label: 'Service Clusters',
-                      value: workProfile.areaNames.isNotEmpty
-                          ? workProfile.areaNames.join(', ')
-                          : 'Not specified',
+                      value: () {
+                        if (workProfile.areaNames.isNotEmpty) {
+                          return workProfile.areaNames.join(', ');
+                        }
+                        final areaCatalog = workProfileState.availableAreas;
+                        String? lookupAreaName(String id) {
+                          for (final a in areaCatalog) {
+                            final candidateId = (a['id'] ?? a['areaId'] ?? '')
+                                .toString();
+                            if (candidateId == id) {
+                              final name = (a['name'] ?? a['areaName'] ?? '')
+                                  .toString();
+                              if (name.trim().isNotEmpty) return name.trim();
+                            }
+                          }
+                          return null;
+                        }
+
+                        final resolvedFromIds = workProfile.areaIds
+                            .map(lookupAreaName)
+                            .whereType<String>()
+                            .toList();
+                        if (resolvedFromIds.isNotEmpty) {
+                          return resolvedFromIds.join(', ');
+                        }
+                        final draftAreas = obState.draftData['areas'];
+                        if (draftAreas is List && draftAreas.isNotEmpty) {
+                          final names = draftAreas
+                              .map((e) => e?.toString().trim() ?? '')
+                              .where((e) => e.isNotEmpty)
+                              .toList();
+                          if (names.isNotEmpty) return names.join(', ');
+                        }
+                        final draftAreaIds = obState.draftData['areaIds'];
+                        if (draftAreaIds is List && draftAreaIds.isNotEmpty) {
+                          final names = draftAreaIds
+                              .map((id) => lookupAreaName(id.toString()))
+                              .whereType<String>()
+                              .toList();
+                          if (names.isNotEmpty) return names.join(', ');
+                        }
+                        return 'Not specified';
+                      }(),
                     ),
                     const SizedBox(height: 8),
                     Builder(
@@ -1341,12 +1595,10 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
         obProfile?.mobile ??
         draft['mobile']?.toString() ??
         draft['phone']?.toString();
-    final digits = PhoneNumberUtils.normalize(rawMobile);
-    final mobileStr = digits.length == 10
-        ? '+91 $digits'
-        : (rawMobile != null && rawMobile.trim().isNotEmpty
-              ? rawMobile.trim()
-              : 'Not provided');
+    final normalizedDisplay = PhoneNumberUtils.formatIndianDisplay(rawMobile);
+    final mobileStr = normalizedDisplay.isNotEmpty
+        ? normalizedDisplay
+        : 'Not provided';
 
     final draftAddress = draft['address'] is Map
         ? Map<String, dynamic>.from(draft['address'] as Map)
@@ -1505,7 +1757,7 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
               children: [
                 Text(
                   'Current emergency contact: ${currentName.isNotEmpty ? currentName : 'Not specified'}'
-                  '${currentMobile.isNotEmpty ? ' (+91 $currentMobile)' : ''}\n'
+                  '${currentMobile.isNotEmpty ? ' (${PhoneNumberUtils.formatIndianDisplay(currentMobile)})' : ''}\n'
                   'Submit an official request to Support Operations. Your saved contact will only update after review and approval.',
                   style: const TextStyle(
                     fontSize: 12.5,
@@ -1605,8 +1857,8 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
                           'Request Type: Emergency Contact Update',
                           if (currentName.isNotEmpty ||
                               currentMobile.isNotEmpty)
-                            'Current Emergency Contact: $currentName (+91 $currentMobile)',
-                          'Proposed Emergency Contact: $cleanName (+91 $cleanMobile)',
+                            'Current Emergency Contact: $currentName (${PhoneNumberUtils.formatIndianDisplay(currentMobile)})',
+                          'Proposed Emergency Contact: $cleanName (${PhoneNumberUtils.formatIndianDisplay(cleanMobile)})',
                           if (reasonController.text.trim().isNotEmpty)
                             'Reason: ${reasonController.text.trim()}',
                         ].join('\n');
@@ -1782,7 +2034,7 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
                           if (currentMobile != null && currentMobile.isNotEmpty)
                             'Current Mobile: $currentMobile',
                           if (newMobile.isNotEmpty)
-                            'Requested New Mobile: +91 $newMobile',
+                            'Requested New Mobile: ${PhoneNumberUtils.formatIndianDisplay(newMobile)}',
                           if (note.isNotEmpty) 'Details: $note',
                         ];
                         final ticket = await ref

@@ -16,6 +16,9 @@ class AttendanceMapTemplate extends StatelessWidget {
   final double? latitude;
   final double? longitude;
   final bool isVerified;
+  final bool isGeofenceVerified;
+  final bool isCancelled;
+  final double? distanceMeters;
   final int geofenceRadiusMeters;
   final VoidCallback onGetDirections;
 
@@ -26,13 +29,47 @@ class AttendanceMapTemplate extends StatelessWidget {
     this.customerAddress,
     this.latitude,
     this.longitude,
-    this.isVerified = true,
+    this.isVerified = false,
+    this.isGeofenceVerified = false,
+    this.isCancelled = false,
+    this.distanceMeters,
     this.geofenceRadiusMeters = 45,
     required this.onGetDirections,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bool verifiedInsidePerimeter =
+        !isCancelled && (isGeofenceVerified || isVerified);
+    final Color statusDotColor = isCancelled
+        ? AppColors.danger
+        : (verifiedInsidePerimeter ? AppColors.teal : AppColors.warning);
+    final Color badgeBgColor = isCancelled
+        ? AppColors.dangerTint
+        : (verifiedInsidePerimeter
+              ? AppColors.tealTint
+              : AppColors.warningLight);
+    final Color badgeTextColor = isCancelled
+        ? AppColors.dangerStrong
+        : (verifiedInsidePerimeter
+              ? AppColors.tealInk
+              : AppColors.warningStrong);
+    final String statusHeadline = isCancelled
+        ? 'BOOKING CANCELLED • CHECK-IN DISABLED'
+        : (verifiedInsidePerimeter
+              ? 'WITHIN GEOFENCE (${geofenceRadiusMeters}M) • READY'
+              : (distanceMeters != null
+                    ? 'OUTSIDE ${geofenceRadiusMeters}M PERIMETER (${distanceMeters!.round()}M)'
+                    : 'LOCATION CHECK REQUIRED ON CHECK-IN'));
+    final String pillLabel = isCancelled
+        ? 'Cancelled'
+        : (verifiedInsidePerimeter ? 'Perimeter Verified' : 'GPS Unverified');
+    final IconData pillIcon = isCancelled
+        ? Icons.block_rounded
+        : (verifiedInsidePerimeter
+              ? Icons.check_circle_rounded
+              : Icons.gps_not_fixed_rounded);
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -63,45 +100,48 @@ class AttendanceMapTemplate extends StatelessWidget {
                   Container(
                     width: 8,
                     height: 8,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppColors.teal,
+                      color: statusDotColor,
                     ),
                   ),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      'WITHIN GEOFENCE (${geofenceRadiusMeters}M) • READY',
-                      style: const TextStyle(
+                      statusHeadline,
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.8,
-                        color: AppColors.tealInk,
+                        color: badgeTextColor,
                       ),
                     ),
                   ),
                 ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 2.5,
+                ),
                 decoration: BoxDecoration(
-                  color: AppColors.tealTint,
+                  color: badgeBgColor,
                   borderRadius: BorderRadius.circular(9999),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.check_circle_rounded, size: 11, color: AppColors.tealInk),
-                    SizedBox(width: 3),
+                    Icon(pillIcon, size: 11, color: badgeTextColor),
+                    const SizedBox(width: 3),
                     Flexible(
                       child: Text(
-                        'Perimeter Verified',
+                        pillLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.tealInk,
+                          color: badgeTextColor,
                         ),
                       ),
                     ),
@@ -126,9 +166,7 @@ class AttendanceMapTemplate extends StatelessWidget {
                 children: [
                   // Layer A: Procedural OSM Cartography
                   Positioned.fill(
-                    child: CustomPaint(
-                      painter: _OsmCartographyPainter(),
-                    ),
+                    child: CustomPaint(painter: _OsmCartographyPainter()),
                   ),
 
                   // Layer B: Subtle Asset Map Texture Overlay
@@ -170,7 +208,10 @@ class AttendanceMapTemplate extends StatelessWidget {
                       children: [
                         // Callout Bubble
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.navy,
                             borderRadius: BorderRadius.circular(6),
@@ -194,7 +235,9 @@ class AttendanceMapTemplate extends StatelessWidget {
                         // Pointer triangle
                         CustomPaint(
                           size: const Size(8, 4),
-                          painter: _TrianglePointerPainter(color: AppColors.navy),
+                          painter: _TrianglePointerPainter(
+                            color: AppColors.navy,
+                          ),
                         ),
                         const SizedBox(height: 1),
                         // Pin Icon
@@ -235,7 +278,9 @@ class AttendanceMapTemplate extends StatelessWidget {
                           height: 22,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: const Color(0xFF1A73E8).withValues(alpha: 0.25),
+                            color: const Color(
+                              0xFF1A73E8,
+                            ).withValues(alpha: 0.25),
                           ),
                           child: Center(
                             child: Container(
@@ -244,18 +289,27 @@ class AttendanceMapTemplate extends StatelessWidget {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: const Color(0xFF1A73E8),
-                                border: Border.all(color: Colors.white, width: 2),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2,
+                                ),
                               ),
                             ),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1.5,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.92),
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: const Color(0xFF1A73E8), width: 0.8),
+                            border: Border.all(
+                              color: const Color(0xFF1A73E8),
+                              width: 0.8,
+                            ),
                           ),
                           child: const Text(
                             'You (Verified)',
@@ -275,7 +329,10 @@ class AttendanceMapTemplate extends StatelessWidget {
                     left: 8,
                     bottom: 6,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.85),
                         borderRadius: BorderRadius.circular(4),
@@ -283,11 +340,19 @@ class AttendanceMapTemplate extends StatelessWidget {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.straighten_rounded, size: 10, color: AppColors.textMuted),
+                          Icon(
+                            Icons.straighten_rounded,
+                            size: 10,
+                            color: AppColors.textMuted,
+                          ),
                           SizedBox(width: 3),
                           Text(
                             '100 m',
-                            style: TextStyle(fontSize: 8.5, color: AppColors.textMuted, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              fontSize: 8.5,
+                              color: AppColors.textMuted,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ],
                       ),
@@ -298,7 +363,10 @@ class AttendanceMapTemplate extends StatelessWidget {
                     right: 8,
                     bottom: 6,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.88),
                         borderRadius: BorderRadius.circular(4),
@@ -320,19 +388,27 @@ class AttendanceMapTemplate extends StatelessWidget {
           const SizedBox(height: 10),
 
           // 3. Location Verification Explanation Note
-          const Row(
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
-                Icons.verified_outlined,
+                isCancelled
+                    ? Icons.block_rounded
+                    : (verifiedInsidePerimeter
+                          ? Icons.verified_outlined
+                          : Icons.info_outline_rounded),
                 size: 15,
-                color: AppColors.tealInk,
+                color: badgeTextColor,
               ),
-              SizedBox(width: 6),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Service household perimeter verified. Check in below or tap Get Directions for external Google Maps navigation.',
-                  style: TextStyle(
+                  isCancelled
+                      ? 'This booking has been cancelled. Attendance check-in is disabled.'
+                      : (verifiedInsidePerimeter
+                            ? 'Device GPS verified within household perimeter. Check in below or tap Get Directions for Google Maps navigation.'
+                            : 'Locality preview shown below. GPS location is checked when you tap Verify Location & Check-In, or tap Get Directions for navigation.'),
+                  style: const TextStyle(
                     fontSize: 11.5,
                     color: AppColors.textBody,
                     height: 1.35,
@@ -522,13 +598,37 @@ class _OsmCartographyPainter extends CustomPainter {
     canvas.drawPath(mainArtery, primaryFill);
 
     // 7. Subtle Cartographic Street Name Text
-    _drawStreetLabel(canvas, 'Main Arterial Rd', size.width * 0.08, size.height * 0.36, -0.05);
-    _drawStreetLabel(canvas, 'Cross Street 2', size.width * 0.30, size.height * 0.78, 1.57);
-    _drawStreetLabel(canvas, 'Park Avenue', size.width * 0.60, size.height * 0.64, 0.0);
+    _drawStreetLabel(
+      canvas,
+      'Main Arterial Rd',
+      size.width * 0.08,
+      size.height * 0.36,
+      -0.05,
+    );
+    _drawStreetLabel(
+      canvas,
+      'Cross Street 2',
+      size.width * 0.30,
+      size.height * 0.78,
+      1.57,
+    );
+    _drawStreetLabel(
+      canvas,
+      'Park Avenue',
+      size.width * 0.60,
+      size.height * 0.64,
+      0.0,
+    );
     _drawParkLabel(canvas, 'Jubilee Park', size.width * 0.68, 28);
   }
 
-  void _drawStreetLabel(Canvas canvas, String text, double x, double y, double rotation) {
+  void _drawStreetLabel(
+    Canvas canvas,
+    String text,
+    double x,
+    double y,
+    double rotation,
+  ) {
     canvas.save();
     canvas.translate(x, y);
     if (rotation != 0) canvas.rotate(rotation);

@@ -4,12 +4,12 @@ class DocumentValidationResult {
   final String? contentType;
 
   const DocumentValidationResult.success({this.contentType})
-      : isValid = true,
-        errorMessage = null;
+    : isValid = true,
+      errorMessage = null;
 
   const DocumentValidationResult.failure(this.errorMessage)
-      : isValid = false,
-        contentType = null;
+    : isValid = false,
+      contentType = null;
 }
 
 class DocumentValidationUtils {
@@ -36,7 +36,10 @@ class DocumentValidationUtils {
   static String safeFileName(String path, {String fallback = 'document'}) {
     final trimmed = path.trim();
     if (trimmed.isEmpty) return fallback;
-    final parts = trimmed.split(RegExp(r'[/\\]')).where((p) => p.isNotEmpty).toList();
+    final parts = trimmed
+        .split(RegExp(r'[/\\]'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     return parts.isNotEmpty ? parts.last : fallback;
   }
 
@@ -48,7 +51,10 @@ class DocumentValidationUtils {
   }
 
   /// Returns true if file size in bytes is valid (> 0 and <= maxBytes).
-  static bool isFileSizeValid(int? sizeBytes, {int maxBytes = maxFileSize10Mb}) {
+  static bool isFileSizeValid(
+    int? sizeBytes, {
+    int maxBytes = maxFileSize10Mb,
+  }) {
     if (sizeBytes == null || sizeBytes <= 0) return false;
     return sizeBytes <= maxBytes;
   }
@@ -62,7 +68,8 @@ class DocumentValidationUtils {
       if (bytes[i] == 0x25 && // %
           bytes[i + 1] == 0x50 && // P
           bytes[i + 2] == 0x44 && // D
-          bytes[i + 3] == 0x46) { // F
+          bytes[i + 3] == 0x46) {
+        // F
         return true;
       }
     }
@@ -92,7 +99,9 @@ class DocumentValidationUtils {
   }) {
     if (fileName == null || fileName.trim().isEmpty) {
       return DocumentValidationResult.failure(
-        pdfOnly ? (pdfOnlyErrorMessage ?? invalidPdfFormatMessage) : unsupportedFileFormatMessage,
+        pdfOnly
+            ? (pdfOnlyErrorMessage ?? invalidPdfFormatMessage)
+            : unsupportedFileFormatMessage,
       );
     }
 
@@ -107,7 +116,9 @@ class DocumentValidationUtils {
       );
     }
     if (!isPdfExt && !isJpgExt && !isPngExt) {
-      return const DocumentValidationResult.failure(unsupportedFileFormatMessage);
+      return const DocumentValidationResult.failure(
+        unsupportedFileFormatMessage,
+      );
     }
 
     if (bytes == null || bytes.isEmpty) {
@@ -180,5 +191,15 @@ class DocumentValidationUtils {
     final mb = bytes / (1024 * 1024);
     return '${mb.toStringAsFixed(1)} MB';
   }
-}
 
+  /// Human-friendly file size formatter showing B / KB for small files (< 1 MB)
+  /// and MB with 1 decimal place for files >= 1 MB.
+  static String formatFileSize(int bytes) {
+    if (bytes <= 0) return '0 KB';
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).round()} KB';
+    }
+    return formatBytesToMb(bytes);
+  }
+}

@@ -451,7 +451,7 @@ class _CreateSupportRequestScreenState
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Your ticket will be routed directly to the regional coordinator team. Average resolution SLA: under 4 business hours.',
+                                'Your ticket will be routed directly to our regional support team, who will review and reply as soon as possible.',
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: Colors.grey.shade700,

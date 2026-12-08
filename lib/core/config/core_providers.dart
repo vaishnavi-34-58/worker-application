@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/core/network/api_client.dart';
 import 'package:sevanest_worker_app/core/security/token_storage.dart';
 import 'package:sevanest_worker_app/core/storage/local_draft_storage.dart';
+import 'package:sevanest_worker_app/core/storage/worker_session_cache.dart';
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) {
   return SecureTokenStorage();
@@ -10,6 +11,11 @@ final tokenStorageProvider = Provider<TokenStorage>((ref) {
 final draftStorageProvider = Provider<LocalDraftStorage>((ref) {
   final tokenStorage = ref.watch(tokenStorageProvider);
   return SharedPreferencesDraftStorage(tokenStorage: tokenStorage);
+});
+
+final workerSessionCacheProvider = Provider<WorkerSessionCache>((ref) {
+  final tokenStorage = ref.watch(tokenStorageProvider);
+  return SharedPreferencesWorkerSessionCache(tokenStorage: tokenStorage);
 });
 
 final apiClientProvider = Provider<ApiClient>((ref) {

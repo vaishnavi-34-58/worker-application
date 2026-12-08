@@ -3,9 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
 import 'package:sevanest_worker_app/features/active_work/presentation/screens/my_work_screen.dart';
+import 'package:sevanest_worker_app/features/active_work/presentation/state/work_booking_state.dart';
 import 'package:sevanest_worker_app/features/home/presentation/screens/profile_tab_screen.dart';
 import 'package:sevanest_worker_app/features/jobs/presentation/screens/jobs_opportunity_list_screen.dart';
+import 'package:sevanest_worker_app/features/jobs/presentation/state/jobs_state.dart';
+import 'package:sevanest_worker_app/features/notifications/presentation/state/notifications_state.dart';
+import 'package:sevanest_worker_app/features/onboarding/presentation/state/onboarding_state.dart';
 import 'package:sevanest_worker_app/features/support/presentation/screens/support_screen.dart';
+import 'package:sevanest_worker_app/features/work_profile/presentation/state/work_profile_state.dart';
 
 class WorkerHomeScreen extends ConsumerStatefulWidget {
   final int initialTabIndex;
@@ -104,10 +109,25 @@ class _WorkerHomeScreenState extends ConsumerState<WorkerHomeScreen> {
       );
   }
 
+  Future<void> _retryOfflineSync() async {
+    await ref.read(onboardingStateProvider.notifier).loadInitialProgress();
+    if (!mounted) return;
+    final obState = ref.read(onboardingStateProvider);
+    if (!obState.isOfflineMode) {
+      await Future.wait([
+        ref.read(jobsStateProvider.notifier).loadOpportunities(),
+        ref.read(workBookingStateProvider.notifier).loadBookings(),
+        ref.read(workProfileStateProvider.notifier).loadData(),
+        ref.read(notificationsStateProvider.notifier).refreshUnreadCount(),
+      ]);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
     final canPopRoute = Navigator.of(context).canPop();
+    final isOfflineMode = ref.watch(onboardingStateProvider).isOfflineMode;
 
     return PopScope(
       canPop: canPopRoute,
@@ -118,96 +138,148 @@ class _WorkerHomeScreenState extends ConsumerState<WorkerHomeScreen> {
       },
       child: Scaffold(
         backgroundColor: AppColors.canvas,
-        body: Stack(
+        body: Column(
           children: [
-            // Screen content with bottom inset for floating bar
-            Positioned.fill(
-              child: MediaQuery(
-                data: mediaQuery.copyWith(
-                  padding: mediaQuery.padding.copyWith(
-                    bottom: mediaQuery.padding.bottom + _floatingBarClearance,
-                  ),
-                  viewPadding: mediaQuery.viewPadding.copyWith(
-                    bottom:
-                        mediaQuery.viewPadding.bottom + _floatingBarClearance,
-                  ),
-                ),
-                child: IndexedStack(index: _currentIndex, children: _screens),
-              ),
-            ),
-
-            // Apple-style Floating Segmented Dark Navy Pill Navigation Bar
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: SafeArea(
-                top: false,
-                child: Container(
-                  padding: const EdgeInsets.only(
-                    left: 16,
-                    right: 16,
-                    bottom: 12,
-                  ),
-                  alignment: Alignment.center,
-                  child: Container(
-                    height: 60,
-                    constraints: const BoxConstraints(maxWidth: 390),
+            if (isOfflineMode)
+              Material(
+                key: const Key('workerHomeOfflineBanner'),
+                color: AppColors.warningLight,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color.fromRGBO(21, 42, 72, 0.94),
-                      borderRadius: BorderRadius.circular(30),
-                      border: Border.all(
-                        color: Colors.white.withAlpha(36),
-                        width: 1,
-                      ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color.fromRGBO(15, 35, 64, 0.35),
-                          blurRadius: 32,
-                          offset: Offset(0, 12),
-                        ),
-                        BoxShadow(
-                          color: Color.fromRGBO(255, 255, 255, 0.08),
-                          blurRadius: 1,
-                          offset: Offset(0, 1),
-                        ),
-                      ],
+                      horizontal: 16,
+                      vertical: 8,
                     ),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        _buildNavTab(
-                          index: 0,
-                          label: 'Jobs',
-                          icon: Icons.work_outline_rounded,
-                          activeIcon: Icons.work_rounded,
+                        const Icon(
+                          Icons.wifi_off_rounded,
+                          size: 18,
+                          color: AppColors.warning,
                         ),
-                        _buildNavTab(
-                          index: 1,
-                          label: 'My Work',
-                          icon: Icons.calendar_today_outlined,
-                          activeIcon: Icons.calendar_today_rounded,
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'Offline mode — showing saved account status.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textNavy,
+                            ),
+                          ),
                         ),
-                        _buildNavTab(
-                          index: 2,
-                          label: 'Support',
-                          icon: Icons.support_agent_outlined,
-                          activeIcon: Icons.support_agent_rounded,
-                        ),
-                        _buildNavTab(
-                          index: 3,
-                          label: 'Profile',
-                          icon: Icons.person_outline_rounded,
-                          activeIcon: Icons.person_rounded,
+                        TextButton(
+                          key: const Key('workerHomeRetrySyncButton'),
+                          onPressed: _retryOfflineSync,
+                          child: const Text('Retry'),
                         ),
                       ],
                     ),
                   ),
                 ),
+              ),
+            Expanded(
+              child: Stack(
+                children: [
+                  // Screen content with bottom inset for floating bar
+                  Positioned.fill(
+                    child: MediaQuery(
+                      data: mediaQuery.copyWith(
+                        padding: mediaQuery.padding.copyWith(
+                          top: isOfflineMode ? 0 : mediaQuery.padding.top,
+                          bottom:
+                              mediaQuery.padding.bottom + _floatingBarClearance,
+                        ),
+                        viewPadding: mediaQuery.viewPadding.copyWith(
+                          top: isOfflineMode ? 0 : mediaQuery.viewPadding.top,
+                          bottom:
+                              mediaQuery.viewPadding.bottom +
+                              _floatingBarClearance,
+                        ),
+                      ),
+                      child: IndexedStack(
+                        index: _currentIndex,
+                        children: _screens,
+                      ),
+                    ),
+                  ),
+
+                  // Apple-style Floating Segmented Dark Navy Pill Navigation Bar
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: SafeArea(
+                      top: false,
+                      child: Container(
+                        padding: const EdgeInsets.only(
+                          left: 16,
+                          right: 16,
+                          bottom: 12,
+                        ),
+                        alignment: Alignment.center,
+                        child: Container(
+                          height: 60,
+                          constraints: const BoxConstraints(maxWidth: 390),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color.fromRGBO(21, 42, 72, 0.94),
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(
+                              color: Colors.white.withAlpha(36),
+                              width: 1,
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color.fromRGBO(15, 35, 64, 0.35),
+                                blurRadius: 32,
+                                offset: Offset(0, 12),
+                              ),
+                              BoxShadow(
+                                color: Color.fromRGBO(255, 255, 255, 0.08),
+                                blurRadius: 1,
+                                offset: Offset(0, 1),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              _buildNavTab(
+                                index: 0,
+                                label: 'Jobs',
+                                icon: Icons.work_outline_rounded,
+                                activeIcon: Icons.work_rounded,
+                              ),
+                              _buildNavTab(
+                                index: 1,
+                                label: 'My Work',
+                                icon: Icons.calendar_today_outlined,
+                                activeIcon: Icons.calendar_today_rounded,
+                              ),
+                              _buildNavTab(
+                                index: 2,
+                                label: 'Support',
+                                icon: Icons.support_agent_outlined,
+                                activeIcon: Icons.support_agent_rounded,
+                              ),
+                              _buildNavTab(
+                                index: 3,
+                                label: 'Profile',
+                                icon: Icons.person_outline_rounded,
+                                activeIcon: Icons.person_rounded,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

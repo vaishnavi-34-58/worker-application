@@ -195,10 +195,11 @@ class NotificationItemModel {
 
   static String _formatDisplayTime(DateTime? date, String? fallback) {
     if (date == null) return fallback ?? 'Just now';
+    final local = date.toLocal();
     final now = DateTime.now();
-    final diff = now.difference(date);
+    final diff = now.difference(local);
 
-    if (diff.inSeconds < 60) {
+    if (diff.isNegative || diff.inSeconds < 60) {
       return 'Just now';
     } else if (diff.inMinutes < 60) {
       return '${diff.inMinutes}m ago';
@@ -223,8 +224,8 @@ class NotificationItemModel {
         'Nov',
         'Dec',
       ];
-      final month = months[date.month - 1];
-      return '${date.day} $month ${date.year}';
+      final month = months[local.month - 1];
+      return '${local.day} $month ${local.year}';
     }
   }
 

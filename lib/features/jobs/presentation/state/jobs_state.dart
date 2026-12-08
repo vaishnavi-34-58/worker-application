@@ -26,6 +26,10 @@ class JobsState {
   int get allCount =>
       opportunities.where((j) => j.status.toUpperCase() != 'DECLINED').length;
 
+  /// Requests actively awaiting worker decision or scheduled trial/interview
+  /// (excludes closed, completed, cancelled, declined, and already confirmed jobs).
+  int get activeRequestCount => newCount + scheduledCount;
+
   int get newCount => opportunities.where((j) => j.isPendingMatch).length;
 
   int get scheduledCount => opportunities.where((j) {
@@ -39,9 +43,7 @@ class JobsState {
 
   int get historyCount => opportunities.where((j) {
     final s = j.status.toUpperCase();
-    return s == 'CONFIRMED' ||
-        s == 'ACTIVE' ||
-        s == 'COMPLETED' ||
+    return s == 'COMPLETED' ||
         s == 'FINISHED' ||
         s == 'CANCELLED' ||
         s == 'DECLINED' ||
@@ -65,9 +67,7 @@ class JobsState {
       case 'HISTORY':
         return opportunities.where((j) {
           final s = j.status.toUpperCase();
-          return s == 'CONFIRMED' ||
-              s == 'ACTIVE' ||
-              s == 'COMPLETED' ||
+          return s == 'COMPLETED' ||
               s == 'FINISHED' ||
               s == 'CANCELLED' ||
               s == 'DECLINED' ||

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
+import 'package:sevanest_worker_app/core/services/location_service.dart';
 import 'package:sevanest_worker_app/core/utils/display_formatters.dart';
 import 'package:sevanest_worker_app/features/active_work/presentation/state/work_booking_state.dart';
 import 'package:sevanest_worker_app/features/attendance/presentation/state/attendance_state.dart';
@@ -40,9 +41,9 @@ class AttendanceStatusScreen extends ConsumerStatefulWidget {
     this.customerAddress,
     this.latitude,
     this.longitude,
-  })  : customerName = customerName ?? householdName ?? 'Verified Household',
-        locality = locality ?? area ?? 'Hyderabad',
-        shiftTiming = shiftTiming ?? shiftHours ?? '07:00 AM – 11:00 AM';
+  }) : customerName = customerName ?? householdName ?? 'Verified Household',
+       locality = locality ?? area ?? 'Hyderabad',
+       shiftTiming = shiftTiming ?? shiftHours ?? '07:00 AM – 11:00 AM';
 
   @override
   ConsumerState<AttendanceStatusScreen> createState() =>
@@ -54,6 +55,18 @@ class _AttendanceStatusScreenState
   final TextEditingController _notesController = TextEditingController();
   int _shiftSeconds = 0;
   Timer? _shiftTimer;
+  bool _isGeofenceVerified = false;
+  double? _distanceFromHouseholdMeters;
+
+  bool get _isCancelledBooking {
+    try {
+      final bookings = ref.read(workBookingStateProvider).bookings;
+      final match = bookings.where((b) => b.id == widget.bookingId).firstOrNull;
+      return match?.isCancelledOrClosed ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   void initState() {
@@ -123,6 +136,53 @@ class _AttendanceStatusScreenState
   }
 
   Future<void> _handleCheckIn() async {
+    if (_isCancelledBooking) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Check-in is disabled for cancelled bookings.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    try {
+      final coords = await ref
+          .read(locationServiceProvider)
+          .tryGetCurrentPositionIfSupported();
+      if (!mounted) return;
+      if (coords != null &&
+          widget.latitude != null &&
+          widget.longitude != null) {
+        final dist = LocationService.distanceMeters(
+          coords.latitude,
+          coords.longitude,
+          widget.latitude!,
+          widget.longitude!,
+        );
+        setState(() {
+          _distanceFromHouseholdMeters = dist;
+          _isGeofenceVerified = dist <= 150.0;
+        });
+      } else if (coords != null) {
+        setState(() {
+          _distanceFromHouseholdMeters = null;
+          _isGeofenceVerified = false;
+        });
+      }
+    } on LocationException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     final notifier = ref.read(attendanceStateProvider.notifier);
     final ok = await notifier.checkIn(bookingId: widget.bookingId);
     if (!mounted) return;
@@ -197,8 +257,9 @@ class _AttendanceStatusScreenState
     if (resolvedAddress == null || resolvedAddress.isEmpty) {
       try {
         final bookings = ref.read(workBookingStateProvider).bookings;
-        final match =
-            bookings.where((b) => b.id == widget.bookingId).firstOrNull;
+        final match = bookings
+            .where((b) => b.id == widget.bookingId)
+            .firstOrNull;
         if (match != null &&
             match.customerAddress != null &&
             match.customerAddress!.trim().isNotEmpty) {
@@ -248,17 +309,11 @@ class _AttendanceStatusScreenState
         mode: LaunchMode.externalApplication,
       );
       if (!launched) {
-        await launchUrl(
-          uri,
-          mode: LaunchMode.platformDefault,
-        );
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
       }
     } catch (_) {
       try {
-        await launchUrl(
-          uri,
-          mode: LaunchMode.platformDefault,
-        );
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
       } catch (_) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -281,7 +336,9 @@ class _AttendanceStatusScreenState
     final bool isCheckedOut = state.isCheckedOut;
 
     // Start timer if checked in and not yet started
-    if (isCheckedIn && !isCheckedOut && (_shiftTimer == null || !_shiftTimer!.isActive)) {
+    if (isCheckedIn &&
+        !isCheckedOut &&
+        (_shiftTimer == null || !_shiftTimer!.isActive)) {
       _syncShiftTimer();
     }
 
@@ -464,10 +521,7 @@ class _AttendanceStatusScreenState
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: AppColors.success,
-                      width: 1.5,
-                    ),
+                    border: Border.all(color: AppColors.success, width: 1.5),
                   ),
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -598,10 +652,7 @@ class _AttendanceStatusScreenState
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: AppColors.teal,
-                      width: 1.5,
-                    ),
+                    border: Border.all(color: AppColors.teal, width: 1.5),
                   ),
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -669,15 +720,19 @@ class _AttendanceStatusScreenState
                   customerAddress: widget.customerAddress,
                   latitude: widget.latitude,
                   longitude: widget.longitude,
-                  geofenceRadiusMeters: 45,
+                  isVerified: _isGeofenceVerified,
+                  isGeofenceVerified: _isGeofenceVerified,
+                  isCancelled: _isCancelledBooking,
+                  distanceMeters: _distanceFromHouseholdMeters,
+                  geofenceRadiusMeters: 150,
                   onGetDirections: _handleGetDirections,
                 ),
                 const SizedBox(height: 20),
               ],
 
               // 3. Status Override Pill Tabs (Present / Absent / Leave)
-              // Only shown when not checked in
-              if (!isCheckedIn && !isCheckedOut) ...[
+              // Only shown when not checked in and booking is active
+              if (!isCheckedIn && !isCheckedOut && !_isCancelledBooking) ...[
                 const Text(
                   'Attendance Status',
                   style: TextStyle(
@@ -751,8 +806,10 @@ class _AttendanceStatusScreenState
                               } else {
                                 messenger.showSnackBar(
                                   SnackBar(
-                                    content: Text(state.errorMessage ??
-                                        'Failed to record leave.'),
+                                    content: Text(
+                                      state.errorMessage ??
+                                          'Failed to record leave.',
+                                    ),
                                     backgroundColor: AppColors.error,
                                     behavior: SnackBarBehavior.floating,
                                   ),
@@ -811,12 +868,15 @@ class _AttendanceStatusScreenState
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
                             ),
                           )
-                        : const Icon(Icons.check_circle_outline_rounded,
-                            size: 20),
+                        : const Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 20,
+                          ),
                     label: Text(
                       state.isCheckingOut
                           ? 'Checking out...'
@@ -837,6 +897,37 @@ class _AttendanceStatusScreenState
                     onPressed: state.isCheckingOut ? null : _handleCheckOut,
                   ),
                 ),
+              ] else if (_isCancelledBooking) ...[
+                Container(
+                  key: const Key('attendanceCancelledBanner'),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.dangerTint,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.danger.withAlpha(80)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.block_rounded,
+                        size: 18,
+                        color: AppColors.dangerStrong,
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Attendance check-in is disabled for cancelled bookings.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.dangerStrong,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ] else ...[
                 // CASE: NOT CHECKED IN -> SHOW CHECK-IN BUTTON
                 SizedBox(
@@ -849,11 +940,15 @@ class _AttendanceStatusScreenState
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
                             ),
                           )
-                        : const Icon(Icons.location_searching_rounded, size: 20),
+                        : const Icon(
+                            Icons.location_searching_rounded,
+                            size: 20,
+                          ),
                     label: Text(
                       state.isCheckingIn
                           ? 'Checking in...'

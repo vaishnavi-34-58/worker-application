@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/app/route_names.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
+import 'package:sevanest_worker_app/core/utils/display_formatters.dart';
 import 'package:sevanest_worker_app/features/ratings/data/models/rating_model.dart';
 import 'package:sevanest_worker_app/features/ratings/presentation/state/ratings_state.dart';
 import 'package:sevanest_worker_app/shared/widgets/in_app_back_guard.dart';
@@ -175,7 +176,10 @@ class _RatingsReceivedScreenState extends ConsumerState<RatingsReceivedScreen> {
                   ),
 
                   // Hero Rating Summary Card
-                  _RatingSummaryCard(summary: state.summary),
+                  _RatingSummaryCard(
+                    summary: state.summary,
+                    reviews: state.ratings,
+                  ),
 
                   const SizedBox(height: 20),
 
@@ -196,7 +200,11 @@ class _RatingsReceivedScreenState extends ConsumerState<RatingsReceivedScreen> {
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          'Last updated: ${state.summary.lastUpdated}',
+                          state.summary.lastUpdated.trim().isNotEmpty
+                              ? 'Last updated: ${DisplayFormatters.formatLocalTimestamp(state.summary.lastUpdated)}'
+                              : (state.lastRefreshedAt != null
+                                    ? 'Last updated: ${DisplayFormatters.formatLocalTimestamp(state.lastRefreshedAt!.toIso8601String())}'
+                                    : ''),
                           textAlign: TextAlign.end,
                           style: const TextStyle(
                             fontSize: 11,
@@ -435,7 +443,10 @@ class _RatingsReceivedScreenState extends ConsumerState<RatingsReceivedScreen> {
                       ),
                     ),
                     Text(
-                      item.date,
+                      DisplayFormatters.formatLocalTimestamp(
+                        item.date,
+                        fallback: item.date,
+                      ),
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textMuted,
@@ -511,12 +522,51 @@ class _RatingsReceivedScreenState extends ConsumerState<RatingsReceivedScreen> {
 }
 
 class _RatingSummaryCard extends StatelessWidget {
-  const _RatingSummaryCard({required this.summary});
+  const _RatingSummaryCard({required this.summary, this.reviews = const []});
 
   final RatingSummaryModel summary;
+  final List<RatingItemModel> reviews;
 
   @override
   Widget build(BuildContext context) {
+    final hasSummaryDist =
+        summary.fiveStarCount > 0 ||
+        summary.fourStarCount > 0 ||
+        summary.threeStarCount > 0 ||
+        summary.twoStarCount > 0 ||
+        summary.oneStarCount > 0;
+    final canDeriveFromReviews =
+        !hasSummaryDist &&
+        summary.totalReviews > 0 &&
+        reviews.length == summary.totalReviews;
+    final int c5 = hasSummaryDist
+        ? summary.fiveStarCount
+        : (canDeriveFromReviews
+              ? reviews.where((r) => r.score.round() == 5).length
+              : 0);
+    final int c4 = hasSummaryDist
+        ? summary.fourStarCount
+        : (canDeriveFromReviews
+              ? reviews.where((r) => r.score.round() == 4).length
+              : 0);
+    final int c3 = hasSummaryDist
+        ? summary.threeStarCount
+        : (canDeriveFromReviews
+              ? reviews.where((r) => r.score.round() == 3).length
+              : 0);
+    final int c2 = hasSummaryDist
+        ? summary.twoStarCount
+        : (canDeriveFromReviews
+              ? reviews.where((r) => r.score.round() == 2).length
+              : 0);
+    final int c1 = hasSummaryDist
+        ? summary.oneStarCount
+        : (canDeriveFromReviews
+              ? reviews.where((r) => r.score.round() == 1).length
+              : 0);
+    final showBreakdownBars =
+        hasSummaryDist || canDeriveFromReviews || summary.totalReviews == 0;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -548,35 +598,29 @@ class _RatingSummaryCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Wrap(
+                  Wrap(
                     alignment: WrapAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.star_rounded,
+                    children: List.generate(5, (index) {
+                      final threshold = index + 1;
+                      if (summary.overallScore >= threshold) {
+                        return const Icon(
+                          Icons.star_rounded,
+                          color: Color(0xFFD97706),
+                          size: 18,
+                        );
+                      } else if (summary.overallScore >= threshold - 0.5) {
+                        return const Icon(
+                          Icons.star_half_rounded,
+                          color: Color(0xFFD97706),
+                          size: 18,
+                        );
+                      }
+                      return const Icon(
+                        Icons.star_outline_rounded,
                         color: Color(0xFFD97706),
                         size: 18,
-                      ),
-                      Icon(
-                        Icons.star_rounded,
-                        color: Color(0xFFD97706),
-                        size: 18,
-                      ),
-                      Icon(
-                        Icons.star_rounded,
-                        color: Color(0xFFD97706),
-                        size: 18,
-                      ),
-                      Icon(
-                        Icons.star_rounded,
-                        color: Color(0xFFD97706),
-                        size: 18,
-                      ),
-                      Icon(
-                        Icons.star_half_rounded,
-                        color: Color(0xFFD97706),
-                        size: 18,
-                      ),
-                    ],
+                      );
+                    }),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -590,35 +634,47 @@ class _RatingSummaryCard extends StatelessWidget {
                 ],
               );
 
-              final barsBlock = Column(
-                children: [
-                  _StarBar(
-                    stars: 5,
-                    count: summary.fiveStarCount,
-                    total: summary.totalReviews,
-                  ),
-                  _StarBar(
-                    stars: 4,
-                    count: summary.fourStarCount,
-                    total: summary.totalReviews,
-                  ),
-                  _StarBar(
-                    stars: 3,
-                    count: summary.threeStarCount,
-                    total: summary.totalReviews,
-                  ),
-                  _StarBar(
-                    stars: 2,
-                    count: summary.twoStarCount,
-                    total: summary.totalReviews,
-                  ),
-                  _StarBar(
-                    stars: 1,
-                    count: summary.oneStarCount,
-                    total: summary.totalReviews,
-                  ),
-                ],
-              );
+              final barsBlock = showBreakdownBars
+                  ? Column(
+                      children: [
+                        _StarBar(
+                          stars: 5,
+                          count: c5,
+                          total: summary.totalReviews,
+                        ),
+                        _StarBar(
+                          stars: 4,
+                          count: c4,
+                          total: summary.totalReviews,
+                        ),
+                        _StarBar(
+                          stars: 3,
+                          count: c3,
+                          total: summary.totalReviews,
+                        ),
+                        _StarBar(
+                          stars: 2,
+                          count: c2,
+                          total: summary.totalReviews,
+                        ),
+                        _StarBar(
+                          stars: 1,
+                          count: c1,
+                          total: summary.totalReviews,
+                        ),
+                      ],
+                    )
+                  : const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'Star-level distribution is unavailable for older summary records.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                          height: 1.35,
+                        ),
+                      ),
+                    );
 
               final textScale = MediaQuery.textScalerOf(context).scale(1.0);
               if (constraints.maxWidth < 290 || textScale >= 1.4) {
@@ -647,17 +703,23 @@ class _RatingSummaryCard extends StatelessWidget {
               _SubMetricPill(
                 icon: Icons.timer_outlined,
                 label: 'Punctuality',
-                value: '${summary.punctualityPct}%',
+                value: summary.punctualityPct > 0
+                    ? '${summary.punctualityPct}%'
+                    : 'N/A',
               ),
               _SubMetricPill(
                 icon: Icons.clean_hands_outlined,
                 label: 'Hygiene',
-                value: '${summary.hygieneScore} ★',
+                value: summary.hygieneScore > 0
+                    ? '${summary.hygieneScore} ★'
+                    : 'N/A',
               ),
               _SubMetricPill(
                 icon: Icons.verified_user_outlined,
                 label: 'Reliability',
-                value: '${summary.reliabilityScore} ★',
+                value: summary.reliabilityScore > 0
+                    ? '${summary.reliabilityScore} ★'
+                    : 'N/A',
               ),
             ],
           ),
@@ -817,18 +879,23 @@ class _RatingCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      rating.bookingReference,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textMuted,
+                    if (rating.bookingReference.trim().isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        rating.bookingReference,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
                 Text(
-                  rating.date,
+                  DisplayFormatters.formatLocalTimestamp(
+                    rating.date,
+                    fallback: rating.date,
+                  ),
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppColors.textMuted,

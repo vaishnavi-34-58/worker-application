@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/app/route_names.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
 import 'package:sevanest_worker_app/core/utils/display_formatters.dart';
+import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
 import 'package:sevanest_worker_app/features/auth/presentation/state/auth_state.dart';
 import 'package:sevanest_worker_app/features/onboarding/data/models/worker_profile_model.dart';
 import 'package:sevanest_worker_app/features/onboarding/presentation/state/onboarding_state.dart';
@@ -153,10 +154,12 @@ class _VerificationStatusScreenState
   static String _subtitleForCheck(
     CheckViewModel? chk, {
     String? defaultSubtitle,
+    bool isRequiredOverride = false,
   }) {
     if (chk == null) {
       return defaultSubtitle ?? 'Not submitted. Tap to upload document.';
     }
+    final isRequiredCheck = isRequiredOverride || chk.required;
     final norm = chk.status.toUpperCase();
     final latestDoc = chk.latestDocument;
     final docFileName = latestDoc?.fileName?.trim();
@@ -195,9 +198,10 @@ class _VerificationStatusScreenState
           ? 'Periodic re-verification due. Tap to update.'
           : 'Re-verification requested. Tap to upload updated document.';
     } else if (norm == 'NOT_SUBMITTED') {
-      if (!chk.required ||
-          chk.checkType.toUpperCase() == 'SKILL_CERTIFICATE' ||
-          chk.checkType.toUpperCase() == 'PREVIOUS_EMPLOYMENT') {
+      if (!isRequiredCheck &&
+          (chk.checkType.toUpperCase() == 'SKILL_CERTIFICATE' ||
+              chk.checkType.toUpperCase() == 'PREVIOUS_EMPLOYMENT' ||
+              !chk.required)) {
         return 'Optional — Tap to upload document if applicable.';
       }
       return 'Not submitted. Tap to upload document.';
@@ -252,8 +256,9 @@ class _VerificationStatusScreenState
       );
     } else {
       final pMob = profile?.mobile;
-      final mobileText = (pMob != null && pMob.isNotEmpty)
-          ? '+91 $pMob'
+      final formattedMobile = PhoneNumberUtils.formatIndianDisplay(pMob);
+      final mobileText = formattedMobile.isNotEmpty
+          ? formattedMobile
           : 'Worker Mobile';
       items.add(
         _CheckDisplayItem(
@@ -335,13 +340,29 @@ class _VerificationStatusScreenState
       'POLICE',
       'CRIMINAL_DECLARATION',
     ]);
+    final isPoliceReq =
+        (status?.isCheckRequired('POLICE_VERIFICATION') ?? false) ||
+        (crimCheck?.required ?? true);
+    final hasCriminalDeclSubmitted =
+        profile?.criminalDeclaration != null ||
+        draft?['criminalConsentAccepted'] == true ||
+        draft?['criminalSelfDeclarationConfirmed'] == true;
     if (crimCheck != null) {
+      final isOptCrim = crimCheck.isNotSubmitted && !isPoliceReq;
+      final isDeclSubmittedDocPending =
+          crimCheck.isNotSubmitted && hasCriminalDeclSubmitted;
       items.add(
         _CheckDisplayItem(
           checkType: crimCheck.checkType,
           title: '4. Criminal Self-Declaration',
-          status: crimCheck.status,
-          subtitle: _subtitleForCheck(crimCheck),
+          status: isOptCrim
+              ? 'OPTIONAL'
+              : (isDeclSubmittedDocPending
+                    ? 'DECLARATION_SUBMITTED'
+                    : crimCheck.status),
+          subtitle: isDeclSubmittedDocPending
+              ? 'Self-declaration accepted; tap to upload police clearance document if required.'
+              : _subtitleForCheck(crimCheck, isRequiredOverride: isPoliceReq),
           remarks: crimCheck.effectiveRemark,
           rejectionCode: crimCheck.rejectionCode,
           isTerminal: crimCheck.terminal,
@@ -351,11 +372,17 @@ class _VerificationStatusScreenState
       );
     } else {
       items.add(
-        const _CheckDisplayItem(
+        _CheckDisplayItem(
           checkType: 'POLICE_VERIFICATION',
           title: '4. Criminal Self-Declaration',
-          status: 'NOT_SUBMITTED',
-          subtitle: 'Self-declaration & clearance document not submitted.',
+          status: hasCriminalDeclSubmitted
+              ? 'DECLARATION_SUBMITTED'
+              : (isPoliceReq ? 'NOT_SUBMITTED' : 'OPTIONAL'),
+          subtitle: hasCriminalDeclSubmitted
+              ? 'Self-declaration accepted; tap to upload police clearance document if required.'
+              : (isPoliceReq
+                    ? 'Self-declaration & clearance document not submitted.'
+                    : 'Optional — upload police clearance if applicable.'),
           canResubmit: true,
         ),
       );
@@ -369,14 +396,19 @@ class _VerificationStatusScreenState
     ]);
     handledCheckTypes.addAll(['SKILL_CERTIFICATE', 'SKILL', 'LICENSE']);
     if (skillCheck != null) {
-      final isOptionalNotSubmitted =
-          skillCheck.isNotSubmitted && !skillCheck.required;
+      final isSkillReq =
+          (status?.isCheckRequired(skillCheck.checkType) ?? false) ||
+          skillCheck.required;
+      final isOptionalNotSubmitted = skillCheck.isNotSubmitted && !isSkillReq;
       items.add(
         _CheckDisplayItem(
           checkType: skillCheck.checkType,
           title: '5. Skill Certificate / License',
           status: isOptionalNotSubmitted ? 'OPTIONAL' : skillCheck.status,
-          subtitle: _subtitleForCheck(skillCheck),
+          subtitle: _subtitleForCheck(
+            skillCheck,
+            isRequiredOverride: isSkillReq,
+          ),
           remarks: skillCheck.effectiveRemark,
           rejectionCode: skillCheck.rejectionCode,
           isTerminal: skillCheck.terminal,
@@ -421,15 +453,17 @@ class _VerificationStatusScreenState
       'PRIOR_REFERENCE',
       'EXPERIENCE_LETTER',
     ]);
+    final isRefReq =
+        (status?.isCheckRequired('PREVIOUS_EMPLOYMENT') ?? false) ||
+        (refCheck?.required ?? false);
     if (refCheck != null) {
-      final isOptionalNotSubmitted =
-          refCheck.isNotSubmitted && !refCheck.required;
+      final isOptionalNotSubmitted = refCheck.isNotSubmitted && !isRefReq;
       items.add(
         _CheckDisplayItem(
           checkType: refCheck.checkType,
           title: '6. Prior Employee Reference',
           status: isOptionalNotSubmitted ? 'OPTIONAL' : refCheck.status,
-          subtitle: _subtitleForCheck(refCheck),
+          subtitle: _subtitleForCheck(refCheck, isRequiredOverride: isRefReq),
           remarks: refCheck.effectiveRemark,
           rejectionCode: refCheck.rejectionCode,
           isTerminal: refCheck.terminal,
@@ -451,10 +485,14 @@ class _VerificationStatusScreenState
         _CheckDisplayItem(
           checkType: 'PREVIOUS_EMPLOYMENT',
           title: '6. Prior Employee Reference',
-          status: isSubmittedRef ? 'SUBMITTED' : 'OPTIONAL',
+          status: isSubmittedRef
+              ? 'SUBMITTED'
+              : (isRefReq ? 'NOT_SUBMITTED' : 'OPTIONAL'),
           subtitle: isSubmittedRef
               ? 'Reference document submitted — Pending verification review'
-              : 'Optional — Tap to upload experience or reference document',
+              : (isRefReq
+                    ? 'Required — Tap to add previous employer details & reference document.'
+                    : 'Optional — Tap to upload experience or reference document'),
           canResubmit: !isSubmittedRef,
         ),
       );
@@ -502,7 +540,16 @@ class _VerificationStatusScreenState
     final isAwaitingActivation = appStatus == 'VERIFIED';
     final isActionRequired = appStatus == 'ACTION_REQUIRED';
     final isRejectedOverall = appStatus == 'REJECTED';
-    final isVerifiedFallback = status?.isVerified ?? false;
+    final isUnderReviewExplicit =
+        appStatus == 'UNDER_REVIEW' ||
+        appStatus == 'SUBMITTED' ||
+        appStatus == 'DRAFT' ||
+        appStatus == 'PENDING';
+    final isVerifiedFallback =
+        !isUnderReviewExplicit &&
+        !isActionRequired &&
+        !isRejectedOverall &&
+        (status?.isVerified ?? false);
 
     final rawAppRef =
         status?.applicationReference ?? obState.profile?.applicationReference;
@@ -1226,7 +1273,7 @@ class _VerificationStatusScreenState
                         isLive ||
                         isAwaitingActivation ||
                         isVerifiedFallback ||
-                        allApproved;
+                        (!isUnderReviewExplicit && allApproved);
                     final step1ActionReq =
                         !step1Done && (isActionRequired || anyRejected);
                     final step1Active = !step1Done && !step1ActionReq;
@@ -1742,6 +1789,7 @@ class _CheckItemTile extends StatelessWidget {
     final isOptional = normalized == 'OPTIONAL';
     final isNotSubmitted = normalized == 'NOT_SUBMITTED';
     final isSubmitted = normalized == 'SUBMITTED';
+    final isDeclarationSubmitted = normalized == 'DECLARATION_SUBMITTED';
     final isPending = normalized == 'PENDING';
     final isUnderReview = normalized == 'IN_REVIEW';
     final isRecheck =
@@ -1794,6 +1842,11 @@ class _CheckItemTile extends StatelessWidget {
       chipBg = AppColors.infoLight;
       statusIcon = Icons.hourglass_top_rounded;
       displayLabel = 'Submitted';
+    } else if (isDeclarationSubmitted) {
+      chipColor = AppColors.info;
+      chipBg = AppColors.infoLight;
+      statusIcon = Icons.fact_check_outlined;
+      displayLabel = 'Decl. Saved';
     } else if (isPendingBackend) {
       chipColor = const Color(0xFF475569);
       chipBg = const Color(0xFFF1F5F9);

@@ -1,9 +1,20 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:sevanest_worker_app/core/config/app_config.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
 import 'package:sevanest_worker_app/shared/widgets/in_app_back_guard.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
+
+  String get _runtimePlatformLabel {
+    if (kIsWeb) return 'Web';
+    if (Platform.isAndroid) return 'Android';
+    if (Platform.isIOS) return 'iOS';
+    return 'Cross-Platform';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +69,7 @@ class AboutScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Version 1.0.0 (Build 1)',
+                  'Version ${AppConfig.appVersion} (Build ${AppConfig.appBuildNumber})',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -109,29 +120,29 @@ class AboutScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppColors.borderLight),
                   ),
-                  child: const Column(
+                  child: Column(
                     children: [
                       _AboutSpecRow(
                         label: 'Platform',
-                        value: 'iOS / Cross-Platform',
+                        value: _runtimePlatformLabel,
                       ),
-                      Divider(height: 1, indent: 16, endIndent: 16),
-                      _AboutSpecRow(
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      const _AboutSpecRow(
                         label: 'Release Date',
                         value: 'November 2026',
                       ),
-                      Divider(height: 1, indent: 16, endIndent: 16),
-                      _AboutSpecRow(
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      const _AboutSpecRow(
                         label: 'Latest Update',
                         value: 'November 2026',
                       ),
-                      Divider(height: 1, indent: 16, endIndent: 16),
-                      _AboutSpecRow(
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      const _AboutSpecRow(
                         label: 'Operational Hub',
                         value: 'Hyderabad, Telangana',
                       ),
-                      Divider(height: 1, indent: 16, endIndent: 16),
-                      _AboutSpecRow(
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      const _AboutSpecRow(
                         label: 'Safety Standard',
                         value: '6-Point KYC Verification',
                       ),

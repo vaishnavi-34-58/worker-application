@@ -114,18 +114,22 @@ class InterviewsRepositoryImpl implements InterviewsRepository {
 
   @override
   Future<List<InterviewModel>> getBookingInterviews(String bookingId) async {
-    final res = await apiClient.get('/api/v1/bookings/$bookingId/interviews');
-    if (res != null && res is Map<String, dynamic>) {
-      final list = res['data'] ?? res['items'] ?? res['interviews'];
-      if (list is List) {
-        return list
+    try {
+      final res = await apiClient.get('/api/v1/bookings/$bookingId/interviews');
+      if (res != null && res is Map<String, dynamic>) {
+        final list = res['data'] ?? res['items'] ?? res['interviews'];
+        if (list is List) {
+          return list
+              .map((e) => InterviewModel.fromJson(e as Map<String, dynamic>))
+              .toList();
+        }
+      } else if (res is List) {
+        return res
             .map((e) => InterviewModel.fromJson(e as Map<String, dynamic>))
             .toList();
       }
-    } else if (res is List) {
-      return res
-          .map((e) => InterviewModel.fromJson(e as Map<String, dynamic>))
-          .toList();
+    } catch (_) {
+      // Endpoint may return 403/404 for worker role; do not crash caller.
     }
     return const [];
   }

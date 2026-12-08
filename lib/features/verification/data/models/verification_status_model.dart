@@ -32,9 +32,14 @@ class VerificationStatusModel {
     );
   }
 
-  bool get isVerified =>
-      level.toUpperCase() == 'VERIFIED' ||
-      applicationStatus?.toUpperCase() == 'VERIFIED';
+  bool get isVerified {
+    final app = applicationStatus?.toUpperCase();
+    if (app != null && app.isNotEmpty) {
+      return app == 'VERIFIED' || app == 'ACTIVE';
+    }
+    return level.toUpperCase() == 'VERIFIED';
+  }
+
   bool get isActive => applicationStatus?.toUpperCase() == 'ACTIVE';
   bool get isActionRequired =>
       applicationStatus?.toUpperCase() == 'ACTION_REQUIRED';
@@ -55,6 +60,14 @@ class VerificationStatusModel {
     return null;
   }
 
+  /// Authoritative required-check evaluation from backend `requiredChecks`
+  /// list or individual `CheckViewModel.required` flag.
+  bool isCheckRequired(String type) {
+    final norm = type.toUpperCase();
+    if (requiredChecks.any((r) => r.toUpperCase() == norm)) return true;
+    return getCheck(type)?.required ?? false;
+  }
+
   bool get allRequiredApproved {
     if (requiredChecks.isEmpty) return isVerified;
     for (final req in requiredChecks) {
@@ -63,6 +76,15 @@ class VerificationStatusModel {
     }
     return true;
   }
+
+  Map<String, dynamic> toJson() => {
+    'level': level,
+    if (applicationReference != null)
+      'applicationReference': applicationReference,
+    if (applicationStatus != null) 'applicationStatus': applicationStatus,
+    'requiredChecks': requiredChecks,
+    'checks': checks.map((c) => c.toJson()).toList(),
+  };
 }
 
 class CheckViewModel {
@@ -231,14 +253,27 @@ class CheckViewModel {
           rawDocs
               ?.whereType<Map>()
               .map(
-                (e) => DocumentViewModel.fromJson(
-                  Map<String, dynamic>.from(e),
-                ),
+                (e) => DocumentViewModel.fromJson(Map<String, dynamic>.from(e)),
               )
               .toList() ??
           [],
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    if (id != null) 'id': id,
+    'checkType': checkType,
+    'status': status,
+    'required': required,
+    if (remarks != null) 'remarks': remarks,
+    if (rejectionCode != null) 'rejectionCode': rejectionCode,
+    if (rejectionMessage != null) 'rejectionMessage': rejectionMessage,
+    'terminal': terminal,
+    if (maskedDocumentNumber != null)
+      'maskedDocumentNumber': maskedDocumentNumber,
+    if (documentExpiresOn != null) 'documentExpiresOn': documentExpiresOn,
+    'documents': documents.map((d) => d.toJson()).toList(),
+  };
 }
 
 class DocumentViewModel {
@@ -266,7 +301,10 @@ class DocumentViewModel {
 
   bool get isSuperseded {
     final s = status.toUpperCase();
-    return s == 'SUPERSEDED' || s == 'REPLACED' || s == 'ARCHIVED' || s == 'DELETED';
+    return s == 'SUPERSEDED' ||
+        s == 'REPLACED' ||
+        s == 'ARCHIVED' ||
+        s == 'DELETED';
   }
 
   bool get isUploadedOrSubmitted {
@@ -303,9 +341,23 @@ class DocumentViewModel {
                   json['viewUrl'])
               ?.toString(),
       documentType: (json['documentType'] ?? json['type'])?.toString(),
-      createdAt: rawCreated != null ? DateTime.tryParse(rawCreated.toString()) : null,
+      createdAt: rawCreated != null
+          ? DateTime.tryParse(rawCreated.toString())
+          : null,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'status': status,
+    if (contentType != null) 'contentType': contentType,
+    if (sizeBytes != null) 'sizeBytes': sizeBytes,
+    'submitted': submitted,
+    if (fileName != null) 'fileName': fileName,
+    if (fileUrl != null) 'fileUrl': fileUrl,
+    if (documentType != null) 'documentType': documentType,
+    if (createdAt != null) 'createdAt': createdAt!.toUtc().toIso8601String(),
+  };
 }
 
 class DocumentUploadInstructionModel {

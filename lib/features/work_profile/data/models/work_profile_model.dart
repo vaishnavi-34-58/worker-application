@@ -46,6 +46,33 @@ class WorkProfileModel {
 
   bool get hasBackendCategoryPreferences => categoryPreferences.isNotEmpty;
 
+  /// Effective unique engagement preference tokens ordered with
+  /// per-category `categoryPreferences` taking precedence over legacy values.
+  List<String> get effectiveEngagementTypes {
+    final seen = <String>{};
+    final out = <String>[];
+    for (final cat in categoryPreferences) {
+      for (final raw in cat.engagementTypes) {
+        final norm = raw.trim().toUpperCase();
+        if (norm.isNotEmpty && seen.add(norm)) {
+          out.add(norm);
+        }
+      }
+    }
+    if (out.isNotEmpty) return out;
+    for (final raw in legacyEngagementPreferences) {
+      final norm = raw.trim().toUpperCase();
+      if (norm.isNotEmpty && seen.add(norm)) {
+        out.add(norm);
+      }
+    }
+    if (out.isNotEmpty) return out;
+    if (engagementPreference.trim().isNotEmpty) {
+      return [engagementPreference.trim().toUpperCase()];
+    }
+    return const [];
+  }
+
   ChargeBasis? get chargeBasis => ChargeBasis.tryParse(salaryPeriod);
 
   String get formattedExpectedCharge =>
@@ -103,19 +130,13 @@ class WorkProfileModel {
     final legacyPrefs = CategoryEngagementPreference.extractLegacyEngagements(
       availability,
     );
-    final rawAreas = availability['areas'] ?? availability['areaIds'];
-    final mergedAreaIds = <String>[];
-    final mergedAreaNames = <String>[];
-    if (rawAreas is List) {
-      for (final a in rawAreas) {
-        if (a is Map) {
-          if (a['id'] != null) mergedAreaIds.add(a['id'].toString());
-          if (a['name'] != null) mergedAreaNames.add(a['name'].toString());
-        } else if (a != null) {
-          mergedAreaIds.add(a.toString());
-        }
-      }
-    }
+    final rawAreas =
+        availability['areas'] ??
+        availability['areaIds'] ??
+        availability['serviceAreas'];
+    final parsedAreas = _parseAreas(rawAreas);
+    final mergedAreaIds = parsedAreas.ids;
+    final mergedAreaNames = parsedAreas.names;
     final rawWindows = availability['timeWindows'];
     final mergedWindows = <Map<String, dynamic>>[];
     if (rawWindows is List) {
@@ -127,12 +148,12 @@ class WorkProfileModel {
         }
       }
     }
-    final primaryEngagement = legacyPrefs.isNotEmpty
-        ? legacyPrefs.first
-        : (parsedCatPrefs.isNotEmpty &&
-                  parsedCatPrefs.first.primaryEngagement != null
-              ? parsedCatPrefs.first.primaryEngagement!
-              : engagementPreference);
+    final catPrimary = parsedCatPrefs.isNotEmpty
+        ? parsedCatPrefs.first.primaryEngagement
+        : null;
+    final primaryEngagement = (catPrimary != null && catPrimary.isNotEmpty)
+        ? catPrimary
+        : (legacyPrefs.isNotEmpty ? legacyPrefs.first : engagementPreference);
 
     return copyWith(
       areaIds: mergedAreaIds.isNotEmpty ? mergedAreaIds : areaIds,
@@ -193,19 +214,11 @@ class WorkProfileModel {
       }
     }
 
-    final rawAreas = json['areas'] ?? json['areaIds'] ?? [];
-    final areaIds = <String>[];
-    final areaNames = <String>[];
-    if (rawAreas is List) {
-      for (final a in rawAreas) {
-        if (a is Map) {
-          if (a['id'] != null) areaIds.add(a['id'].toString());
-          if (a['name'] != null) areaNames.add(a['name'].toString());
-        } else if (a != null) {
-          areaIds.add(a.toString());
-        }
-      }
-    }
+    final rawAreas =
+        json['areas'] ?? json['areaIds'] ?? json['serviceAreas'] ?? [];
+    final parsedAreas = _parseAreas(rawAreas);
+    final areaIds = parsedAreas.ids;
+    final areaNames = parsedAreas.names;
 
     final rawLangs = json['languages'];
     final languages = <String>[];
@@ -243,12 +256,12 @@ class WorkProfileModel {
       ...nestedAvailability,
       ...json,
     });
-    final effectiveEngagement = legacyPrefs.isNotEmpty
-        ? legacyPrefs.first
-        : (parsedCatPrefs.isNotEmpty &&
-                  parsedCatPrefs.first.primaryEngagement != null
-              ? parsedCatPrefs.first.primaryEngagement!
-              : 'FULL_TIME');
+    final catPrimary = parsedCatPrefs.isNotEmpty
+        ? parsedCatPrefs.first.primaryEngagement
+        : null;
+    final effectiveEngagement = (catPrimary != null && catPrimary.isNotEmpty)
+        ? catPrimary
+        : (legacyPrefs.isNotEmpty ? legacyPrefs.first : 'FULL_TIME');
 
     return WorkProfileModel(
       id: json['id']?.toString() ?? json['workerId']?.toString(),
@@ -276,5 +289,31 @@ class WorkProfileModel {
           json['created_at']?.toString() ??
           json['joinedDate']?.toString(),
     );
+  }
+
+  static ({List<String> ids, List<String> names}) _parseAreas(
+    dynamic rawAreas,
+  ) {
+    final ids = <String>[];
+    final names = <String>[];
+    if (rawAreas is List) {
+      for (final a in rawAreas) {
+        if (a is Map) {
+          final nested = a['area'] is Map ? a['area'] as Map : null;
+          final rawId = a['id'] ?? a['areaId'] ?? nested?['id'];
+          final rawName =
+              a['name'] ?? a['areaName'] ?? a['label'] ?? nested?['name'];
+          if (rawId != null && rawId.toString().trim().isNotEmpty) {
+            ids.add(rawId.toString().trim());
+          }
+          if (rawName != null && rawName.toString().trim().isNotEmpty) {
+            names.add(rawName.toString().trim());
+          }
+        } else if (a != null && a.toString().trim().isNotEmpty) {
+          ids.add(a.toString().trim());
+        }
+      }
+    }
+    return (ids: ids, names: names);
   }
 }

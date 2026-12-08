@@ -30,6 +30,19 @@ abstract final class PhoneNumberUtils {
     return n1 == n2;
   }
 
+  /// Formats any raw Indian mobile string (`+91...`, `91...`, or 10 digits) as
+  /// `+91 XXXXXXXXXX` without ever duplicating `+91`.
+  static String formatIndianDisplay(String? phone) {
+    if (phone == null || phone.trim().isEmpty) return '';
+    final digits = normalize(phone);
+    if (isValidIndianMobile(digits) || digits.length == 10) {
+      return '+91 $digits';
+    }
+    final trimmed = phone.trim();
+    if (trimmed.startsWith('+91')) return trimmed;
+    return '+91 $trimmed';
+  }
+
   /// Ensures raw backend validation exceptions, technical JSON, or failure object strings
   /// are converted into clean, human-readable user messages.
   static String sanitizeErrorMessage(

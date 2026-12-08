@@ -1,4 +1,6 @@
+import 'dart:math' as math;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Geographical coordinates model.
@@ -6,10 +8,7 @@ class LocationCoordinates {
   final double latitude;
   final double longitude;
 
-  const LocationCoordinates({
-    required this.latitude,
-    required this.longitude,
-  });
+  const LocationCoordinates({required this.latitude, required this.longitude});
 
   @override
   String toString() => '($latitude, $longitude)';
@@ -50,19 +49,26 @@ class LocationException implements Exception {
 /// Service providing device location checks, permissions, and coordinate retrieval
 /// through native platform channels without third-party dependencies.
 class LocationService {
-  static const MethodChannel _defaultChannel =
-      MethodChannel('com.sevanest.worker/location');
+  static const MethodChannel _defaultChannel = MethodChannel(
+    'com.sevanest.worker/location',
+  );
 
   final MethodChannel _channel;
+  final bool _hasCustomChannel;
 
   LocationService([MethodChannel? channel])
-      : _channel = channel ?? _defaultChannel;
+    : _channel = channel ?? _defaultChannel,
+      _hasCustomChannel = channel != null;
+
+  bool get _isWidgetTestBinding =>
+      WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
   /// Checks whether GPS or network location services are enabled on the device.
   Future<bool> isLocationServiceEnabled() async {
     try {
-      final bool? enabled =
-          await _channel.invokeMethod<bool>('isLocationServiceEnabled');
+      final bool? enabled = await _channel.invokeMethod<bool>(
+        'isLocationServiceEnabled',
+      );
       return enabled ?? false;
     } on MissingPluginException {
       return false;
@@ -77,8 +83,9 @@ class LocationService {
   /// Checks whether location permission has been granted.
   Future<bool> checkPermission() async {
     try {
-      final bool? granted =
-          await _channel.invokeMethod<bool>('checkPermission');
+      final bool? granted = await _channel.invokeMethod<bool>(
+        'checkPermission',
+      );
       return granted ?? false;
     } on MissingPluginException {
       return false;
@@ -90,8 +97,9 @@ class LocationService {
   /// Requests location permission from the user.
   Future<bool> requestPermission() async {
     try {
-      final bool? granted =
-          await _channel.invokeMethod<bool>('requestPermission');
+      final bool? granted = await _channel.invokeMethod<bool>(
+        'requestPermission',
+      );
       return granted ?? false;
     } on MissingPluginException {
       return false;
@@ -125,8 +133,8 @@ class LocationService {
 
     // 3. Query native GPS coordinates
     try {
-      final Map<dynamic, dynamic>? result =
-          await _channel.invokeMethod<Map<dynamic, dynamic>>('getCurrentPosition');
+      final Map<dynamic, dynamic>? result = await _channel
+          .invokeMethod<Map<dynamic, dynamic>>('getCurrentPosition');
       if (result == null ||
           result['latitude'] == null ||
           result['longitude'] == null) {
@@ -163,10 +171,71 @@ class LocationService {
       );
     }
   }
+
+  /// Queries device GPS when the native location channel is available, returning
+  /// `null` on unsupported/headless test hosts while rethrowing real
+  /// [LocationException] errors (disabled GPS or denied permission).
+  Future<LocationCoordinates?> tryGetCurrentPositionIfSupported() async {
+    if (!_hasCustomChannel && _isWidgetTestBinding) {
+      return null;
+    }
+    final bool? enabled;
+    try {
+      enabled = await _channel.invokeMethod<bool>('isLocationServiceEnabled');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException catch (e) {
+      if (e.code == 'SERVICE_DISABLED') {
+        throw const LocationException(
+          LocationFailureReason.serviceDisabled,
+          'Location services are disabled on your device. Please enable GPS.',
+        );
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+
+    if (enabled == null) return null;
+    if (!enabled) {
+      throw const LocationException(
+        LocationFailureReason.serviceDisabled,
+        'Location services are disabled on your device. Please enable GPS.',
+      );
+    }
+
+    try {
+      return await getCurrentPosition();
+    } on LocationException catch (e) {
+      if (e.reason == LocationFailureReason.notSupported) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  /// Haversine distance in meters between two lat/lng points.
+  static double distanceMeters(
+    double lat1,
+    double lon1,
+    double lat2,
+    double lon2,
+  ) {
+    const earthRadiusMeters = 6371000.0;
+    final dLat = (lat2 - lat1) * math.pi / 180.0;
+    final dLon = (lon2 - lon1) * math.pi / 180.0;
+    final a =
+        math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(lat1 * math.pi / 180.0) *
+            math.cos(lat2 * math.pi / 180.0) *
+            math.sin(dLon / 2) *
+            math.sin(dLon / 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return earthRadiusMeters * c;
+  }
 }
 
 /// Riverpod provider for [LocationService].
 final locationServiceProvider = Provider<LocationService>((ref) {
   return LocationService();
 });
-

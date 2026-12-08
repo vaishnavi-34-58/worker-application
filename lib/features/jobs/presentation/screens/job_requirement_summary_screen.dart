@@ -702,10 +702,14 @@ class _JobRequirementSummaryScreenState
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  job.requirementNote,
-                                  style: const TextStyle(
+                                  job.requirementNote.trim().isNotEmpty
+                                      ? job.requirementNote.trim()
+                                      : 'No additional requirements provided.',
+                                  style: TextStyle(
                                     fontSize: 13,
-                                    color: AppColors.textHeadline,
+                                    color: job.requirementNote.trim().isNotEmpty
+                                        ? AppColors.textHeadline
+                                        : AppColors.textSecondary,
                                     height: 1.4,
                                   ),
                                 ),

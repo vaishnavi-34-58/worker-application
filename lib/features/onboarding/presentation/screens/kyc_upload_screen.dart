@@ -51,7 +51,7 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
   bool _isAddressProofUploaded = false;
 
   // Category 3: Police Clearance / Criminal Declaration (POLICE_VERIFICATION)
-  bool _hasCriminalRecord = false;
+  bool? _hasCriminalRecord;
   bool _criminalConsentAccepted = false;
   final TextEditingController _criminalDetailsController =
       TextEditingController();
@@ -203,9 +203,16 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
     );
 
     // 3. Criminal declaration & Police clearance
-    _hasCriminalRecord =
-        draft['hasCriminalRecord'] == true ||
-        (state.profile?.criminalDeclaration?.hasCriminalRecord ?? false);
+    if (state.profile?.criminalDeclaration != null) {
+      _hasCriminalRecord =
+          state.profile!.criminalDeclaration!.hasCriminalRecord;
+    } else if (draft['hasCriminalRecord'] is bool) {
+      _hasCriminalRecord = draft['hasCriminalRecord'] as bool;
+    } else if (draft['criminalConsentAccepted'] == true) {
+      _hasCriminalRecord = false;
+    } else {
+      _hasCriminalRecord = null;
+    }
     _criminalConsentAccepted =
         draft['criminalConsentAccepted'] == true ||
         (state.profile?.criminalDeclaration != null);
@@ -596,11 +603,15 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
       _addressProofError = null;
     }
 
-    // 3. Criminal Declaration Consent (mandatory)
-    if (!_criminalConsentAccepted) {
+    // 3. Criminal Declaration Selection & Consent (mandatory)
+    if (_hasCriminalRecord == null) {
+      _policeError =
+          'Please select whether you have any criminal record or pending cases';
+      valid = false;
+    } else if (!_criminalConsentAccepted) {
       _policeError = 'You must confirm the self-declaration consent to proceed';
       valid = false;
-    } else if (_hasCriminalRecord &&
+    } else if (_hasCriminalRecord == true &&
         _criminalDetailsController.text.trim().isEmpty) {
       _policeError =
           'Please provide details of criminal record or pending case';
@@ -834,7 +845,7 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
       if (bytes.length > instruction.maxBytes) {
         throw ValidationFailure(
           message:
-              'File exceeds the ${DocumentValidationUtils.formatBytesToMb(instruction.maxBytes)} upload limit.',
+              'File exceeds the ${DocumentValidationUtils.formatFileSize(instruction.maxBytes)} upload limit.',
           code: 'FILE_TOO_LARGE',
         );
       }
@@ -1009,9 +1020,10 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
       }
 
       // 2. Submit Criminal Declaration
+      final hasCriminalRecord = _hasCriminalRecord ?? false;
       await repo.setCriminalDeclaration(
-        hasCriminalRecord: _hasCriminalRecord,
-        details: _hasCriminalRecord
+        hasCriminalRecord: hasCriminalRecord,
+        details: hasCriminalRecord
             ? _criminalDetailsController.text.trim()
             : null,
         accepted: true,
@@ -1038,7 +1050,7 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
         );
       }
 
-      // 5. Upload Police Clearance Certificate (optional)
+      // 5. Upload Police Clearance Certificate (optional; only submit check if a file was uploaded)
       if (_policeCertPath != null && !_isPoliceUploaded) {
         await _uploadSingleDoc(
           checkType: 'POLICE_VERIFICATION',
@@ -1046,7 +1058,7 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
           fileName: _policeCertFileName,
           onSucceeded: () => _isPoliceUploaded = true,
         );
-      } else {
+      } else if (_isPoliceUploaded) {
         try {
           await repo.submitCheck('POLICE_VERIFICATION');
           _submittedChecks.add('POLICE_VERIFICATION');
@@ -1625,31 +1637,62 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Checkbox(
-                                value: !_hasCriminalRecord,
-                                onChanged: (val) {
-                                  setState(() {
-                                    _hasCriminalRecord = !(val ?? true);
-                                    _policeError = null;
-                                  });
-                                  _saveCurrentDraft();
-                                },
-                              ),
-                              const Expanded(
-                                child: Text(
-                                  'I declare that I have NO criminal record or pending cases.',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textNavy,
-                                  ),
-                                ),
-                              ),
-                            ],
+                          const Text(
+                            'Do you have any criminal record or pending court cases? *',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textNavy,
+                            ),
                           ),
-                          if (_hasCriminalRecord) ...[
+                          const SizedBox(height: 4),
+                          Material(
+                            color: Colors.transparent,
+                            child: RadioGroup<bool>(
+                              key: const Key('criminalDeclarationRadioGroup'),
+                              groupValue: _hasCriminalRecord,
+                              onChanged: (val) {
+                                setState(() {
+                                  _hasCriminalRecord = val;
+                                  _policeError = null;
+                                });
+                                _saveCurrentDraft();
+                              },
+                              child: Column(
+                                children: const [
+                                  RadioListTile<bool>(
+                                    key: Key('criminalDeclarationNoRadio'),
+                                    value: false,
+                                    contentPadding: EdgeInsets.zero,
+                                    dense: true,
+                                    title: Text(
+                                      'No — I declare that I have NO criminal record or pending cases.',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textNavy,
+                                      ),
+                                    ),
+                                  ),
+                                  RadioListTile<bool>(
+                                    key: Key('criminalDeclarationYesRadio'),
+                                    value: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    dense: true,
+                                    title: Text(
+                                      'Yes — I have a criminal record or pending case.',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textNavy,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (_hasCriminalRecord == true) ...[
                             const SizedBox(height: 8),
                             TextField(
                               controller: _criminalDetailsController,

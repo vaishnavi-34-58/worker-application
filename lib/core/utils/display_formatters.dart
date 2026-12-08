@@ -153,9 +153,10 @@ abstract final class DisplayFormatters {
     for (final booking in bookings) {
       final id = getId(booking).trim();
       final ref = getRef(booking).trim();
-      final formatted = formatBookingReference(id, backendRef: ref)
-          .replaceFirst('#', '')
-          .toLowerCase();
+      final formatted = formatBookingReference(
+        id,
+        backendRef: ref,
+      ).replaceFirst('#', '').toLowerCase();
       final cleanRef = ref.replaceFirst('#', '').toLowerCase();
 
       final matches =
@@ -225,10 +226,7 @@ abstract final class DisplayFormatters {
   /// Formats a technical booking UUID or ID into a clean, standardized, human-readable display reference
   /// (e.g. #BK-01A1AF9A, #BK-7821).
   /// Always preserves the underlying raw UUID for API calls.
-  static String formatBookingReference(
-    String? rawId, {
-    String? backendRef,
-  }) {
+  static String formatBookingReference(String? rawId, {String? backendRef}) {
     if (backendRef != null && backendRef.trim().isNotEmpty) {
       final trimmed = backendRef.trim();
       final uuidRegex = RegExp(r'^[#]?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}');
@@ -300,7 +298,9 @@ abstract final class DisplayFormatters {
     }
     if (absVal >= 1000) {
       final inThousands = absVal / 1000;
-      final formatted = inThousands.toStringAsFixed(inThousands % 1 == 0 ? 0 : 1);
+      final formatted = inThousands.toStringAsFixed(
+        inThousands % 1 == 0 ? 0 : 1,
+      );
       return '${isNegative ? '-' : ''}₹${formatted}K';
     }
     return '${isNegative ? '-' : ''}₹${absVal.toInt()}';
@@ -380,6 +380,37 @@ abstract final class DisplayFormatters {
       return cleaned[0].toUpperCase() + cleaned.substring(1).toLowerCase();
     }
     return cleaned;
+  }
+
+  /// Parses an ISO/UTC timestamp string and converts it to readable local time
+  /// (e.g. `08 Dec 2026, 10:30 AM`). Returns trimmed original if unparseable.
+  static String formatLocalTimestamp(String? raw, {String fallback = ''}) {
+    if (raw == null || raw.trim().isEmpty) return fallback;
+    final trimmed = raw.trim();
+    final parsed = DateTime.tryParse(trimmed);
+    if (parsed == null) return trimmed;
+    final local = parsed.toLocal();
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final day = local.day.toString().padLeft(2, '0');
+    final month = months[local.month - 1];
+    final hour24 = local.hour;
+    final period = hour24 >= 12 ? 'PM' : 'AM';
+    final hour12 = (hour24 % 12 == 0) ? 12 : (hour24 % 12);
+    final min = local.minute.toString().padLeft(2, '0');
+    return '$day $month ${local.year}, $hour12:$min $period';
   }
 }
 

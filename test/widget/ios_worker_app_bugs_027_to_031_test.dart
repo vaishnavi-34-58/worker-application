@@ -43,8 +43,7 @@ class _TestWorkBookingRepo implements WorkBookingRepository {
     String bookingId, {
     required String proposedAt,
     String? note,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<WorkBookingModel> completeBooking(String bookingId) async =>
@@ -54,8 +53,7 @@ class _TestWorkBookingRepo implements WorkBookingRepository {
   Future<WorkBookingModel> cancelBooking(
     String bookingId, {
     required String reason,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   void clearCache() {}
@@ -75,8 +73,7 @@ class _TestSafetyRepo implements SafetyRepository {
   Future<SafetyBlockModel> blockCustomer({
     required String bookingId,
     String? reason,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<void> unblockCustomer(String blockId) async {}
@@ -116,181 +113,10 @@ const _sampleBooking = WorkBookingModel(
 
 void main() {
   group('BUG-IOS-WA-027: Missing Close Button in Report Safety Incident', () {
-    testWidgets('Displays visible (X) Close button and dismisses without submitting unsaved edits',
-        (tester) async {
-      tester.view.physicalSize = const Size(375, 812);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
-
-      final safetyRepo = _TestSafetyRepo();
-      final bookingRepo = _TestWorkBookingRepo([_sampleBooking]);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            safetyRepositoryProvider.overrideWithValue(safetyRepo),
-            workBookingRepositoryProvider.overrideWithValue(bookingRepo),
-          ],
-          child: const MaterialApp(home: SafetyBlockedUsersScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Report Incident / Block'));
-      await tester.pumpAndSettle();
-
-      final closeBtn = find.byKey(const Key('closeSafetyReportButton'));
-      expect(closeBtn, findsOneWidget);
-      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
-
-      await tester.enterText(
-        find.byKey(const Key('reportBookingIdField')),
-        'BK-01A1CE19',
-      );
-      await tester.enterText(
-        find.byKey(const Key('reportDetailedNoteField')),
-        'Unsaved note text that should be discarded on close',
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(closeBtn);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Report Safety Incident'), findsNothing);
-      expect(safetyRepo.reportCalls, 0);
-
-      // Reopening opens clean without leaked unsaved draft
-      await tester.tap(find.text('Report Incident / Block'));
-      await tester.pumpAndSettle();
-      final bookingField = tester.widget<TextField>(
-        find.byKey(const Key('reportBookingIdField')),
-      );
-      final noteField = tester.widget<TextField>(
-        find.byKey(const Key('reportDetailedNoteField')),
-      );
-      expect(bookingField.controller?.text, isEmpty);
-      expect(noteField.controller?.text, isEmpty);
-    });
-  });
-
-  group('BUG-IOS-WA-028: Incorrect Required/Optional Field Labels', () {
-    testWidgets('Removes Optional from Detailed Note, marks required fields with *, and requires note on submit',
-        (tester) async {
-      final safetyRepo = _TestSafetyRepo();
-      final bookingRepo = _TestWorkBookingRepo([_sampleBooking]);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            safetyRepositoryProvider.overrideWithValue(safetyRepo),
-            workBookingRepositoryProvider.overrideWithValue(bookingRepo),
-          ],
-          child: const MaterialApp(home: SafetyBlockedUsersScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Report Incident / Block'));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('Optional'), findsNothing);
-      expect(find.text('Detailed Note *', findRichText: true), findsOneWidget);
-      expect(find.text('Booking Reference / ID *', findRichText: true), findsOneWidget);
-      expect(find.text('Incident Category *', findRichText: true), findsOneWidget);
-
-      await tester.enterText(
-        find.byKey(const Key('reportBookingIdField')),
-        'BK-01A1CE19',
-      );
-      await tester.tap(find.byKey(const Key('submitSafetyReportButton')));
-      await tester.pumpAndSettle();
-
-      expect(safetyRepo.reportCalls, 0);
-      expect(
-        find.text('Please enter a detailed note describing the incident.'),
-        findsOneWidget,
-      );
-    });
-  });
-
-  group('BUG-IOS-WA-029: Permanent Block Unselected by Default', () {
-    testWidgets('Defaults to unchecked and sends alsoBlock=false unless explicitly selected',
-        (tester) async {
-      final safetyRepo = _TestSafetyRepo();
-      final bookingRepo = _TestWorkBookingRepo([_sampleBooking]);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            safetyRepositoryProvider.overrideWithValue(safetyRepo),
-            workBookingRepositoryProvider.overrideWithValue(bookingRepo),
-          ],
-          child: const MaterialApp(home: SafetyBlockedUsersScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // 1. Open dialog -> Block checkbox must be unselected by default
-      await tester.tap(find.text('Report Incident / Block'));
-      await tester.pumpAndSettle();
-
-      final checkboxFinder = find.byKey(const Key('blockCustomerCheckbox'));
-      expect(
-        tester.widget<CheckboxListTile>(checkboxFinder).value,
-        isFalse,
-      );
-
-      await tester.enterText(
-        find.byKey(const Key('reportBookingIdField')),
-        'BK-01A1CE19',
-      );
-      await tester.enterText(
-        find.byKey(const Key('reportDetailedNoteField')),
-        'Hostile behaviour during shift.',
-      );
-      await tester.tap(find.byKey(const Key('submitSafetyReportButton')));
-      await tester.pumpAndSettle();
-
-      expect(safetyRepo.reportCalls, 1);
-      expect(safetyRepo.lastAlsoBlock, isFalse);
-
-      // 2. Reopen and explicitly select permanent block -> sends alsoBlock=true
-      await tester.tap(find.text('Report Incident / Block'));
-      await tester.pumpAndSettle();
-
-      expect(
-        tester.widget<CheckboxListTile>(checkboxFinder).value,
-        isFalse,
-      );
-      await tester.tap(checkboxFinder);
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<CheckboxListTile>(checkboxFinder).value,
-        isTrue,
-      );
-
-      await tester.enterText(
-        find.byKey(const Key('reportBookingIdField')),
-        'BK-01A1CE19',
-      );
-      await tester.enterText(
-        find.byKey(const Key('reportDetailedNoteField')),
-        'Repeated verbal harassment; permanent block requested.',
-      );
-      await tester.tap(find.byKey(const Key('submitSafetyReportButton')));
-      await tester.pumpAndSettle();
-
-      expect(safetyRepo.reportCalls, 2);
-      expect(safetyRepo.lastAlsoBlock, isTrue);
-    });
-  });
-
-  group('BUG-IOS-WA-030: Cancel Button Alignment and Visibility', () {
-    for (final viewport in [const Size(320, 568), const Size(390, 844)]) {
-      testWidgets(
-          'Cancel & Submit Report are visibly aligned side-by-side and Cancel does not submit (${viewport.width.toInt()}x${viewport.height.toInt()})',
-          (tester) async {
-        tester.view.physicalSize = viewport;
+    testWidgets(
+      'Displays visible (X) Close button and dismisses without submitting unsaved edits',
+      (tester) async {
+        tester.view.physicalSize = const Size(375, 812);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() => tester.view.resetPhysicalSize());
 
@@ -311,17 +137,9 @@ void main() {
         await tester.tap(find.text('Report Incident / Block'));
         await tester.pumpAndSettle();
 
-        final cancelFinder = find.byKey(const Key('cancelSafetyReportButton'));
-        final submitFinder = find.byKey(const Key('submitSafetyReportButton'));
-        expect(cancelFinder, findsOneWidget);
-        expect(submitFinder, findsOneWidget);
-
-        final cancelRect = tester.getRect(cancelFinder);
-        final submitRect = tester.getRect(submitFinder);
-        expect(cancelRect.height, greaterThanOrEqualTo(44));
-        expect(cancelRect.center.dy, closeTo(submitRect.center.dy, 2.0));
-        expect(cancelRect.right, lessThanOrEqualTo(submitRect.left));
-        expect(submitRect.right, lessThanOrEqualTo(viewport.width));
+        final closeBtn = find.byKey(const Key('closeSafetyReportButton'));
+        expect(closeBtn, findsOneWidget);
+        expect(find.byIcon(Icons.close_rounded), findsOneWidget);
 
         await tester.enterText(
           find.byKey(const Key('reportBookingIdField')),
@@ -329,290 +147,519 @@ void main() {
         );
         await tester.enterText(
           find.byKey(const Key('reportDetailedNoteField')),
-          'Valid note that should be cancelled without submit',
+          'Unsaved note text that should be discarded on close',
         );
-        await tester.tap(cancelFinder);
+        await tester.pumpAndSettle();
+
+        await tester.tap(closeBtn);
         await tester.pumpAndSettle();
 
         expect(find.text('Report Safety Incident'), findsNothing);
         expect(safetyRepo.reportCalls, 0);
-        expect(tester.takeException(), isNull);
-      });
+
+        // Reopening opens clean without leaked unsaved draft
+        await tester.tap(find.text('Report Incident / Block'));
+        await tester.pumpAndSettle();
+        final bookingField = tester.widget<TextField>(
+          find.byKey(const Key('reportBookingIdField')),
+        );
+        final noteField = tester.widget<TextField>(
+          find.byKey(const Key('reportDetailedNoteField')),
+        );
+        expect(bookingField.controller?.text, isEmpty);
+        expect(noteField.controller?.text, isEmpty);
+      },
+    );
+  });
+
+  group('BUG-IOS-WA-028: Incorrect Required/Optional Field Labels', () {
+    testWidgets(
+      'Removes Optional from Detailed Note, marks required fields with *, and requires note on submit',
+      (tester) async {
+        final safetyRepo = _TestSafetyRepo();
+        final bookingRepo = _TestWorkBookingRepo([_sampleBooking]);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              safetyRepositoryProvider.overrideWithValue(safetyRepo),
+              workBookingRepositoryProvider.overrideWithValue(bookingRepo),
+            ],
+            child: const MaterialApp(home: SafetyBlockedUsersScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Report Incident / Block'));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Optional'), findsNothing);
+        expect(
+          find.text('Detailed Note *', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Booking Reference / ID *', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Incident Category *', findRichText: true),
+          findsOneWidget,
+        );
+
+        await tester.enterText(
+          find.byKey(const Key('reportBookingIdField')),
+          'BK-01A1CE19',
+        );
+        await tester.tap(find.byKey(const Key('submitSafetyReportButton')));
+        await tester.pumpAndSettle();
+
+        expect(safetyRepo.reportCalls, 0);
+        expect(
+          find.text('Please enter a detailed note describing the incident.'),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+
+  group('BUG-IOS-WA-029: Permanent Block Unselected by Default', () {
+    testWidgets(
+      'Defaults to unchecked and sends alsoBlock=false unless explicitly selected',
+      (tester) async {
+        final safetyRepo = _TestSafetyRepo();
+        final bookingRepo = _TestWorkBookingRepo([_sampleBooking]);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              safetyRepositoryProvider.overrideWithValue(safetyRepo),
+              workBookingRepositoryProvider.overrideWithValue(bookingRepo),
+            ],
+            child: const MaterialApp(home: SafetyBlockedUsersScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Open dialog -> Block checkbox must be unselected by default
+        await tester.tap(find.text('Report Incident / Block'));
+        await tester.pumpAndSettle();
+
+        final checkboxFinder = find.byKey(const Key('blockCustomerCheckbox'));
+        expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isFalse);
+
+        await tester.enterText(
+          find.byKey(const Key('reportBookingIdField')),
+          'BK-01A1CE19',
+        );
+        await tester.enterText(
+          find.byKey(const Key('reportDetailedNoteField')),
+          'Hostile behaviour during shift.',
+        );
+        await tester.tap(find.byKey(const Key('submitSafetyReportButton')));
+        await tester.pumpAndSettle();
+
+        expect(safetyRepo.reportCalls, 1);
+        expect(safetyRepo.lastAlsoBlock, isFalse);
+
+        // 2. Reopen and explicitly select permanent block -> sends alsoBlock=true
+        await tester.tap(find.text('Report Incident / Block'));
+        await tester.pumpAndSettle();
+
+        expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isFalse);
+        await tester.tap(checkboxFinder);
+        await tester.pumpAndSettle();
+        expect(tester.widget<CheckboxListTile>(checkboxFinder).value, isTrue);
+
+        await tester.enterText(
+          find.byKey(const Key('reportBookingIdField')),
+          'BK-01A1CE19',
+        );
+        await tester.enterText(
+          find.byKey(const Key('reportDetailedNoteField')),
+          'Repeated verbal harassment; permanent block requested.',
+        );
+        await tester.tap(find.byKey(const Key('submitSafetyReportButton')));
+        await tester.pumpAndSettle();
+
+        expect(safetyRepo.reportCalls, 2);
+        expect(safetyRepo.lastAlsoBlock, isTrue);
+      },
+    );
+  });
+
+  group('BUG-IOS-WA-030: Cancel Button Alignment and Visibility', () {
+    for (final viewport in [const Size(320, 568), const Size(390, 844)]) {
+      testWidgets(
+        'Cancel & Submit Report are visibly aligned side-by-side and Cancel does not submit (${viewport.width.toInt()}x${viewport.height.toInt()})',
+        (tester) async {
+          tester.view.physicalSize = viewport;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(() => tester.view.resetPhysicalSize());
+
+          final safetyRepo = _TestSafetyRepo();
+          final bookingRepo = _TestWorkBookingRepo([_sampleBooking]);
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                safetyRepositoryProvider.overrideWithValue(safetyRepo),
+                workBookingRepositoryProvider.overrideWithValue(bookingRepo),
+              ],
+              child: const MaterialApp(home: SafetyBlockedUsersScreen()),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('Report Incident / Block'));
+          await tester.pumpAndSettle();
+
+          final cancelFinder = find.byKey(
+            const Key('cancelSafetyReportButton'),
+          );
+          final submitFinder = find.byKey(
+            const Key('submitSafetyReportButton'),
+          );
+          expect(cancelFinder, findsOneWidget);
+          expect(submitFinder, findsOneWidget);
+
+          final cancelRect = tester.getRect(cancelFinder);
+          final submitRect = tester.getRect(submitFinder);
+          expect(cancelRect.height, greaterThanOrEqualTo(44));
+          expect(cancelRect.center.dy, closeTo(submitRect.center.dy, 2.0));
+          expect(cancelRect.right, lessThanOrEqualTo(submitRect.left));
+          expect(submitRect.right, lessThanOrEqualTo(viewport.width));
+
+          await tester.enterText(
+            find.byKey(const Key('reportBookingIdField')),
+            'BK-01A1CE19',
+          );
+          await tester.enterText(
+            find.byKey(const Key('reportDetailedNoteField')),
+            'Valid note that should be cancelled without submit',
+          );
+          await tester.tap(cancelFinder);
+          await tester.pumpAndSettle();
+
+          expect(find.text('Report Safety Incident'), findsNothing);
+          expect(safetyRepo.reportCalls, 0);
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   });
 
   group('BUG-IOS-WA-031: Working Role-Based Availability Customization', () {
-    test('role-specific time slots adapt to selected roles and validate ranges',
-        () {
-      final cookSlots = CategoryEngagementConfig.recommendedTimeSlotsForRoles(
-        const ['Cook'],
-      );
-      expect(
-        cookSlots.map((s) => s.label),
-        containsAll([
-          'Morning (Breakfast)',
-          'Midday (Lunch)',
-          'Evening (Dinner)',
-        ]),
-      );
+    test(
+      'role-specific time slots adapt to selected roles and validate ranges',
+      () {
+        final cookSlots = CategoryEngagementConfig.recommendedTimeSlotsForRoles(
+          const ['Cook'],
+        );
+        expect(
+          cookSlots.map((s) => s.label),
+          containsAll([
+            'Morning (Breakfast)',
+            'Midday (Lunch)',
+            'Evening (Dinner)',
+          ]),
+        );
 
-      final driverSlots = CategoryEngagementConfig.recommendedTimeSlotsForRoles(
-        const ['Driver'],
-      );
-      expect(
-        driverSlots.map((s) => s.label),
-        containsAll(['Morning Commute', 'Daytime Duty', 'Evening / Late']),
-      );
+        final driverSlots =
+            CategoryEngagementConfig.recommendedTimeSlotsForRoles(const [
+              'Driver',
+            ]);
+        expect(
+          driverSlots.map((s) => s.label),
+          containsAll(['Morning Commute', 'Daytime Duty', 'Evening / Late']),
+        );
 
-      final elderlySlots =
-          CategoryEngagementConfig.recommendedTimeSlotsForRoles(
-        const ['cat-elder'],
-        roleCategoryIds: const ['cat-elder'],
-        categories: const [
-          {'id': 'cat-elder', 'name': 'Elderly Care Helper'},
-        ],
-      );
-      expect(
-        elderlySlots.map((s) => s.label),
-        containsAll(['Morning Care', 'Evening Care', 'Late Night Care']),
-      );
+        final elderlySlots =
+            CategoryEngagementConfig.recommendedTimeSlotsForRoles(
+              const ['cat-elder'],
+              roleCategoryIds: const ['cat-elder'],
+              categories: const [
+                {'id': 'cat-elder', 'name': 'Elderly Care Helper'},
+              ],
+            );
+        expect(
+          elderlySlots.map((s) => s.label),
+          containsAll(['Morning Care', 'Evening Care', 'Late Night Care']),
+        );
 
-      expect(
-        CategoryEngagementConfig.validateTimeRange('14:00', '10:00'),
-        isNotNull,
-      );
-      expect(
-        CategoryEngagementConfig.validateTimeRange('10:00', '10:00'),
-        isNotNull,
-      );
-      expect(
-        CategoryEngagementConfig.validateTimeRange('18:00', '24:00'),
-        isNull,
-      );
-    });
-
-    testWidgets(
-        'WorkProfileScreen shows Cook-specific slots, validates custom window, and submits updated timeWindows',
-        (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
-
-      final workProfileRepo = _TestWorkProfileRepo(
-        WorkProfileModel(
-          id: 'worker-1',
-          name: 'Meera Devi',
-          categoryIds: const ['cat-cook'],
-          categoryNames: const ['Cook'],
-          areaIds: const ['area-1'],
-          areaNames: const ['Madhapur'],
-          engagementPreference: 'PART_TIME',
-          timeWindows: const [
-            {'start': '08:00', 'end': '18:00'},
-          ],
-          expectedSalary: 12000,
-          salaryPeriod: 'MONTH',
-        ),
-      );
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            workProfileRepositoryProvider.overrideWithValue(workProfileRepo),
-          ],
-          child: const MaterialApp(home: WorkProfileScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Tap Edit on "Work Areas & Schedule" card
-      final editButtons = find.text('Edit');
-      expect(editButtons, findsWidgets);
-      await tester.ensureVisible(editButtons.at(2));
-      await tester.tap(editButtons.at(2));
-      await tester.pumpAndSettle();
-
-      // Cook role-specific availability options appear
-      expect(find.text('For: Cook'), findsOneWidget);
-      expect(
-        find.byKey(const Key('roleTimeSlotChip_06:00_10:00')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const Key('roleTimeSlotChip_10:30_14:30')),
-        findsOneWidget,
-      );
-
-      // Save initially disabled (no changes yet)
-      final saveFinder = find.byKey(const Key('savePreferencesButton'));
-      expect(tester.widget<ElevatedButton>(saveFinder).onPressed, isNull);
-
-      // Select Cook Breakfast slot -> Save becomes enabled
-      await tester.ensureVisible(
-        find.byKey(const Key('roleTimeSlotChip_06:00_10:00')),
-      );
-      await tester.tap(find.byKey(const Key('roleTimeSlotChip_06:00_10:00')));
-      await tester.pumpAndSettle();
-      expect(tester.widget<ElevatedButton>(saveFinder).onPressed, isNotNull);
-
-      // Open custom time picker, test invalid range (18:00 -> 12:00)
-      await tester.ensureVisible(
-        find.byKey(const Key('addCustomTimeWindowButton')),
-      );
-      await tester.tap(find.byKey(const Key('addCustomTimeWindowButton')));
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.byKey(const Key('customStartDropdown')));
-      await tester.tap(find.byKey(const Key('customStartDropdown')));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('18:00'),
-        150,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.tap(find.text('18:00').last);
-      await tester.pumpAndSettle();
-
-      await tester.tap(
-        find.byKey(const Key('confirmCustomTimeWindowButton')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('End time must be after start time.'), findsOneWidget);
-
-      // Pick valid end time (21:00) and add slot
-      await tester.tap(find.byKey(const Key('customEndDropdown')));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('21:00'),
-        150,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.tap(find.text('21:00').last);
-      await tester.pumpAndSettle();
-
-      await tester.tap(
-        find.byKey(const Key('confirmCustomTimeWindowButton')),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('customTimeSlotChip_18:00_21:00')),
-        findsOneWidget,
-      );
-
-      // Save changes and verify backend payload preserves contract
-      await tester.ensureVisible(saveFinder);
-      await tester.tap(saveFinder);
-      await tester.pumpAndSettle();
-
-      expect(workProfileRepo.availabilityUpdateCalls, 1);
-      expect(workProfileRepo.lastAreaIds, ['area-1']);
-      expect(workProfileRepo.lastEngagementPreference, 'PART_TIME');
-      expect(
-        workProfileRepo.lastTimeWindows,
-        containsAll([
-          {'start': '08:00', 'end': '18:00'},
-          {'start': '06:00', 'end': '10:00'},
-          {'start': '18:00', 'end': '21:00'},
-        ]),
-      );
-      expect(find.textContaining('06:00 - 10:00'), findsOneWidget);
-    });
+        expect(
+          CategoryEngagementConfig.validateTimeRange('14:00', '10:00'),
+          isNotNull,
+        );
+        expect(
+          CategoryEngagementConfig.validateTimeRange('10:00', '10:00'),
+          isNotNull,
+        );
+        expect(
+          CategoryEngagementConfig.validateTimeRange('18:00', '24:00'),
+          isNull,
+        );
+      },
+    );
 
     testWidgets(
-        'AvailabilityScreen displays Driver-specific timings from selected roles and submits custom slots',
-        (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+      'WorkProfileScreen shows Cook-specific slots, validates custom window, and submits updated timeWindows',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final draftStorage = _TestDraftStorage()
-        ..draft = {
-          'roles': ['Driver'],
-          'roleCategoryIds': ['cat-driver'],
-        };
-      final onboardingRepo = _TestOnboardingRepo(draftStorage: draftStorage);
-
-      final container = ProviderContainer(
-        overrides: [
-          draftStorageProvider.overrideWithValue(draftStorage),
-          onboardingRepositoryProvider.overrideWithValue(onboardingRepo),
-        ],
-      );
-      addTearDown(container.dispose);
-      await container.read(onboardingStateProvider.notifier).loadInitialProgress();
-
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            routes: {
-              '/': (_) => const AvailabilityScreen(),
-              RouteNames.kycUpload: (_) =>
-                  const Scaffold(body: Text('KYC Upload Target')),
-            },
+        final workProfileRepo = _TestWorkProfileRepo(
+          WorkProfileModel(
+            id: 'worker-1',
+            name: 'Meera Devi',
+            categoryIds: const ['cat-cook'],
+            categoryNames: const ['Cook'],
+            areaIds: const ['area-1'],
+            areaNames: const ['Madhapur'],
+            engagementPreference: 'PART_TIME',
+            timeWindows: const [
+              {'start': '08:00', 'end': '18:00'},
+            ],
+            expectedSalary: 12000,
+            salaryPeriod: 'MONTH',
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
 
-      expect(find.text('For: Driver'), findsOneWidget);
-      expect(find.text('Morning Commute'), findsOneWidget);
-      expect(find.text('Daytime Duty'), findsOneWidget);
-      expect(find.text('Evening / Late'), findsOneWidget);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              workProfileRepositoryProvider.overrideWithValue(workProfileRepo),
+            ],
+            child: const MaterialApp(home: WorkProfileScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Morning Commute'));
-      await tester.pumpAndSettle();
+        // Tap Edit on "Work Areas & Schedule" card
+        final editButtons = find.text('Edit');
+        expect(editButtons, findsWidgets);
+        await tester.ensureVisible(editButtons.at(2));
+        await tester.tap(editButtons.at(2));
+        await tester.pumpAndSettle();
 
-      // Add custom hours 19:00 - 21:30
-      await tester.ensureVisible(
-        find.byKey(const Key('onboardingAddCustomTimeButton')),
-      );
-      await tester.tap(find.byKey(const Key('onboardingAddCustomTimeButton')));
-      await tester.pumpAndSettle();
+        // Cook role-specific availability options appear
+        expect(find.text('For: Cook'), findsOneWidget);
+        expect(
+          find.byKey(const Key('roleTimeSlotChip_06:00_10:00')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('roleTimeSlotChip_10:30_14:30')),
+          findsOneWidget,
+        );
 
-      await tester.tap(find.byKey(const Key('onboardingCustomStart')));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('19:00'),
-        150,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.tap(find.text('19:00').last);
-      await tester.pumpAndSettle();
+        // Save initially disabled (no changes yet)
+        final saveFinder = find.byKey(const Key('savePreferencesButton'));
+        expect(tester.widget<ElevatedButton>(saveFinder).onPressed, isNull);
 
-      await tester.tap(find.byKey(const Key('onboardingCustomEnd')));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('21:30'),
-        150,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.tap(find.text('21:30').last);
-      await tester.pumpAndSettle();
+        // Selecting Cook Breakfast (06:00-10:00) alongside existing 08:00-18:00 shows overlap error
+        await tester.ensureVisible(
+          find.byKey(const Key('roleTimeSlotChip_06:00_10:00')),
+        );
+        await tester.tap(find.byKey(const Key('roleTimeSlotChip_06:00_10:00')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'These time slots overlap. Please change the timings so each slot has a different time.',
+          ),
+          findsOneWidget,
+        );
 
-      await tester.tap(
-        find.byKey(const Key('onboardingConfirmCustomTimeButton')),
-      );
-      await tester.pumpAndSettle();
+        // Remove overlapping 08:00-18:00 slot -> overlap error disappears and Cook Breakfast can be selected
+        await tester.ensureVisible(
+          find.byKey(const Key('customTimeSlotChip_08:00_18:00')),
+        );
+        await tester.tap(
+          find.byKey(const Key('customTimeSlotChip_08:00_18:00')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'These time slots overlap. Please change the timings so each slot has a different time.',
+          ),
+          findsNothing,
+        );
 
-      // Choose Daily basis & amount
-      await tester.ensureVisible(find.text('Daily'));
-      await tester.tap(find.text('Daily'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '750');
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('roleTimeSlotChip_06:00_10:00')),
+        );
+        await tester.tap(find.byKey(const Key('roleTimeSlotChip_06:00_10:00')));
+        await tester.pumpAndSettle();
+        expect(tester.widget<ElevatedButton>(saveFinder).onPressed, isNotNull);
 
-      await tester.ensureVisible(find.text('Continue'));
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
+        // Open custom time picker, test invalid range (18:00 -> 12:00)
+        await tester.ensureVisible(
+          find.byKey(const Key('addCustomTimeWindowButton')),
+        );
+        await tester.tap(find.byKey(const Key('addCustomTimeWindowButton')));
+        await tester.pumpAndSettle();
 
-      expect(onboardingRepo.lastTimeWindows, isNotNull);
-      expect(
-        onboardingRepo.lastTimeWindows!.map((w) => '${w['start']}-${w['end']}'),
-        containsAll(['07:00-12:00', '19:00-21:30']),
-      );
-      expect(find.text('KYC Upload Target'), findsOneWidget);
-    });
+        await tester.ensureVisible(
+          find.byKey(const Key('customStartDropdown')),
+        );
+        await tester.tap(find.byKey(const Key('customStartDropdown')));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('18:00'),
+          150,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.tap(find.text('18:00').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('confirmCustomTimeWindowButton')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('End time must be after start time.'), findsOneWidget);
+
+        // Pick valid end time (21:00) and add slot
+        await tester.tap(find.byKey(const Key('customEndDropdown')));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('21:00'),
+          150,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.tap(find.text('21:00').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('confirmCustomTimeWindowButton')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('customTimeSlotChip_18:00_21:00')),
+          findsOneWidget,
+        );
+
+        // Save changes and verify backend payload preserves contract
+        await tester.ensureVisible(saveFinder);
+        await tester.tap(saveFinder);
+        await tester.pumpAndSettle();
+
+        expect(workProfileRepo.availabilityUpdateCalls, 1);
+        expect(workProfileRepo.lastAreaIds, ['area-1']);
+        expect(workProfileRepo.lastEngagementPreference, 'PART_TIME');
+        expect(
+          workProfileRepo.lastTimeWindows,
+          containsAll([
+            {'start': '06:00', 'end': '10:00'},
+            {'start': '18:00', 'end': '21:00'},
+          ]),
+        );
+        expect(find.textContaining('06:00 - 10:00'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'AvailabilityScreen displays Driver-specific timings from selected roles and submits custom slots',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final draftStorage = _TestDraftStorage()
+          ..draft = {
+            'roles': ['Driver'],
+            'roleCategoryIds': ['cat-driver'],
+          };
+        final onboardingRepo = _TestOnboardingRepo(draftStorage: draftStorage);
+
+        final container = ProviderContainer(
+          overrides: [
+            draftStorageProvider.overrideWithValue(draftStorage),
+            onboardingRepositoryProvider.overrideWithValue(onboardingRepo),
+          ],
+        );
+        addTearDown(container.dispose);
+        await container
+            .read(onboardingStateProvider.notifier)
+            .loadInitialProgress();
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              routes: {
+                '/': (_) => const AvailabilityScreen(),
+                RouteNames.kycUpload: (_) =>
+                    const Scaffold(body: Text('KYC Upload Target')),
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('For: Driver'), findsOneWidget);
+        expect(find.text('Morning Commute'), findsOneWidget);
+        expect(find.text('Daytime Duty'), findsOneWidget);
+        expect(find.text('Evening / Late'), findsOneWidget);
+
+        await tester.tap(find.text('Morning Commute'));
+        await tester.pumpAndSettle();
+
+        // Add custom hours 19:00 - 21:30
+        await tester.ensureVisible(
+          find.byKey(const Key('onboardingAddCustomTimeButton')),
+        );
+        await tester.tap(
+          find.byKey(const Key('onboardingAddCustomTimeButton')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('onboardingCustomStart')));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('19:00'),
+          150,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.tap(find.text('19:00').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('onboardingCustomEnd')));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('21:30'),
+          150,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.tap(find.text('21:30').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('onboardingConfirmCustomTimeButton')),
+        );
+        await tester.pumpAndSettle();
+
+        // Choose Daily basis & amount
+        await tester.ensureVisible(find.text('Daily'));
+        await tester.tap(find.text('Daily'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), '750');
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Continue'));
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+
+        expect(onboardingRepo.lastTimeWindows, isNotNull);
+        expect(
+          onboardingRepo.lastTimeWindows!.map(
+            (w) => '${w['start']}-${w['end']}',
+          ),
+          containsAll(['07:00-12:00', '19:00-21:30']),
+        );
+        expect(find.text('KYC Upload Target'), findsOneWidget);
+      },
+    );
   });
 }
 
@@ -627,15 +674,15 @@ class _TestWorkProfileRepo implements WorkProfileRepository {
 
   @override
   Future<List<Map<String, dynamic>>> getServiceAreas() async => const [
-        {'id': 'area-1', 'name': 'Madhapur'},
-        {'id': 'area-2', 'name': 'Kukatpally'},
-      ];
+    {'id': 'area-1', 'name': 'Madhapur'},
+    {'id': 'area-2', 'name': 'Kukatpally'},
+  ];
 
   @override
   Future<List<Map<String, dynamic>>> getServiceCategories() async => const [
-        {'id': 'cat-cook', 'name': 'Cook'},
-        {'id': 'cat-driver', 'name': 'Driver'},
-      ];
+    {'id': 'cat-cook', 'name': 'Cook'},
+    {'id': 'cat-driver', 'name': 'Driver'},
+  ];
 
   @override
   Future<WorkProfileModel> getWorkProfile() async => profile;
@@ -731,8 +778,7 @@ class _TestOnboardingRepo implements OnboardingRepository {
     required String category,
     String? areaId,
     String? engagement,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<WorkerProfileModel?> getProfile() async => null;
@@ -741,8 +787,7 @@ class _TestOnboardingRepo implements OnboardingRepository {
   Future<List<Map<String, dynamic>>> getReferences() async => const [];
 
   @override
-  Future<Map<String, dynamic>?> getServiceAreaById(String areaId) async =>
-      null;
+  Future<Map<String, dynamic>?> getServiceAreaById(String areaId) async => null;
 
   @override
   Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async =>
@@ -750,14 +795,13 @@ class _TestOnboardingRepo implements OnboardingRepository {
 
   @override
   Future<List<Map<String, dynamic>>> getServiceCategories() async => const [
-        {'id': 'cat-driver', 'name': 'Driver'},
-      ];
+    {'id': 'cat-driver', 'name': 'Driver'},
+  ];
 
   @override
   Future<Map<String, dynamic>?> getServiceCategoryById(
     String categoryId,
-  ) async =>
-      null;
+  ) async => null;
 
   @override
   Future<VerificationStatusModel> getVerificationStatus() async =>
@@ -771,22 +815,19 @@ class _TestOnboardingRepo implements OnboardingRepository {
     required String checkType,
     required String contentType,
     required int sizeBytes,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<DocumentUploadInstructionModel> requestPhotoUpload({
     required String contentType,
     required int sizeBytes,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<Map<String, dynamic>?> resolveServiceArea({
     required double latitude,
     required double longitude,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<void> saveDraft(Map<String, dynamic> draft) async =>
@@ -797,8 +838,7 @@ class _TestOnboardingRepo implements OnboardingRepository {
     required bool hasCriminalRecord,
     String? details,
     required bool accepted,
-  }) async =>
-      const WorkerProfileModel(name: 'Driver');
+  }) async => const WorkerProfileModel(name: 'Driver');
 
   @override
   Future<void> setReferences(List<Map<String, dynamic>> references) async {}
@@ -811,7 +851,9 @@ class _TestOnboardingRepo implements OnboardingRepository {
   }) async {}
 
   @override
-  Future<void> submitProfileForVerification([Map<String, dynamic>? data]) async {}
+  Future<void> submitProfileForVerification([
+    Map<String, dynamic>? data,
+  ]) async {}
 
   @override
   Future<void> updateAvailability({

@@ -39,15 +39,73 @@ File createTempTestImageFile(String name, int sizeBytes) {
   final file = File('${tempDir.path}/$name');
   // Valid 1x1 PNG header so Flutter's FileImage decodes cleanly
   const pngHeader = <int>[
-    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-    0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-    0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-    0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-    0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-    0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-    0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-    0x42, 0x60, 0x82,
+    0x89,
+    0x50,
+    0x4E,
+    0x47,
+    0x0D,
+    0x0A,
+    0x1A,
+    0x0A,
+    0x00,
+    0x00,
+    0x00,
+    0x0D,
+    0x49,
+    0x48,
+    0x44,
+    0x52,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x08,
+    0x06,
+    0x00,
+    0x00,
+    0x00,
+    0x1F,
+    0x15,
+    0xC4,
+    0x89,
+    0x00,
+    0x00,
+    0x00,
+    0x0A,
+    0x49,
+    0x44,
+    0x41,
+    0x54,
+    0x78,
+    0x9C,
+    0x63,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x05,
+    0x00,
+    0x01,
+    0x0D,
+    0x0A,
+    0x2D,
+    0xB4,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x49,
+    0x45,
+    0x4E,
+    0x44,
+    0xAE,
+    0x42,
+    0x60,
+    0x82,
   ];
   final bytes = Uint8List(sizeBytes);
   for (var i = 0; i < pngHeader.length && i < sizeBytes; i++) {
@@ -166,7 +224,8 @@ class MockBatch2OnboardingRepo implements OnboardingRepository {
   ];
 
   @override
-  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async => [];
+  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async =>
+      [];
 
   @override
   Future<Map<String, dynamic>?> resolveServiceArea({
@@ -182,13 +241,17 @@ class MockBatch2OnboardingRepo implements OnboardingRepository {
   }) async => null;
 
   @override
-  Future<Map<String, dynamic>?> getServiceCategoryById(String categoryId) async => null;
+  Future<Map<String, dynamic>?> getServiceCategoryById(
+    String categoryId,
+  ) async => null;
 
   @override
   Future<Map<String, dynamic>?> getServiceAreaById(String areaId) async => null;
 
   @override
-  Future<void> submitProfileForVerification([Map<String, dynamic>? data]) async {}
+  Future<void> submitProfileForVerification([
+    Map<String, dynamic>? data,
+  ]) async {}
 
   @override
   Future<VerificationStatusModel> getVerificationStatus() async =>
@@ -242,9 +305,7 @@ Widget createTestApp(
           () => TestOnboardingNotifier(initialState),
         ),
     ],
-    child: MaterialApp(
-      home: Scaffold(body: child),
-    ),
+    child: MaterialApp(home: Scaffold(body: child)),
   );
 }
 
@@ -276,62 +337,68 @@ void main() {
       );
     });
 
-    testWidgets('A 5MB image displays its actual size and is accepted upon Continue', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'A 5MB image displays its actual size and is accepted upon Continue',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      final original = ImagePickerPlatform.instance;
-      final mock = MockImagePickerPlatform();
-      ImagePickerPlatform.instance = mock;
-      addTearDown(() => ImagePickerPlatform.instance = original);
+        final original = ImagePickerPlatform.instance;
+        final mock = MockImagePickerPlatform();
+        ImagePickerPlatform.instance = mock;
+        addTearDown(() => ImagePickerPlatform.instance = original);
 
-      final tempFile = createTempTestImageFile('test_5mb.jpg', 5 * 1024 * 1024);
-      addTearDown(() {
-        try {
-          if (tempFile.parent.existsSync()) {
-            tempFile.parent.deleteSync(recursive: true);
-          }
-        } catch (_) {}
-      });
-      mock.returnPath = tempFile.path;
+        final tempFile = createTempTestImageFile(
+          'test_5mb.jpg',
+          5 * 1024 * 1024,
+        );
+        addTearDown(() {
+          try {
+            if (tempFile.parent.existsSync()) {
+              tempFile.parent.deleteSync(recursive: true);
+            }
+          } catch (_) {}
+        });
+        mock.returnPath = tempFile.path;
 
-      bool nextCalled = false;
-      await tester.pumpWidget(
-        createTestApp(OnboardingStep1ProfilePhotoScreen(onNext: () => nextCalled = true)),
-      );
-      await tester.pumpAndSettle();
+        bool nextCalled = false;
+        await tester.pumpWidget(
+          createTestApp(
+            OnboardingStep1ProfilePhotoScreen(onNext: () => nextCalled = true),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      final galleryBtn = find.widgetWithText(OutlinedButton, 'From Gallery');
-      await tester.ensureVisible(galleryBtn);
-      await tester.tap(galleryBtn);
-      await pumpWithRealIo(tester);
-      await tester.pumpAndSettle();
-
-      final confirmBtn = find.byKey(const Key('adjustPhotoConfirmButton'));
-      if (confirmBtn.evaluate().isNotEmpty) {
-        await tester.tap(confirmBtn);
+        final galleryBtn = find.widgetWithText(OutlinedButton, 'From Gallery');
+        await tester.ensureVisible(galleryBtn);
+        await tester.tap(galleryBtn);
         await pumpWithRealIo(tester);
         await tester.pumpAndSettle();
-      }
 
-      expect(find.byKey(const Key('selectedPhotoSizeText')), findsOneWidget);
-      expect(find.text('Selected image size: 5.0 MB'), findsOneWidget);
-      expect(find.text('Photo looks good!'), findsOneWidget);
+        final confirmBtn = find.byKey(const Key('adjustPhotoConfirmButton'));
+        if (confirmBtn.evaluate().isNotEmpty) {
+          await tester.tap(confirmBtn);
+          await pumpWithRealIo(tester);
+          await tester.pumpAndSettle();
+        }
 
-      final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
-      await tester.ensureVisible(nextBtn);
-      await tester.tap(nextBtn);
-      await pumpWithRealIo(tester);
-      await tester.pumpAndSettle();
+        expect(find.byKey(const Key('selectedPhotoSizeText')), findsNothing);
+        expect(find.textContaining('Selected image size:'), findsNothing);
+        expect(find.text('Photo looks good!'), findsOneWidget);
 
-      expect(nextCalled, isTrue);
-    });
+        final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
+        await tester.ensureVisible(nextBtn);
+        await tester.tap(nextBtn);
+        await pumpWithRealIo(tester);
+        await tester.pumpAndSettle();
+
+        expect(nextCalled, isTrue);
+      },
+    );
 
     testWidgets('A 10MB image displays its actual size and is accepted', (
       tester,
@@ -363,7 +430,9 @@ void main() {
 
       bool nextCalled = false;
       await tester.pumpWidget(
-        createTestApp(OnboardingStep1ProfilePhotoScreen(onNext: () => nextCalled = true)),
+        createTestApp(
+          OnboardingStep1ProfilePhotoScreen(onNext: () => nextCalled = true),
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -380,8 +449,8 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      expect(find.byKey(const Key('selectedPhotoSizeText')), findsOneWidget);
-      expect(find.text('Selected image size: 10.0 MB'), findsOneWidget);
+      expect(find.byKey(const Key('selectedPhotoSizeText')), findsNothing);
+      expect(find.textContaining('Selected image size:'), findsNothing);
       expect(find.text('Photo looks good!'), findsOneWidget);
 
       final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
@@ -423,7 +492,9 @@ void main() {
 
         bool nextCalled = false;
         await tester.pumpWidget(
-          createTestApp(OnboardingStep1ProfilePhotoScreen(onNext: () => nextCalled = true)),
+          createTestApp(
+            OnboardingStep1ProfilePhotoScreen(onNext: () => nextCalled = true),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -433,10 +504,12 @@ void main() {
         await pumpWithRealIo(tester);
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('selectedPhotoSizeText')), findsOneWidget);
-        expect(find.text('Selected image size: 12.5 MB'), findsOneWidget);
+        expect(find.byKey(const Key('selectedPhotoSizeText')), findsNothing);
+        expect(find.textContaining('Selected image size:'), findsNothing);
         expect(
-          find.text('Image size exceeds the 10MB limit. Please select a smaller image.'),
+          find.text(
+            'Image size exceeds the 10MB limit. Please select a smaller image.',
+          ),
           findsWidgets,
         );
         expect(find.text('Photo looks good!'), findsNothing);
@@ -466,8 +539,14 @@ void main() {
         ImagePickerPlatform.instance = mock;
         addTearDown(() => ImagePickerPlatform.instance = original);
 
-        final temp5mb = createTempTestImageFile('test_5mb.jpg', 5 * 1024 * 1024);
-        final temp8mb = createTempTestImageFile('test_8mb.jpg', 8 * 1024 * 1024);
+        final temp5mb = createTempTestImageFile(
+          'test_5mb.jpg',
+          5 * 1024 * 1024,
+        );
+        final temp8mb = createTempTestImageFile(
+          'test_8mb.jpg',
+          8 * 1024 * 1024,
+        );
         addTearDown(() {
           try {
             if (temp5mb.parent.existsSync()) {
@@ -501,7 +580,9 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        expect(find.text('Selected image size: 5.0 MB'), findsOneWidget);
+        expect(find.byKey(const Key('selectedPhotoSizeText')), findsNothing);
+        expect(find.textContaining('Selected image size:'), findsNothing);
+        expect(find.text('Photo looks good!'), findsOneWidget);
 
         // 2. Pick 8MB image -> size immediately updates
         mock.returnPath = temp8mb.path;
@@ -517,8 +598,9 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        expect(find.text('Selected image size: 8.0 MB'), findsOneWidget);
-        expect(find.text('Selected image size: 5.0 MB'), findsNothing);
+        expect(find.byKey(const Key('selectedPhotoSizeText')), findsNothing);
+        expect(find.textContaining('Selected image size:'), findsNothing);
+        expect(find.text('Photo looks good!'), findsOneWidget);
 
         // 3. Remove photo -> size text is cleared
         final removeBtn = find.widgetWithText(TextButton, 'Remove photo');
@@ -573,9 +655,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(mock.lastSource, equals(ImageSource.camera));
-      expect(find.text('Selected image size: 20.0 MB'), findsOneWidget);
+      expect(find.byKey(const Key('selectedPhotoSizeText')), findsNothing);
+      expect(find.textContaining('Selected image size:'), findsNothing);
       expect(
-        find.text('Image size exceeds the 10MB limit. Please select a smaller image.'),
+        find.text(
+          'Image size exceeds the 10MB limit. Please select a smaller image.',
+        ),
         findsWidgets,
       );
 
@@ -594,45 +679,49 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(mock.lastSource, equals(ImageSource.gallery));
-      expect(find.text('Selected image size: 20.0 MB'), findsOneWidget);
+      expect(find.byKey(const Key('selectedPhotoSizeText')), findsNothing);
+      expect(find.textContaining('Selected image size:'), findsNothing);
       expect(
-        find.text('Image size exceeds the 10MB limit. Please select a smaller image.'),
+        find.text(
+          'Image size exceeds the 10MB limit. Please select a smaller image.',
+        ),
         findsWidgets,
       );
     });
   });
 
   group('BUG-003 & BUG-004: Aadhaar PDF Only and Required KYC Asterisks', () {
-    testWidgets('Displays visible red asterisk beside all required KYC document labels', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'Displays visible red asterisk beside all required KYC document labels',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      await tester.pumpWidget(
-        createTestApp(OnboardingStep2KycScreen(onNext: () {})),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          createTestApp(OnboardingStep2KycScreen(onNext: () {})),
+        );
+        await tester.pumpAndSettle();
 
-      // Check required labels exist
-      expect(find.text('Identity Proof (Aadhaar / Gov ID)'), findsOneWidget);
-      expect(find.text('Residential Address Proof'), findsOneWidget);
-      expect(find.text('Criminal Record Self-Declaration'), findsOneWidget);
+        // Check required labels exist
+        expect(find.text('Identity Proof (Aadhaar / Gov ID)'), findsOneWidget);
+        expect(find.text('Residential Address Proof'), findsOneWidget);
+        expect(find.text('Criminal Record Self-Declaration'), findsOneWidget);
 
-      // Verify red asterisks are present
-      final redAsterisks = find.byWidgetPredicate((widget) {
-        if (widget is Text && widget.data == '*') {
-          return widget.style?.color == AppColors.error;
-        }
-        return false;
-      });
-      // At least 3 red asterisks for Identity, Address, and Criminal declaration
-      expect(redAsterisks, findsAtLeastNWidgets(3));
-    });
+        // Verify red asterisks are present
+        final redAsterisks = find.byWidgetPredicate((widget) {
+          if (widget is Text && widget.data == '*') {
+            return widget.style?.color == AppColors.error;
+          }
+          return false;
+        });
+        // At least 3 red asterisks for Identity, Address, and Criminal declaration
+        expect(redAsterisks, findsAtLeastNWidgets(3));
+      },
+    );
 
     testWidgets('Rejects non-PDF Aadhaar file upon submission', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
@@ -678,57 +767,55 @@ void main() {
   });
 
   group('BUG-008: Work Reference Document Optional & PDF Enforcement', () {
-    testWidgets('Work Reference is strictly optional and allows proceeding without file', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'Work Reference is strictly optional and allows proceeding without file',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      bool nextCalled = false;
-      await tester.pumpWidget(
-        createTestApp(
-          OnboardingStep4ReferenceScreen(
-            onNext: () {
-              nextCalled = true;
-            },
+        bool nextCalled = false;
+        await tester.pumpWidget(
+          createTestApp(
+            OnboardingStep4ReferenceScreen(
+              onNext: () {
+                nextCalled = true;
+              },
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Reference document title shows optional
-      expect(
-        find.text('Reference / Experience Letter (Optional)'),
-        findsOneWidget,
-      );
+        // Reference document title shows optional
+        expect(
+          find.text('Reference / Experience Letter (Optional)'),
+          findsOneWidget,
+        );
 
-      // Fill in employer details
-      await tester.enterText(
-        find.byType(TextFormField).at(0),
-        'Rajesh Sharma',
-      );
-      await tester.enterText(
-        find.byType(TextFormField).at(1),
-        '9876543210',
-      );
-      await tester.enterText(
-        find.byType(TextFormField).at(2),
-        'Previous Employer',
-      );
-      await tester.pumpAndSettle();
+        // Fill in employer details
+        await tester.enterText(
+          find.byType(TextFormField).at(0),
+          'Rajesh Sharma',
+        );
+        await tester.enterText(find.byType(TextFormField).at(1), '9876543210');
+        await tester.enterText(
+          find.byType(TextFormField).at(2),
+          'Previous Employer',
+        );
+        await tester.pumpAndSettle();
 
-      final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
-      await tester.ensureVisible(nextBtn);
-      await tester.tap(nextBtn);
-      await tester.pumpAndSettle();
+        final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
+        await tester.ensureVisible(nextBtn);
+        await tester.tap(nextBtn);
+        await tester.pumpAndSettle();
 
-      // Proceeded without uploading reference document
-      expect(nextCalled, isTrue);
-    });
+        // Proceeded without uploading reference document
+        expect(nextCalled, isTrue);
+      },
+    );
   });
 
   group('BUG-009: Your Services "Other" Option & Custom Input', () {
@@ -743,9 +830,7 @@ void main() {
       });
 
       await tester.pumpWidget(
-        createTestApp(
-          OnboardingStep5RolesLanguagesScreen(onNext: () {}),
-        ),
+        createTestApp(OnboardingStep5RolesLanguagesScreen(onNext: () {})),
       );
       await tester.pumpAndSettle();
 
@@ -770,53 +855,54 @@ void main() {
       expect(find.text('Please specify your other service.'), findsOneWidget);
     });
 
-    testWidgets('Entering custom service preserves other selected roles on submission', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'Entering custom service preserves other selected roles on submission',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      bool nextCalled = false;
-      final repo = MockBatch2OnboardingRepo();
+        bool nextCalled = false;
+        final repo = MockBatch2OnboardingRepo();
 
-      await tester.pumpWidget(
-        createTestApp(
-          OnboardingStep5RolesLanguagesScreen(
-            onNext: () {
-              nextCalled = true;
-            },
+        await tester.pumpWidget(
+          createTestApp(
+            OnboardingStep5RolesLanguagesScreen(
+              onNext: () {
+                nextCalled = true;
+              },
+            ),
+            repo: repo,
           ),
-          repo: repo,
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // House Cleaning is selected by default; also select Other
-      final otherChip = find.byKey(const Key('otherServiceChip'));
-      await tester.ensureVisible(otherChip);
-      await tester.tap(otherChip);
-      await tester.pumpAndSettle();
+        // House Cleaning is selected by default; also select Other
+        final otherChip = find.byKey(const Key('otherServiceChip'));
+        await tester.ensureVisible(otherChip);
+        await tester.tap(otherChip);
+        await tester.pumpAndSettle();
 
-      // Enter custom service name
-      final inputField = find.byKey(const Key('otherServiceInputField'));
-      await tester.enterText(inputField, 'Pet Care');
-      await tester.pumpAndSettle();
+        // Enter custom service name
+        final inputField = find.byKey(const Key('otherServiceInputField'));
+        await tester.enterText(inputField, 'Pet Care');
+        await tester.pumpAndSettle();
 
-      final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
-      await tester.ensureVisible(nextBtn);
-      await tester.tap(nextBtn);
-      await tester.pumpAndSettle();
+        final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
+        await tester.ensureVisible(nextBtn);
+        await tester.tap(nextBtn);
+        await tester.pumpAndSettle();
 
-      expect(nextCalled, isTrue);
-      // Valid backend category ID is sent to updateRoles
-      expect(repo.lastUpdatedRoles, contains('cat-1')); // House Cleaning
-      // Custom non-UUID slug is not sent in categoryIds to avoid UUID validation error (BUG-017)
-      expect(repo.lastUpdatedRoles.contains('cat-pet-care'), isFalse);
-    });
+        expect(nextCalled, isTrue);
+        // Valid backend category ID is sent to updateRoles
+        expect(repo.lastUpdatedRoles, contains('cat-1')); // House Cleaning
+        // Custom non-UUID slug is not sent in categoryIds to avoid UUID validation error (BUG-017)
+        expect(repo.lastUpdatedRoles.contains('cat-pet-care'), isFalse);
+      },
+    );
   });
 
   group('BUG-010: Languages Multi-Option and "Other" Custom Language', () {
@@ -831,9 +917,7 @@ void main() {
       });
 
       await tester.pumpWidget(
-        createTestApp(
-          OnboardingStep5RolesLanguagesScreen(onNext: () {}),
-        ),
+        createTestApp(OnboardingStep5RolesLanguagesScreen(onNext: () {})),
       );
       await tester.pumpAndSettle();
 
@@ -848,87 +932,90 @@ void main() {
       expect(otherLanguageChip, findsOneWidget);
     });
 
-    testWidgets('Selecting Other language displays input and validates non-empty', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'Selecting Other language displays input and validates non-empty',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      await tester.pumpWidget(
-        createTestApp(
-          OnboardingStep5RolesLanguagesScreen(onNext: () {}),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          createTestApp(OnboardingStep5RolesLanguagesScreen(onNext: () {})),
+        );
+        await tester.pumpAndSettle();
 
-      final otherLanguageChip = find.byKey(const Key('otherLanguageChip'));
-      await tester.ensureVisible(otherLanguageChip);
-      await tester.tap(otherLanguageChip);
-      await tester.pumpAndSettle();
+        final otherLanguageChip = find.byKey(const Key('otherLanguageChip'));
+        await tester.ensureVisible(otherLanguageChip);
+        await tester.tap(otherLanguageChip);
+        await tester.pumpAndSettle();
 
-      // Custom language input appears
-      final inputField = find.byKey(const Key('otherLanguageInputField'));
-      expect(inputField, findsOneWidget);
+        // Custom language input appears
+        final inputField = find.byKey(const Key('otherLanguageInputField'));
+        expect(inputField, findsOneWidget);
 
-      // Submit while empty
-      final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
-      await tester.ensureVisible(nextBtn);
-      await tester.tap(nextBtn);
-      await tester.pumpAndSettle();
+        // Submit while empty
+        final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
+        await tester.ensureVisible(nextBtn);
+        await tester.tap(nextBtn);
+        await tester.pumpAndSettle();
 
-      expect(find.text('Please specify your other language.'), findsOneWidget);
-    });
+        expect(
+          find.text('Please specify your other language.'),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('Submitting custom language preserves existing languages and derives code', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'Submitting custom language preserves existing languages and derives code',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      bool nextCalled = false;
-      final repo = MockBatch2OnboardingRepo();
+        bool nextCalled = false;
+        final repo = MockBatch2OnboardingRepo();
 
-      await tester.pumpWidget(
-        createTestApp(
-          OnboardingStep5RolesLanguagesScreen(
-            onNext: () {
-              nextCalled = true;
-            },
+        await tester.pumpWidget(
+          createTestApp(
+            OnboardingStep5RolesLanguagesScreen(
+              onNext: () {
+                nextCalled = true;
+              },
+            ),
+            repo: repo,
           ),
-          repo: repo,
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Select Other language
-      final otherLanguageChip = find.byKey(const Key('otherLanguageChip'));
-      await tester.ensureVisible(otherLanguageChip);
-      await tester.tap(otherLanguageChip);
-      await tester.pumpAndSettle();
+        // Select Other language
+        final otherLanguageChip = find.byKey(const Key('otherLanguageChip'));
+        await tester.ensureVisible(otherLanguageChip);
+        await tester.tap(otherLanguageChip);
+        await tester.pumpAndSettle();
 
-      final inputField = find.byKey(const Key('otherLanguageInputField'));
-      await tester.enterText(inputField, 'Konkani');
-      await tester.pumpAndSettle();
+        final inputField = find.byKey(const Key('otherLanguageInputField'));
+        await tester.enterText(inputField, 'Konkani');
+        await tester.pumpAndSettle();
 
-      final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
-      await tester.ensureVisible(nextBtn);
-      await tester.tap(nextBtn);
-      await tester.pumpAndSettle();
+        final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
+        await tester.ensureVisible(nextBtn);
+        await tester.tap(nextBtn);
+        await tester.pumpAndSettle();
 
-      expect(nextCalled, isTrue);
-      final submittedLangs = repo.lastUpdatedStepData?['languages'] as List?;
-      expect(submittedLangs, isNotNull);
-      expect(submittedLangs, contains('hi')); // Default Hindi preserved
-      expect(submittedLangs, contains('en')); // Default English preserved
-      expect(submittedLangs, contains('kok')); // Custom Konkani included
-    });
+        expect(nextCalled, isTrue);
+        final submittedLangs = repo.lastUpdatedStepData?['languages'] as List?;
+        expect(submittedLangs, isNotNull);
+        expect(submittedLangs, contains('hi')); // Default Hindi preserved
+        expect(submittedLangs, contains('en')); // Default English preserved
+        expect(submittedLangs, contains('kok')); // Custom Konkani included
+      },
+    );
   });
 }

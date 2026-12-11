@@ -89,18 +89,8 @@ class _WorkExperienceScreenState extends ConsumerState<WorkExperienceScreen> {
     super.dispose();
   }
 
-  @override
-  void initState() {
-    super.initState();
-    final state = ref.read(onboardingStateProvider);
+  List<String> _extractRolesFromState(OnboardingWizardState state) {
     final draft = state.draftData;
-    final years = (draft['experienceYears'] as num?)?.toInt();
-    final months = state.profile?.experienceMonths;
-    final resolvedYears = years ?? (months != null ? (months / 12).floor() : null);
-    if (resolvedYears != null) {
-      _bandIndex = _bandForYears(resolvedYears);
-    }
-
     List<String> nonEmptyList(dynamic raw) {
       if (raw is List) {
         return raw
@@ -113,36 +103,115 @@ class _WorkExperienceScreenState extends ConsumerState<WorkExperienceScreen> {
 
     final roleNamesFromDraft = nonEmptyList(draft['roleNames']);
     final rolesFromDraft = nonEmptyList(draft['roles']);
-    final rolesFromProfile = state.profile?.categoryIds
+    final profileCatNames = (state.profile?.categoryNames ?? const <String>[])
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final rolesFromProfile =
+        state.profile?.categoryIds
             .map((e) => e.trim())
             .where((e) => e.isNotEmpty)
             .toList() ??
         const <String>[];
-    _selectedRoles = roleNamesFromDraft.isNotEmpty
+    return roleNamesFromDraft.isNotEmpty
         ? roleNamesFromDraft
-        : (rolesFromDraft.isNotEmpty ? rolesFromDraft : rolesFromProfile);
-    if (_selectedRoles.isNotEmpty) {
-      _activeRole = _selectedRoles.first;
-    }
-    final existingRoleExp = draft['roleExperiences'];
-    if (existingRoleExp is Map) {
-      for (final entry in existingRoleExp.entries) {
-        final val = (entry.value as num?)?.toInt();
-        if (val != null) _roleExperiences[entry.key.toString()] = val;
+        : (rolesFromDraft.isNotEmpty
+              ? rolesFromDraft
+              : (profileCatNames.isNotEmpty
+                    ? profileCatNames
+                    : rolesFromProfile));
+  }
+
+  void _syncSelectedRolesFromState(
+    OnboardingWizardState state, {
+    bool callSetState = false,
+  }) {
+    final updatedRoles = _extractRolesFromState(state);
+    void applySync() {
+      _selectedRoles = updatedRoles;
+      // Remove stale experience selections for unselected services.
+      _roleExperiences.removeWhere((role, _) => !_selectedRoles.contains(role));
+
+      final existingRoleExp = state.draftData['roleExperiences'];
+      if (existingRoleExp is Map) {
+        for (final entry in existingRoleExp.entries) {
+          final roleKey = entry.key.toString().trim();
+          final val = (entry.value as num?)?.toInt();
+          if (val != null &&
+              _selectedRoles.contains(roleKey) &&
+              !_roleExperiences.containsKey(roleKey)) {
+            _roleExperiences[roleKey] = val;
+          }
+        }
+      }
+
+      final catExpMonths =
+          state.profile?.categoryExperienceMonths ?? const <String, int>{};
+      if (catExpMonths.isNotEmpty) {
+        final roleIds =
+            (state.draftData['roleCategoryIds'] as List?)
+                ?.map((e) => e.toString().trim())
+                .toList(growable: false) ??
+            state.profile?.categoryIds ??
+            const <String>[];
+        for (var i = 0; i < _selectedRoles.length; i++) {
+          final roleName = _selectedRoles[i];
+          if (_roleExperiences.containsKey(roleName)) continue;
+          final idMatch = i < roleIds.length ? catExpMonths[roleIds[i]] : null;
+          final directMatch = idMatch ?? catExpMonths[roleName];
+          if (directMatch != null && directMatch >= 0) {
+            _roleExperiences[roleName] = (directMatch / 12).floor();
+          }
+        }
+      }
+
+      if (_selectedRoles.isEmpty) {
+        _activeRole = null;
+      } else if (_activeRole == null || !_selectedRoles.contains(_activeRole)) {
+        _activeRole = _selectedRoles.first;
+      }
+
+      if (_activeRole != null && _roleExperiences.containsKey(_activeRole)) {
+        _bandIndex = _bandForYears(_roleExperiences[_activeRole]!);
+      } else if (_selectedRoles.isNotEmpty) {
+        _bandIndex = -1;
       }
     }
-    if (_activeRole != null && _roleExperiences.containsKey(_activeRole)) {
-      _bandIndex = _bandForYears(_roleExperiences[_activeRole]!);
-    } else if (resolvedYears != null && _activeRole != null) {
+
+    if (callSetState && mounted) {
+      setState(applySync);
+    } else {
+      applySync();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final state = ref.read(onboardingStateProvider);
+    final draft = state.draftData;
+    final years = (draft['experienceYears'] as num?)?.toInt();
+    final months = state.profile?.experienceMonths;
+    final resolvedYears =
+        years ?? (months != null ? (months / 12).floor() : null);
+
+    _syncSelectedRolesFromState(state);
+
+    if (_selectedRoles.isEmpty && resolvedYears != null) {
+      _bandIndex = _bandForYears(resolvedYears);
+    } else if (_selectedRoles.length == 1 &&
+        _activeRole != null &&
+        !_roleExperiences.containsKey(_activeRole) &&
+        resolvedYears != null) {
       _roleExperiences[_activeRole!] = resolvedYears;
+      _bandIndex = _bandForYears(resolvedYears);
     }
     final draftLanguages = (draft['languages'] as List?)
         ?.map((e) => e.toString())
         .toList();
-    final languageCodes =
-        draftLanguages != null && draftLanguages.isNotEmpty
-            ? draftLanguages
-            : (state.profile?.languages ?? const <String>[]);
+    final languageCodes = draftLanguages != null && draftLanguages.isNotEmpty
+        ? draftLanguages
+        : (state.profile?.languages ?? const <String>[]);
     _selectedLanguages.addAll(languageCodes);
 
     final draftOther = draft['otherLanguageName']?.toString();
@@ -152,10 +221,11 @@ class _WorkExperienceScreenState extends ConsumerState<WorkExperienceScreen> {
     }
 
     final profileLanguages = state.profile?.languages ?? const <String>[];
-    final preferred = (draft['preferredLanguage'] ??
-            (profileLanguages.isNotEmpty ? profileLanguages.first : '') ??
-            '')
-        .toString();
+    final preferred =
+        (draft['preferredLanguage'] ??
+                (profileLanguages.isNotEmpty ? profileLanguages.first : '') ??
+                '')
+            .toString();
     _preferred = preferred.isNotEmpty ? preferred : '';
   }
 
@@ -167,7 +237,19 @@ class _WorkExperienceScreenState extends ConsumerState<WorkExperienceScreen> {
   }
 
   bool _validateAll() {
-    if (_bandIndex < 0) {
+    if (_selectedRoles.isNotEmpty) {
+      final missingRoles = _selectedRoles
+          .where((role) => !_roleExperiences.containsKey(role))
+          .toList(growable: false);
+      if (missingRoles.isNotEmpty) {
+        _activeRole = missingRoles.first;
+        _bandIndex = -1;
+        _experienceError =
+            'Please select experience for all selected services (remaining: ${missingRoles.join(', ')})';
+      } else {
+        _experienceError = null;
+      }
+    } else if (_bandIndex < 0) {
       _experienceError = 'Please select your experience level';
     } else {
       _experienceError = null;
@@ -179,7 +261,8 @@ class _WorkExperienceScreenState extends ConsumerState<WorkExperienceScreen> {
       _otherLanguageError = null;
     }
 
-    final hasAnyLanguage = _selectedLanguages.isNotEmpty ||
+    final hasAnyLanguage =
+        _selectedLanguages.isNotEmpty ||
         (_isOtherSelected && _otherLanguageController.text.trim().isNotEmpty);
 
     if (!hasAnyLanguage) {
@@ -239,6 +322,7 @@ class _WorkExperienceScreenState extends ConsumerState<WorkExperienceScreen> {
   }
 
   Future<void> _continue() async {
+    if (_saving) return;
     if (!_validateAll()) {
       setState(() {});
       _scrollToFirstError();
@@ -259,18 +343,27 @@ class _WorkExperienceScreenState extends ConsumerState<WorkExperienceScreen> {
     }
     final effectivePreferred = _preferred == 'other' && customName.isNotEmpty
         ? (customName.length >= 2
-            ? customName.toLowerCase().substring(0, 2)
-            : customName.toLowerCase())
+              ? customName.toLowerCase().substring(0, 2)
+              : customName.toLowerCase())
         : (_preferred.isNotEmpty
-            ? _preferred
-            : (effectiveLanguages.isNotEmpty ? effectiveLanguages.first : 'en'));
+              ? _preferred
+              : (effectiveLanguages.isNotEmpty
+                    ? effectiveLanguages.first
+                    : 'en'));
+
+    final effectiveExperienceYears = _selectedRoles.isNotEmpty
+        ? _selectedRoles
+              .map((r) => _roleExperiences[r] ?? 0)
+              .reduce((a, b) => a > b ? a : b)
+        : _bands[_bandIndex].years;
 
     final ok = await ref
         .read(onboardingStateProvider.notifier)
         .saveExperienceAndLanguages(
           languageCodes: effectiveLanguages,
-          experienceYears: _bands[_bandIndex].years,
+          experienceYears: effectiveExperienceYears,
           preferredLanguageCode: effectivePreferred,
+          roleExperiences: _roleExperiences,
         );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -278,7 +371,7 @@ class _WorkExperienceScreenState extends ConsumerState<WorkExperienceScreen> {
       await ref.read(onboardingStateProvider.notifier).saveStepDraft({
         'languages': effectiveLanguages,
         'preferredLanguage': effectivePreferred,
-        'experienceYears': _bands[_bandIndex].years,
+        'experienceYears': effectiveExperienceYears,
         'roleExperiences': _roleExperiences,
         'isOtherLanguageSelected': _isOtherSelected,
         'otherLanguageName': customName,
@@ -307,6 +400,30 @@ class _WorkExperienceScreenState extends ConsumerState<WorkExperienceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<OnboardingWizardState>(onboardingStateProvider, (prev, next) {
+      final prevRoles = prev != null
+          ? _extractRolesFromState(prev)
+          : const <String>[];
+      final nextRoles = _extractRolesFromState(next);
+      if (prevRoles.length != nextRoles.length ||
+          !List<String>.generate(
+            prevRoles.length,
+            (i) => prevRoles[i],
+          ).asMap().entries.every((e) => e.value == nextRoles[e.key])) {
+        _syncSelectedRolesFromState(next, callSetState: true);
+      }
+    });
+
+    final activeIndex = _activeRole != null
+        ? _selectedRoles
+              .indexOf(_activeRole!)
+              .clamp(0, _selectedRoles.isEmpty ? 0 : _selectedRoles.length - 1)
+        : 0;
+    final remainingRoles = _selectedRoles
+        .where((role) => !_roleExperiences.containsKey(role))
+        .toList(growable: false);
+    final configuredCount = _selectedRoles.length - remainingRoles.length;
+
     return OnboardingShell(
       stepId: 'work-experience',
       onBack: () {
@@ -340,68 +457,138 @@ class _WorkExperienceScreenState extends ConsumerState<WorkExperienceScreen> {
               children: [
                 const SnSectionLabel('How much experience do you have?'),
                 const SizedBox(height: 6),
-                if (_selectedRoles.length > 1) ...[
-                  const Text(
-                    'Specify experience for each selected service:',
-                    style: TextStyle(
-                      fontFamily: AppTheme.sans,
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
+                if (_selectedRoles.isNotEmpty) ...[
+                  Container(
+                    key: const Key('experienceStepIndicator'),
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryBgTint,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.primaryLight),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'Service ${activeIndex + 1} of ${_selectedRoles.length}: ${_activeRole ?? _selectedRoles.first}',
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.sans,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryDark,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '$configuredCount/${_selectedRoles.length} set',
+                              style: TextStyle(
+                                fontFamily: AppTheme.sans,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: remainingRoles.isEmpty
+                                    ? AppColors.success
+                                    : AppColors.primaryDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          remainingRoles.isEmpty
+                              ? 'All selected services configured.'
+                              : 'Remaining (${remainingRoles.length}): ${remainingRoles.join(', ')}',
+                          style: const TextStyle(
+                            fontFamily: AppTheme.sans,
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: _selectedRoles.map((role) {
-                      final isSelected = _activeRole == role;
-                      final yrs = _roleExperiences[role];
-                      final chipLabel = yrs != null ? '$role (${yrs}y)' : role;
-                      final textColor = isSelected ? Colors.white : AppColors.navy;
-                      return ChoiceChip(
-                        key: ValueKey('experienceRoleChip_$role'),
-                        label: Text(
-                          chipLabel,
-                          style: TextStyle(
-                            fontFamily: AppTheme.sans,
-                            fontSize: 13,
-                            fontWeight:
-                                isSelected ? FontWeight.w700 : FontWeight.w600,
-                            color: textColor,
-                          ),
-                        ),
-                        selected: isSelected,
-                        showCheckmark: true,
-                        checkmarkColor: Colors.white,
-                        selectedColor: AppColors.primaryLight,
-                        backgroundColor: Colors.white,
-                        side: BorderSide(
-                          color: isSelected
-                              ? AppColors.primaryLight
-                              : AppColors.lineStrong,
-                        ),
-                        labelStyle: TextStyle(
-                          fontFamily: AppTheme.sans,
-                          fontSize: 13,
-                          fontWeight:
-                              isSelected ? FontWeight.w700 : FontWeight.w600,
-                          color: textColor,
-                        ),
-                        onSelected: (selected) {
-                          if (selected) {
-                            setState(() {
-                              _activeRole = role;
-                              final roleYears = _roleExperiences[role];
-                              _bandIndex = roleYears != null
-                                  ? _bandForYears(roleYears)
-                                  : -1;
-                            });
-                          }
-                        },
-                      );
-                    }).toList(),
+                    children: _selectedRoles.length > 1
+                        ? _selectedRoles.map((role) {
+                            final isSelected = _activeRole == role;
+                            final yrs = _roleExperiences[role];
+                            final chipLabel = yrs != null
+                                ? '$role (${yrs}y)'
+                                : role;
+                            final textColor = isSelected
+                                ? Colors.white
+                                : AppColors.navy;
+                            return ChoiceChip(
+                              key: ValueKey('experienceRoleChip_$role'),
+                              label: Text(
+                                chipLabel,
+                                style: TextStyle(
+                                  fontFamily: AppTheme.sans,
+                                  fontSize: 13,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  color: textColor,
+                                ),
+                              ),
+                              selected: isSelected,
+                              showCheckmark: true,
+                              checkmarkColor: Colors.white,
+                              selectedColor: AppColors.primaryLight,
+                              backgroundColor: Colors.white,
+                              side: BorderSide(
+                                color: isSelected
+                                    ? AppColors.primaryLight
+                                    : AppColors.lineStrong,
+                              ),
+                              labelStyle: TextStyle(
+                                fontFamily: AppTheme.sans,
+                                fontSize: 13,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: textColor,
+                              ),
+                              onSelected: (selected) {
+                                if (selected) {
+                                  setState(() {
+                                    _activeRole = role;
+                                    final roleYears = _roleExperiences[role];
+                                    _bandIndex = roleYears != null
+                                        ? _bandForYears(roleYears)
+                                        : -1;
+                                    _experienceError = null;
+                                  });
+                                }
+                              },
+                            );
+                          }).toList()
+                        : const <Widget>[],
                   ),
                   const SizedBox(height: 10),
+                  if (_activeRole != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'Select experience for $_activeRole',
+                        style: const TextStyle(
+                          fontFamily: AppTheme.sans,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textNavy,
+                        ),
+                      ),
+                    ),
                 ],
                 ...List<Widget>.generate(_bands.length, (index) {
                   final band = _bands[index];
@@ -420,14 +607,87 @@ class _WorkExperienceScreenState extends ConsumerState<WorkExperienceScreen> {
                           _bandIndex = index;
                           _experienceError = null;
                           if (_activeRole != null) {
-                            _roleExperiences[_activeRole!] = _bands[index].years;
+                            _roleExperiences[_activeRole!] =
+                                _bands[index].years;
                           }
                         });
-                        ref.read(onboardingStateProvider.notifier).clearFieldError('experienceYears');
+                        ref
+                            .read(onboardingStateProvider.notifier)
+                            .clearFieldError('experienceYears');
                       },
                     ),
                   );
                 }),
+                if (_selectedRoles.length > 1) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      if (activeIndex > 0)
+                        Flexible(
+                          child: TextButton.icon(
+                            key: const Key('experiencePrevServiceButton'),
+                            onPressed: () {
+                              final prevRole = _selectedRoles[activeIndex - 1];
+                              setState(() {
+                                _activeRole = prevRole;
+                                final roleYears = _roleExperiences[prevRole];
+                                _bandIndex = roleYears != null
+                                    ? _bandForYears(roleYears)
+                                    : -1;
+                                _experienceError = null;
+                              });
+                            },
+                            icon: const Icon(
+                              Icons.arrow_back_rounded,
+                              size: 16,
+                            ),
+                            label: const Text(
+                              'Previous Service',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      if (activeIndex < _selectedRoles.length - 1)
+                        Flexible(
+                          child: TextButton.icon(
+                            key: const Key('experienceNextServiceButton'),
+                            onPressed: () {
+                              final currentRole = _selectedRoles[activeIndex];
+                              if (!_roleExperiences.containsKey(currentRole)) {
+                                setState(() {
+                                  _experienceError =
+                                      'Please select experience for $currentRole before moving to the next service.';
+                                });
+                                return;
+                              }
+                              final nextRole = _selectedRoles[activeIndex + 1];
+                              setState(() {
+                                _activeRole = nextRole;
+                                final roleYears = _roleExperiences[nextRole];
+                                _bandIndex = roleYears != null
+                                    ? _bandForYears(roleYears)
+                                    : -1;
+                                _experienceError = null;
+                              });
+                            },
+                            icon: const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 16,
+                            ),
+                            label: Text(
+                              'Next: ${_selectedRoles[activeIndex + 1]}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                ],
                 if (_experienceError != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -466,8 +726,9 @@ class _WorkExperienceScreenState extends ConsumerState<WorkExperienceScreen> {
                   runSpacing: 8,
                   children: [
                     ..._languages.map((language) {
-                      final selected =
-                          _selectedLanguages.contains(language.code);
+                      final selected = _selectedLanguages.contains(
+                        language.code,
+                      );
                       return SnChip(
                         label: language.name,
                         selected: selected,
@@ -479,8 +740,8 @@ class _WorkExperienceScreenState extends ConsumerState<WorkExperienceScreen> {
                                 _preferred = _isOtherSelected
                                     ? 'other'
                                     : (_selectedLanguages.isNotEmpty
-                                        ? _selectedLanguages.first
-                                        : '');
+                                          ? _selectedLanguages.first
+                                          : '');
                               }
                             } else {
                               _selectedLanguages.add(language.code);

@@ -18,6 +18,8 @@ class WorkerProfileModel {
     this.previousEmployer,
     this.missingForSubmission = const [],
     this.categoryIds = const [],
+    this.categoryNames = const [],
+    this.categoryExperienceMonths = const {},
     this.categoryPreferences = const [],
     this.criminalDeclaration,
     this.applicationReference,
@@ -41,6 +43,8 @@ class WorkerProfileModel {
   final PreviousEmployerModel? previousEmployer;
   final List<String> missingForSubmission;
   final List<String> categoryIds;
+  final List<String> categoryNames;
+  final Map<String, int> categoryExperienceMonths;
   final List<CategoryEngagementPreference> categoryPreferences;
   final CriminalDeclarationModel? criminalDeclaration;
   final String? applicationReference;
@@ -56,52 +60,85 @@ class WorkerProfileModel {
     final json = (rawJson['data'] is Map<String, dynamic>)
         ? rawJson['data'] as Map<String, dynamic>
         : rawJson;
+    final parsedCategoryIds = <String>[];
+    final parsedCategoryNames = <String>[];
+    final parsedCategoryExpMonths = <String, int>{};
+
+    final rawCategories = json['categories'];
+    if (rawCategories is List) {
+      for (final item in rawCategories) {
+        if (item is Map) {
+          final id = (item['id'] ?? item['categoryId'] ?? '').toString().trim();
+          final name = (item['name'] ?? item['label'] ?? '').toString().trim();
+          final rawExp = item['experienceMonths'];
+          final expMonths = rawExp is num
+              ? rawExp.toInt()
+              : int.tryParse(rawExp?.toString() ?? '');
+          if (id.isNotEmpty) {
+            parsedCategoryIds.add(id);
+            if (expMonths != null && expMonths >= 0) {
+              parsedCategoryExpMonths[id] = expMonths;
+            }
+          }
+          if (name.isNotEmpty) {
+            parsedCategoryNames.add(name);
+            if (expMonths != null && expMonths >= 0 && id.isEmpty) {
+              parsedCategoryExpMonths[name] = expMonths;
+            }
+          }
+        } else if (item != null && item.toString().trim().isNotEmpty) {
+          parsedCategoryIds.add(item.toString().trim());
+        }
+      }
+    }
+    if (parsedCategoryIds.isEmpty && json['categoryIds'] is List) {
+      for (final item in json['categoryIds'] as List) {
+        final id = item?.toString().trim() ?? '';
+        if (id.isNotEmpty) parsedCategoryIds.add(id);
+      }
+    }
+
     return WorkerProfileModel(
-      id: json['id'] as String?,
-      name:
-          (json['name'] ?? json['fullName'] ?? json['workerName'] ?? '')
-              as String,
-      mobile: json['mobile'] as String?,
-      dateOfBirth: (json['dateOfBirth'] ?? json['dob']) as String?,
-      gender: json['gender'] as String?,
-      onboardingStatus: json['onboardingStatus'] as String?,
+      id: json['id']?.toString(),
+      name: (json['name'] ?? json['fullName'] ?? json['workerName'] ?? '')
+          .toString(),
+      mobile: json['mobile']?.toString(),
+      dateOfBirth: (json['dateOfBirth'] ?? json['dob'])?.toString(),
+      gender: json['gender']?.toString(),
+      onboardingStatus: json['onboardingStatus']?.toString(),
       experienceMonths: (json['experienceMonths'] as num?)?.toInt(),
       expectedSalary: json['expectedSalary'],
       salaryPeriod: ChargeBasis.fromJson(json)?.apiValue,
       languages:
           (json['languages'] as List<dynamic>?)
-              ?.map((e) => e.toString())
+              ?.where((e) => e != null)
+              .map((e) => e.toString())
               .toList() ??
           [],
-      address: json['address'] != null
-          ? WorkerAddressModel.fromJson(json['address'] as Map<String, dynamic>)
-          : null,
-      emergencyContact: json['emergencyContact'] != null
-          ? EmergencyContactModel.fromJson(
-              json['emergencyContact'] as Map<String, dynamic>,
+      address: json['address'] is Map
+          ? WorkerAddressModel.fromJson(
+              Map<String, dynamic>.from(json['address'] as Map),
             )
           : null,
-      previousEmployer: json['previousEmployer'] != null
+      emergencyContact: json['emergencyContact'] is Map
+          ? EmergencyContactModel.fromJson(
+              Map<String, dynamic>.from(json['emergencyContact'] as Map),
+            )
+          : null,
+      previousEmployer: json['previousEmployer'] is Map
           ? PreviousEmployerModel.fromJson(
-              json['previousEmployer'] as Map<String, dynamic>,
+              Map<String, dynamic>.from(json['previousEmployer'] as Map),
             )
           : null,
       missingForSubmission:
           (json['missingForSubmission'] as List<dynamic>?)
-              ?.map((e) => e.toString())
+              ?.where((e) => e != null)
+              .map((e) => e.toString())
               .toList() ??
           [],
-      categoryIds:
-          (json['categoryIds'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          (json['categories'] as List<dynamic>?)
-              ?.map(
-                (e) => e is Map ? (e['id']?.toString() ?? '') : e.toString(),
-              )
-              .where((e) => e.isNotEmpty)
-              .toList() ??
-          [],
+      categoryIds: parsedCategoryIds,
+      categoryNames: parsedCategoryNames,
+      categoryExperienceMonths: Map.unmodifiable(parsedCategoryExpMonths),
       categoryPreferences: CategoryEngagementPreference.parseList(
         json['categoryPreferences'] ??
             json['categoryEngagementPreferences'] ??
@@ -109,14 +146,14 @@ class WorkerProfileModel {
                 ? (json['availability'] as Map)['categoryPreferences']
                 : null),
       ),
-      criminalDeclaration: json['criminalDeclaration'] != null
+      criminalDeclaration: json['criminalDeclaration'] is Map
           ? CriminalDeclarationModel.fromJson(
-              json['criminalDeclaration'] as Map<String, dynamic>,
+              Map<String, dynamic>.from(json['criminalDeclaration'] as Map),
             )
           : null,
-      applicationReference: json['applicationReference'] as String?,
-      status: json['status'] as String?,
-      createdAt: (json['createdAt'] ?? json['created_at']) as String?,
+      applicationReference: json['applicationReference']?.toString(),
+      status: json['status']?.toString(),
+      createdAt: (json['createdAt'] ?? json['created_at'])?.toString(),
       hasProfilePhoto: (json['hasProfilePhoto'] as bool?) ?? false,
     );
   }
@@ -142,6 +179,9 @@ class WorkerProfileModel {
     if (missingForSubmission.isNotEmpty)
       'missingForSubmission': missingForSubmission,
     if (categoryIds.isNotEmpty) 'categoryIds': categoryIds,
+    if (categoryNames.isNotEmpty) 'categoryNames': categoryNames,
+    if (categoryExperienceMonths.isNotEmpty)
+      'categoryExperienceMonths': categoryExperienceMonths,
     if (categoryPreferences.isNotEmpty)
       'categoryPreferences': CategoryEngagementPreference.serializeList(
         categoryPreferences,
@@ -168,6 +208,8 @@ class WorkerProfileModel {
     PreviousEmployerModel? previousEmployer,
     List<String>? missingForSubmission,
     List<String>? categoryIds,
+    List<String>? categoryNames,
+    Map<String, int>? categoryExperienceMonths,
     List<CategoryEngagementPreference>? categoryPreferences,
     CriminalDeclarationModel? criminalDeclaration,
     String? applicationReference,
@@ -191,6 +233,9 @@ class WorkerProfileModel {
       previousEmployer: previousEmployer ?? this.previousEmployer,
       missingForSubmission: missingForSubmission ?? this.missingForSubmission,
       categoryIds: categoryIds ?? this.categoryIds,
+      categoryNames: categoryNames ?? this.categoryNames,
+      categoryExperienceMonths:
+          categoryExperienceMonths ?? this.categoryExperienceMonths,
       categoryPreferences: categoryPreferences ?? this.categoryPreferences,
       criminalDeclaration: criminalDeclaration ?? this.criminalDeclaration,
       applicationReference: applicationReference ?? this.applicationReference,
@@ -216,10 +261,10 @@ class WorkerAddressModel {
 
   factory WorkerAddressModel.fromJson(Map<String, dynamic> json) {
     return WorkerAddressModel(
-      line: (json['line'] ?? '') as String,
-      area: (json['area'] ?? '') as String,
-      city: (json['city'] ?? '') as String,
-      pincode: (json['pincode'] ?? '') as String,
+      line: (json['line'] ?? json['line1'] ?? '').toString(),
+      area: (json['area'] ?? '').toString(),
+      city: (json['city'] ?? '').toString(),
+      pincode: (json['pincode'] ?? '').toString(),
     );
   }
 

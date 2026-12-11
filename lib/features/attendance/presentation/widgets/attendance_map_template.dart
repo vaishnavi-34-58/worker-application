@@ -266,63 +266,64 @@ class AttendanceMapTemplate extends StatelessWidget {
                     ),
                   ),
 
-                  // Layer E: Worker Verified Location Dot (Blue GPS dot)
-                  Positioned(
-                    left: 72,
-                    top: 110,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: const Color(
-                              0xFF1A73E8,
-                            ).withValues(alpha: 0.25),
-                          ),
-                          child: Center(
-                            child: Container(
-                              width: 12,
-                              height: 12,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: const Color(0xFF1A73E8),
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 2,
+                  // Layer E: Worker Verified Location Dot (Blue GPS dot — only when verified)
+                  if (verifiedInsidePerimeter)
+                    Positioned(
+                      left: 72,
+                      top: 110,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(
+                                0xFF1A73E8,
+                              ).withValues(alpha: 0.25),
+                            ),
+                            child: Center(
+                              child: Container(
+                                width: 12,
+                                height: 12,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: const Color(0xFF1A73E8),
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                              color: const Color(0xFF1A73E8),
-                              width: 0.8,
+                          const SizedBox(height: 2),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: const Color(0xFF1A73E8),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: const Text(
+                              'You (Verified)',
+                              style: TextStyle(
+                                color: Color(0xFF1A73E8),
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
-                          child: const Text(
-                            'You (Verified)',
-                            style: TextStyle(
-                              color: Color(0xFF1A73E8),
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
 
                   // Layer F: Scale Bar & Attribution Badges
                   Positioned(

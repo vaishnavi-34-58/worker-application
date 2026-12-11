@@ -41,7 +41,7 @@ class _InMemoryDraftStorage implements LocalDraftStorage {
   Map<String, dynamic> _data;
 
   _InMemoryDraftStorage([Map<String, dynamic>? initial])
-      : _data = Map<String, dynamic>.from(initial ?? {});
+    : _data = Map<String, dynamic>.from(initial ?? {});
 
   @override
   Future<void> clearOnboardingDraft() async => _data.clear();
@@ -152,81 +152,91 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Issue 1: Friendly Mobile Number Validation on RegisterScreen', () {
-    testWidgets('1. Rejects numbers starting with 1-5 or 0 with friendly message', (tester) async {
+    testWidgets(
+      '1. Rejects numbers starting with 1-5 or 0 with friendly message',
+      (tester) async {
+        final mockAuth = _MockAuthRepo();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [authRepositoryProvider.overrideWithValue(mockAuth)],
+            child: const MaterialApp(home: RegisterScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Enter number starting with 2
+        await tester.enterText(
+          find.byKey(const Key('registerMobileInput')),
+          '2582555333',
+        );
+        await tester.pumpAndSettle();
+
+        // Tap Send OTP
+        await tester.tap(find.byKey(const Key('registerSendOtpButton')));
+        await tester.pumpAndSettle();
+
+        // Check friendly error message
+        expect(
+          find.text(
+            'Please enter a valid Indian mobile number starting with 6, 7, 8, or 9.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      '2. Rejects incomplete numbers (< 10 digits) with friendly message',
+      (tester) async {
+        final mockAuth = _MockAuthRepo();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [authRepositoryProvider.overrideWithValue(mockAuth)],
+            child: const MaterialApp(home: RegisterScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('registerMobileInput')),
+          '98765',
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('registerSendOtpButton')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            'Please enter a valid Indian mobile number starting with 6, 7, 8, or 9.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('3. Converts raw backend mobile error into friendly message', (
+      tester,
+    ) async {
       final mockAuth = _MockAuthRepo();
+      mockAuth.mockError =
+          '{"statusCode":400,"message":"Invalid mobile number format"}';
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            authRepositoryProvider.overrideWithValue(mockAuth),
-          ],
-          child: const MaterialApp(
-            home: RegisterScreen(),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Enter number starting with 2
-      await tester.enterText(find.byKey(const Key('registerMobileInput')), '2582555333');
-      await tester.pumpAndSettle();
-
-      // Tap Send OTP
-      await tester.tap(find.byKey(const Key('registerSendOtpButton')));
-      await tester.pumpAndSettle();
-
-      // Check friendly error message
-      expect(
-        find.text('Please enter a valid Indian mobile number starting with 6, 7, 8, or 9.'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('2. Rejects incomplete numbers (< 10 digits) with friendly message', (tester) async {
-      final mockAuth = _MockAuthRepo();
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            authRepositoryProvider.overrideWithValue(mockAuth),
-          ],
-          child: const MaterialApp(
-            home: RegisterScreen(),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byKey(const Key('registerMobileInput')), '98765');
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const Key('registerSendOtpButton')));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('Please enter a valid Indian mobile number starting with 6, 7, 8, or 9.'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('3. Converts raw backend mobile error into friendly message', (tester) async {
-      final mockAuth = _MockAuthRepo();
-      mockAuth.mockError = '{"statusCode":400,"message":"Invalid mobile number format"}';
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            authRepositoryProvider.overrideWithValue(mockAuth),
-          ],
-          child: const MaterialApp(
-            home: RegisterScreen(),
-          ),
+          overrides: [authRepositoryProvider.overrideWithValue(mockAuth)],
+          child: const MaterialApp(home: RegisterScreen()),
         ),
       );
       await tester.pumpAndSettle();
 
       // Enter a valid 10-digit number starting with 9
-      await tester.enterText(find.byKey(const Key('registerMobileInput')), '9876543210');
+      await tester.enterText(
+        find.byKey(const Key('registerMobileInput')),
+        '9876543210',
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('registerSendOtpButton')));
@@ -234,225 +244,268 @@ void main() {
 
       // Ensure friendly message is shown instead of raw backend JSON
       expect(
-        find.text('Please enter a valid Indian mobile number starting with 6, 7, 8, or 9.'),
+        find.text(
+          'Please enter a valid Indian mobile number starting with 6, 7, 8, or 9.',
+        ),
         findsWidgets,
       );
     });
 
-    testWidgets('4. Valid 10-digit number starting with 6, 7, 8, 9 navigates to OTP screen', (tester) async {
-      final mockAuth = _MockAuthRepo();
-      String? routedName;
+    testWidgets(
+      '4. Valid 10-digit number starting with 6, 7, 8, 9 navigates to OTP screen',
+      (tester) async {
+        final mockAuth = _MockAuthRepo();
+        String? routedName;
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            authRepositoryProvider.overrideWithValue(mockAuth),
-          ],
-          child: MaterialApp(
-            routes: {
-              RouteNames.otpVerification: (_) {
-                routedName = RouteNames.otpVerification;
-                return const Scaffold(body: Text('OTP Verification Screen'));
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [authRepositoryProvider.overrideWithValue(mockAuth)],
+            child: MaterialApp(
+              routes: {
+                RouteNames.otpVerification: (_) {
+                  routedName = RouteNames.otpVerification;
+                  return const Scaffold(body: Text('OTP Verification Screen'));
+                },
               },
-            },
-            home: const RegisterScreen(),
+              home: const RegisterScreen(),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tester.enterText(find.byKey(const Key('registerMobileInput')), '9876543210');
-      await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('registerMobileInput')),
+          '9876543210',
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('registerSendOtpButton')));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('registerSendOtpButton')));
+        await tester.pumpAndSettle();
 
-      expect(routedName, equals(RouteNames.otpVerification));
-    });
+        expect(routedName, equals(RouteNames.otpVerification));
+      },
+    );
   });
 
   group('Issue 2: Profile Photo Adjustment Screen', () {
-    testWidgets('5. ProfilePhotoAdjustScreen displays image, controls, and handles Cancel', (tester) async {
-      // Create a temporary test image file
-      final tempDir = Directory.systemTemp.createTempSync('photo_test_');
-      final testFile = File('${tempDir.path}/test_image.png');
-      testFile.writeAsBytesSync(List.filled(2048, 120));
+    testWidgets(
+      '5. ProfilePhotoAdjustScreen displays image, controls, and handles Cancel',
+      (tester) async {
+        // Create a temporary test image file
+        final tempDir = Directory.systemTemp.createTempSync('photo_test_');
+        final testFile = File('${tempDir.path}/test_image.png');
+        testFile.writeAsBytesSync(List.filled(2048, 120));
 
-      XFile? resultXFile;
+        XFile? resultXFile;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (ctx) {
-              return ElevatedButton(
-                onPressed: () async {
-                  resultXFile = await ProfilePhotoAdjustScreen.show(ctx, XFile(testFile.path));
-                },
-                child: const Text('Open Adjust Screen'),
-              );
-            },
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (ctx) {
+                return ElevatedButton(
+                  onPressed: () async {
+                    resultXFile = await ProfilePhotoAdjustScreen.show(
+                      ctx,
+                      XFile(testFile.path),
+                    );
+                  },
+                  child: const Text('Open Adjust Screen'),
+                );
+              },
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Open Adjust Screen'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Open Adjust Screen'));
+        await tester.pumpAndSettle();
 
-      // Verify adjustment screen elements
-      expect(find.text('Adjust Photo'), findsOneWidget);
-      expect(find.text('Move and scale to fit your face in the circle'), findsOneWidget);
-      expect(find.text('Pinch to zoom • Drag to reposition'), findsOneWidget);
-      expect(find.byKey(const Key('adjustPhotoCancelButton')), findsOneWidget);
-      expect(find.byKey(const Key('adjustPhotoConfirmButton')), findsOneWidget);
+        // Verify adjustment screen elements
+        expect(find.text('Adjust Photo'), findsOneWidget);
+        expect(
+          find.text('Move and scale to fit your face in the circle'),
+          findsOneWidget,
+        );
+        expect(find.text('Pinch to zoom • Drag to reposition'), findsOneWidget);
+        expect(
+          find.byKey(const Key('adjustPhotoCancelButton')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('adjustPhotoConfirmButton')),
+          findsOneWidget,
+        );
 
-      // Tap Cancel
-      await tester.tap(find.byKey(const Key('adjustPhotoCancelButton')));
-      await tester.pumpAndSettle();
+        // Tap Cancel
+        await tester.tap(find.byKey(const Key('adjustPhotoCancelButton')));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Adjust Photo'), findsNothing);
-      expect(resultXFile, isNull);
+        expect(find.text('Adjust Photo'), findsNothing);
+        expect(resultXFile, isNull);
 
-      tempDir.deleteSync(recursive: true);
-    });
+        tempDir.deleteSync(recursive: true);
+      },
+    );
 
-    testWidgets('6. ProfilePhotoAdjustScreen Use Photo confirms photo adjustment', (tester) async {
-      final tempDir = Directory.systemTemp.createTempSync('photo_test_confirm_');
-      final testFile = File('${tempDir.path}/test_image.png');
-      testFile.writeAsBytesSync(List.filled(4096, 200));
+    testWidgets(
+      '6. ProfilePhotoAdjustScreen Use Photo confirms photo adjustment',
+      (tester) async {
+        final tempDir = Directory.systemTemp.createTempSync(
+          'photo_test_confirm_',
+        );
+        final testFile = File('${tempDir.path}/test_image.png');
+        testFile.writeAsBytesSync(List.filled(4096, 200));
 
-      XFile? resultXFile;
+        XFile? resultXFile;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (ctx) {
-              return ElevatedButton(
-                onPressed: () async {
-                  resultXFile = await ProfilePhotoAdjustScreen.show(ctx, XFile(testFile.path));
-                },
-                child: const Text('Open Adjust Screen'),
-              );
-            },
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (ctx) {
+                return ElevatedButton(
+                  onPressed: () async {
+                    resultXFile = await ProfilePhotoAdjustScreen.show(
+                      ctx,
+                      XFile(testFile.path),
+                    );
+                  },
+                  child: const Text('Open Adjust Screen'),
+                );
+              },
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Open Adjust Screen'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Open Adjust Screen'));
+        await tester.pumpAndSettle();
 
-      // Tap Use Photo
-      await tester.tap(find.byKey(const Key('adjustPhotoConfirmButton')));
-      await tester.pumpAndSettle();
+        // Tap Use Photo
+        await tester.tap(find.byKey(const Key('adjustPhotoConfirmButton')));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Adjust Photo'), findsNothing);
-      expect(resultXFile, isNotNull);
+        expect(find.text('Adjust Photo'), findsNothing);
+        expect(resultXFile, isNotNull);
 
-      tempDir.deleteSync(recursive: true);
-    });
+        tempDir.deleteSync(recursive: true);
+      },
+    );
   });
 
   group('Issue 3: Profile Photo Tap Action Menu & Preview', () {
-    testWidgets('7. Tapping unselected photo avatar opens action menu with camera and gallery', (tester) async {
-      final mockClient = _MockApiClient();
-      final draftStorage = _InMemoryDraftStorage();
-      final repo = OnboardingRepositoryImpl(apiClient: mockClient, draftStorage: draftStorage);
+    testWidgets(
+      '7. Tapping unselected photo avatar opens action menu with camera and gallery',
+      (tester) async {
+        final mockClient = _MockApiClient();
+        final draftStorage = _InMemoryDraftStorage();
+        final repo = OnboardingRepositoryImpl(
+          apiClient: mockClient,
+          draftStorage: draftStorage,
+        );
 
-      await tester.pumpWidget(
-        ProviderScope(
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
+            child: const MaterialApp(home: ProfilePhotoScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap avatar circle
+        await tester.tap(find.byKey(const Key('profilePhotoAvatarTap')));
+        await tester.pumpAndSettle();
+
+        // Verify bottom sheet action menu opened
+        expect(find.text('Profile Photo Options'), findsOneWidget);
+        expect(find.text('Take photo using camera'), findsOneWidget);
+        expect(find.text('Choose photo from gallery'), findsOneWidget);
+        // Since no photo is selected, preview and remove are not shown
+        expect(find.text('Preview photo'), findsNothing);
+        expect(find.text('Remove photo'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '8. Tapping selected photo avatar opens menu with Preview, Camera, Gallery, and Remove',
+      (tester) async {
+        final tempDir = Directory.systemTemp.createTempSync(
+          'photo_selected_test_',
+        );
+        final testFile = File('${tempDir.path}/selected_profile.jpg');
+        testFile.writeAsBytesSync(List.filled(1024 * 500, 10)); // 500 KB
+
+        final mockClient = _MockApiClient();
+        final draftStorage = _InMemoryDraftStorage();
+        await draftStorage.saveOnboardingDraft({
+          'profilePhotoPath': testFile.path,
+          'profilePhotoName': 'selected_profile.jpg',
+        });
+        final repo = OnboardingRepositoryImpl(
+          apiClient: mockClient,
+          draftStorage: draftStorage,
+        );
+
+        final container = ProviderContainer(
           overrides: [
+            tokenStorageProvider.overrideWithValue(_FakeTokenStorage()),
+            draftStorageProvider.overrideWithValue(draftStorage),
             onboardingRepositoryProvider.overrideWithValue(repo),
           ],
-          child: const MaterialApp(
-            home: ProfilePhotoScreen(),
+        );
+        addTearDown(container.dispose);
+        await container
+            .read(onboardingStateProvider.notifier)
+            .loadInitialProgress();
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(home: ProfilePhotoScreen()),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Tap avatar circle
-      await tester.tap(find.byKey(const Key('profilePhotoAvatarTap')));
-      await tester.pumpAndSettle();
+        // Verify image size text is not shown below photo
+        expect(find.byKey(const Key('selectedPhotoSizeText')), findsNothing);
+        expect(find.textContaining('Selected image size:'), findsNothing);
 
-      // Verify bottom sheet action menu opened
-      expect(find.text('Profile Photo Options'), findsOneWidget);
-      expect(find.text('Take photo using camera'), findsOneWidget);
-      expect(find.text('Choose photo from gallery'), findsOneWidget);
-      // Since no photo is selected, preview and remove are not shown
-      expect(find.text('Preview photo'), findsNothing);
-      expect(find.text('Remove photo'), findsNothing);
-    });
+        // Tap avatar circle
+        await tester.tap(find.byKey(const Key('profilePhotoAvatarTap')));
+        await tester.pumpAndSettle();
 
-    testWidgets('8. Tapping selected photo avatar opens menu with Preview, Camera, Gallery, and Remove', (tester) async {
-      final tempDir = Directory.systemTemp.createTempSync('photo_selected_test_');
-      final testFile = File('${tempDir.path}/selected_profile.jpg');
-      testFile.writeAsBytesSync(List.filled(1024 * 500, 10)); // 500 KB
+        // Verify action menu displays all 4 actions
+        expect(find.text('Profile Photo Options'), findsOneWidget);
+        expect(find.text('Preview photo'), findsOneWidget);
+        expect(find.text('Take photo using camera'), findsOneWidget);
+        expect(find.text('Choose photo from gallery'), findsOneWidget);
+        expect(find.byKey(const Key('actionRemovePhoto')), findsOneWidget);
 
-      final mockClient = _MockApiClient();
-      final draftStorage = _InMemoryDraftStorage();
-      await draftStorage.saveOnboardingDraft({
-        'profilePhotoPath': testFile.path,
-        'profilePhotoName': 'selected_profile.jpg',
-      });
-      final repo = OnboardingRepositoryImpl(apiClient: mockClient, draftStorage: draftStorage);
+        // Tap Preview photo
+        await tester.tap(find.text('Preview photo'));
+        await tester.pumpAndSettle();
 
-      final container = ProviderContainer(
-        overrides: [
-          tokenStorageProvider.overrideWithValue(_FakeTokenStorage()),
-          draftStorageProvider.overrideWithValue(draftStorage),
-          onboardingRepositoryProvider.overrideWithValue(repo),
-        ],
-      );
-      addTearDown(container.dispose);
-      await container.read(onboardingStateProvider.notifier).loadInitialProgress();
+        // Preview dialog is visible with Close button
+        expect(
+          find.byKey(const Key('closePhotoPreviewButton')),
+          findsOneWidget,
+        );
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(
-            home: ProfilePhotoScreen(),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        // Close preview
+        await tester.tap(find.byKey(const Key('closePhotoPreviewButton')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('closePhotoPreviewButton')), findsNothing);
 
-      // Verify image size is displayed
-      expect(find.byKey(const Key('selectedPhotoSizeText')), findsOneWidget);
+        // Re-open action menu and tap Remove photo
+        await tester.tap(find.byKey(const Key('profilePhotoAvatarTap')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('actionRemovePhoto')));
+        await tester.pumpAndSettle();
 
-      // Tap avatar circle
-      await tester.tap(find.byKey(const Key('profilePhotoAvatarTap')));
-      await tester.pumpAndSettle();
+        // Photo and size display should now be removed
+        expect(find.byKey(const Key('selectedPhotoSizeText')), findsNothing);
 
-      // Verify action menu displays all 4 actions
-      expect(find.text('Profile Photo Options'), findsOneWidget);
-      expect(find.text('Preview photo'), findsOneWidget);
-      expect(find.text('Take photo using camera'), findsOneWidget);
-      expect(find.text('Choose photo from gallery'), findsOneWidget);
-      expect(find.byKey(const Key('actionRemovePhoto')), findsOneWidget);
-
-      // Tap Preview photo
-      await tester.tap(find.text('Preview photo'));
-      await tester.pumpAndSettle();
-
-      // Preview dialog is visible with Close button
-      expect(find.byKey(const Key('closePhotoPreviewButton')), findsOneWidget);
-
-      // Close preview
-      await tester.tap(find.byKey(const Key('closePhotoPreviewButton')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('closePhotoPreviewButton')), findsNothing);
-
-      // Re-open action menu and tap Remove photo
-      await tester.tap(find.byKey(const Key('profilePhotoAvatarTap')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('actionRemovePhoto')));
-      await tester.pumpAndSettle();
-
-      // Photo and size display should now be removed
-      expect(find.byKey(const Key('selectedPhotoSizeText')), findsNothing);
-
-      tempDir.deleteSync(recursive: true);
-    });
+        tempDir.deleteSync(recursive: true);
+      },
+    );
   });
 }

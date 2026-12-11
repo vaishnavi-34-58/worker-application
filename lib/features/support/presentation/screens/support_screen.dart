@@ -21,6 +21,31 @@ class SupportScreen extends ConsumerStatefulWidget {
 }
 
 class _SupportScreenState extends ConsumerState<SupportScreen> {
+  Future<void> _refreshSupport() async {
+    final notifier = ref.read(supportStateProvider.notifier);
+    await Future.wait<void>([
+      notifier.loadTickets(),
+      ref
+          .read(notificationsStateProvider.notifier)
+          .refreshUnreadCount()
+          .catchError((_) {}),
+    ]);
+    if (!mounted) return;
+    final errMsg = ref.read(supportStateProvider).errorMessage;
+    if (errMsg == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        key: const Key('supportRefreshErrorSnackBar'),
+        content: Text(errMsg),
+        backgroundColor: AppColors.error,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -34,7 +59,6 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(supportStateProvider);
-    final notifier = ref.read(supportStateProvider.notifier);
     final unreadCount = ref.watch(
       notificationsStateProvider.select((s) => s.unreadCount),
     );
@@ -131,27 +155,16 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
               },
             ),
             IconButton(
+              key: const Key('supportRefreshButton'),
               icon: const Icon(Icons.refresh_rounded, color: AppColors.navy),
               tooltip: 'Refresh',
-              onPressed: () {
-                notifier.loadTickets();
-                ref
-                    .read(notificationsStateProvider.notifier)
-                    .refreshUnreadCount();
-              },
+              onPressed: _refreshSupport,
             ),
           ],
         ),
         body: SafeArea(
           child: RefreshIndicator(
-            onRefresh: () async {
-              await Future.wait([
-                notifier.loadTickets(),
-                ref
-                    .read(notificationsStateProvider.notifier)
-                    .refreshUnreadCount(),
-              ]);
-            },
+            onRefresh: _refreshSupport,
             color: AppColors.teal,
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -356,6 +369,45 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                   ),
                   const SizedBox(height: 10),
 
+                  if (state.errorMessage != null && !state.isLoading) ...[
+                    Container(
+                      key: const Key('supportErrorBanner'),
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.dangerTint,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.error.withAlpha(60),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.wifi_off_rounded,
+                            size: 18,
+                            color: AppColors.error,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              state.errorMessage!,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.dangerStrong,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _refreshSupport,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   // Requests List or Empty State
                   if (state.isLoading)
                     const Center(

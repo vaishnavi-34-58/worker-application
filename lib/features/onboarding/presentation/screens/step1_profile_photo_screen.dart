@@ -75,7 +75,9 @@ class _OnboardingStep1ProfilePhotoScreenState
         });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Selected photo is empty. Please choose another photo.'),
+            content: Text(
+              'Selected photo is empty. Please choose another photo.',
+            ),
             backgroundColor: AppColors.error,
           ),
         );
@@ -103,8 +105,7 @@ class _OnboardingStep1ProfilePhotoScreenState
       XFile confirmedFile = file;
       if (source == ImageSource.gallery) {
         if (!mounted) return;
-        final adjusted =
-            await ProfilePhotoAdjustScreen.show(context, file);
+        final adjusted = await ProfilePhotoAdjustScreen.show(context, file);
         if (adjusted == null) {
           // User cancelled photo adjustment
           return;
@@ -115,8 +116,9 @@ class _OnboardingStep1ProfilePhotoScreenState
       final confirmedBytes = await confirmedFile.readAsBytes();
       if (!mounted) return;
       final confirmedSize = confirmedBytes.length;
-      final confirmedOversized =
-          !DocumentValidationUtils.isFileSizeValid(confirmedSize);
+      final confirmedOversized = !DocumentValidationUtils.isFileSizeValid(
+        confirmedSize,
+      );
 
       setState(() {
         _selectedImage = confirmedFile;
@@ -200,10 +202,14 @@ class _OnboardingStep1ProfilePhotoScreenState
                 if (hasPhoto) ...[
                   ListTile(
                     key: const Key('actionPreviewPhoto'),
-                    leading: const Icon(Icons.visibility_outlined,
-                        color: AppColors.navy),
-                    title: const Text('Preview photo',
-                        style: TextStyle(fontWeight: FontWeight.w600)),
+                    leading: const Icon(
+                      Icons.visibility_outlined,
+                      color: AppColors.navy,
+                    ),
+                    title: const Text(
+                      'Preview photo',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     onTap: () {
                       Navigator.of(ctx).pop();
                       _showPhotoPreview();
@@ -213,10 +219,14 @@ class _OnboardingStep1ProfilePhotoScreenState
                 if (_selectedImage != null) ...[
                   ListTile(
                     key: const Key('actionAdjustPhoto'),
-                    leading: const Icon(Icons.crop_rotate_rounded,
-                        color: AppColors.navy),
-                    title: const Text('Adjust & frame photo',
-                        style: TextStyle(fontWeight: FontWeight.w600)),
+                    leading: const Icon(
+                      Icons.crop_rotate_rounded,
+                      color: AppColors.navy,
+                    ),
+                    title: const Text(
+                      'Adjust & frame photo',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     onTap: () async {
                       Navigator.of(ctx).pop();
                       final adjusted = await ProfilePhotoAdjustScreen.show(
@@ -229,20 +239,26 @@ class _OnboardingStep1ProfilePhotoScreenState
                           _selectedImage = adjusted;
                           _selectedFileSizeBytes = bytes.length;
                         });
-                        ref.read(onboardingStateProvider.notifier).saveStepDraft({
-                          'profilePhotoPath': adjusted.path,
-                          'profilePhotoName': adjusted.name,
-                        });
+                        ref
+                            .read(onboardingStateProvider.notifier)
+                            .saveStepDraft({
+                              'profilePhotoPath': adjusted.path,
+                              'profilePhotoName': adjusted.name,
+                            });
                       }
                     },
                   ),
                 ],
                 ListTile(
                   key: const Key('actionTakePhoto'),
-                  leading: const Icon(Icons.photo_camera_outlined,
-                      color: AppColors.navy),
-                  title: const Text('Take photo using camera',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  leading: const Icon(
+                    Icons.photo_camera_outlined,
+                    color: AppColors.navy,
+                  ),
+                  title: const Text(
+                    'Take photo using camera',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     _pickImage(ImageSource.camera);
@@ -250,10 +266,14 @@ class _OnboardingStep1ProfilePhotoScreenState
                 ),
                 ListTile(
                   key: const Key('actionChooseGallery'),
-                  leading: const Icon(Icons.photo_library_outlined,
-                      color: AppColors.navy),
-                  title: const Text('Choose photo from gallery',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  leading: const Icon(
+                    Icons.photo_library_outlined,
+                    color: AppColors.navy,
+                  ),
+                  title: const Text(
+                    'Choose photo from gallery',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     _pickImage(ImageSource.gallery);
@@ -263,13 +283,16 @@ class _OnboardingStep1ProfilePhotoScreenState
                   const Divider(height: 8),
                   ListTile(
                     key: const Key('actionRemovePhoto'),
-                    leading: const Icon(Icons.delete_outline_rounded,
-                        color: AppColors.danger),
+                    leading: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: AppColors.danger,
+                    ),
                     title: const Text(
                       'Remove photo',
                       style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.danger),
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.danger,
+                      ),
                     ),
                     onTap: () {
                       Navigator.of(ctx).pop();
@@ -296,8 +319,10 @@ class _OnboardingStep1ProfilePhotoScreenState
       builder: (ctx) {
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -305,8 +330,11 @@ class _OnboardingStep1ProfilePhotoScreenState
                 alignment: Alignment.topRight,
                 child: IconButton(
                   key: const Key('closePhotoPreviewButton'),
-                  icon: const Icon(Icons.close_rounded,
-                      color: Colors.white, size: 28),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Colors.white,
+                    size: 28,
+                  ),
                   tooltip: 'Close Preview',
                   onPressed: () => Navigator.of(ctx).pop(),
                 ),
@@ -317,10 +345,7 @@ class _OnboardingStep1ProfilePhotoScreenState
                   constraints: const BoxConstraints(maxHeight: 400),
                   color: Colors.black,
                   child: localPath != null
-                      ? Image.file(
-                          File(localPath),
-                          fit: BoxFit.contain,
-                        )
+                      ? Image.file(File(localPath), fit: BoxFit.contain)
                       : Image.network(
                           remoteUrl!,
                           fit: BoxFit.contain,
@@ -359,7 +384,8 @@ class _OnboardingStep1ProfilePhotoScreenState
   Future<void> _handleContinue() async {
     if (_selectedImage == null) {
       setState(() {
-        _photoError = 'Please upload or select a clear profile photo to continue.';
+        _photoError =
+            'Please upload or select a clear profile photo to continue.';
       });
       return;
     }
@@ -386,17 +412,24 @@ class _OnboardingStep1ProfilePhotoScreenState
       final bytes = await _selectedImage!.readAsBytes();
       if (!mounted) return;
       if (bytes.isEmpty) {
-        setState(() => _photoError = 'Selected photo is empty. Please choose another photo.');
+        setState(
+          () => _photoError =
+              'Selected photo is empty. Please choose another photo.',
+        );
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Selected photo is empty. Please choose another photo.'),
+            content: Text(
+              'Selected photo is empty. Please choose another photo.',
+            ),
             backgroundColor: AppColors.error,
           ),
         );
         return;
       }
       if (!DocumentValidationUtils.isFileSizeValid(bytes.length)) {
-        setState(() => _photoError = DocumentValidationUtils.photoSizeExceededMessage);
+        setState(
+          () => _photoError = DocumentValidationUtils.photoSizeExceededMessage,
+        );
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(DocumentValidationUtils.photoSizeExceededMessage),
@@ -475,529 +508,505 @@ class _OnboardingStep1ProfilePhotoScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-          // Step Header & Progress Indicator
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.infoTint,
-                    borderRadius: BorderRadius.circular(9999),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircleAvatar(
-                        radius: 3,
-                        backgroundColor: AppColors.teal,
-                      ),
-                      SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          'STEP 1 OF 6',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.tealInk,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Flexible(
-                child: Text(
-                  'Profile photo',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.navy,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          // Progress Bar
-          ClipRRect(
-            borderRadius: BorderRadius.circular(9999),
-            child: const LinearProgressIndicator(
-              value: 1 / 6,
-              minHeight: 6,
-              backgroundColor: AppColors.surfaceSoft,
-              valueColor: AlwaysStoppedAnimation<Color>(AppColors.teal),
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Title & Description
-          const Text(
-            'Add your profile photo',
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-              color: AppColors.navy,
-              letterSpacing: -0.5,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceSoft,
-              borderRadius: BorderRadius.circular(9999),
-            ),
-            child: const Text(
-              'Optional — you can add this later',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textMuted,
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Help households recognize you when you arrive.',
-            style: TextStyle(
-              fontSize: 13.5,
-              color: AppColors.textBody,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // 184px Avatar Container
-          Center(
-            child: Stack(
-              clipBehavior: Clip.none,
+            // Step Header & Progress Indicator
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                GestureDetector(
-                  key: const Key('profilePhotoAvatarTap'),
-                  onTap: _showPhotoActionMenu,
+                Flexible(
                   child: Container(
-                    width: 180,
-                    height: 180,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
-                      shape: BoxShape.circle,
                       color: AppColors.infoTint,
-                      border: Border.all(
-                        color: _selectedImage != null
-                            ? (_isImageOversized
-                                ? AppColors.error
-                                : Colors.white)
-                            : AppColors.lineWarm,
-                        width: 3,
-                      ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x14000000),
-                          blurRadius: 12,
-                          offset: Offset(0, 4),
+                      borderRadius: BorderRadius.circular(9999),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 3,
+                          backgroundColor: AppColors.teal,
+                        ),
+                        SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'STEP 1 OF 6',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.tealInk,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                    child: ClipOval(
-                      child: _selectedImage != null
-                          ? Image.file(
-                              File(_selectedImage!.path),
-                              fit: BoxFit.cover,
-                              width: 180,
-                              height: 180,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const Center(
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Flexible(
+                  child: Text(
+                    'Profile photo',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Progress Bar
+            ClipRRect(
+              borderRadius: BorderRadius.circular(9999),
+              child: const LinearProgressIndicator(
+                value: 1 / 6,
+                minHeight: 6,
+                backgroundColor: AppColors.surfaceSoft,
+                valueColor: AlwaysStoppedAnimation<Color>(AppColors.teal),
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Title & Description
+            const Text(
+              'Add your profile photo',
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.bold,
+                color: AppColors.navy,
+                letterSpacing: -0.5,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceSoft,
+                borderRadius: BorderRadius.circular(9999),
+              ),
+              child: const Text(
+                'Optional — you can add this later',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Help households recognize you when you arrive.',
+              style: TextStyle(
+                fontSize: 13.5,
+                color: AppColors.textBody,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // 184px Avatar Container
+            Center(
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  GestureDetector(
+                    key: const Key('profilePhotoAvatarTap'),
+                    onTap: _showPhotoActionMenu,
+                    child: Container(
+                      width: 180,
+                      height: 180,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.infoTint,
+                        border: Border.all(
+                          color: _selectedImage != null
+                              ? (_isImageOversized
+                                    ? AppColors.error
+                                    : Colors.white)
+                              : AppColors.lineWarm,
+                          width: 3,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x14000000),
+                            blurRadius: 12,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: ClipOval(
+                        child: _selectedImage != null
+                            ? Image.file(
+                                File(_selectedImage!.path),
+                                fit: BoxFit.cover,
+                                width: 180,
+                                height: 180,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const Center(
+                                      child: Icon(
+                                        Icons.person_outline_rounded,
+                                        size: 84,
+                                        color: AppColors.lineStrong,
+                                      ),
+                                    ),
+                              )
+                            : const Center(
                                 child: Icon(
                                   Icons.person_outline_rounded,
                                   size: 84,
                                   color: AppColors.lineStrong,
                                 ),
                               ),
-                            )
-                          : const Center(
-                              child: Icon(
-                                Icons.person_outline_rounded,
-                                size: 84,
-                                color: AppColors.lineStrong,
-                              ),
+                      ),
+                    ),
+                  ),
+                  // Camera FAB on bottom right
+                  Positioned(
+                    right: 4,
+                    bottom: 4,
+                    child: InkWell(
+                      onTap: () => _pickImage(ImageSource.camera),
+                      borderRadius: BorderRadius.circular(9999),
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: _selectedImage != null
+                              ? Colors.white
+                              : AppColors.navy,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _selectedImage != null
+                                ? AppColors.lineWarm
+                                : Colors.white,
+                            width: 2,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x1A000000),
+                              blurRadius: 6,
+                              offset: Offset(0, 2),
                             ),
+                          ],
+                        ),
+                        child: Icon(
+                          Icons.camera_alt_rounded,
+                          size: 20,
+                          color: _selectedImage != null
+                              ? AppColors.navy
+                              : Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // Two Balanced Photo Action Buttons
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                      label: Text(
+                        _selectedImage != null ? 'Retake Photo' : 'Take Photo',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.navy,
+                        backgroundColor: Colors.white,
+                        side: const BorderSide(color: AppColors.lineWarm),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () => _pickImage(ImageSource.camera),
                     ),
                   ),
                 ),
-                // Camera FAB on bottom right
-                Positioned(
-                  right: 4,
-                  bottom: 4,
-                  child: InkWell(
-                    onTap: () => _pickImage(ImageSource.camera),
-                    borderRadius: BorderRadius.circular(9999),
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: _selectedImage != null
-                            ? Colors.white
-                            : AppColors.navy,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _selectedImage != null
-                              ? AppColors.lineWarm
-                              : Colors.white,
-                          width: 2,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SizedBox(
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.photo_library_outlined, size: 18),
+                      label: const Text('From Gallery'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.navy,
+                        backgroundColor: Colors.white,
+                        side: const BorderSide(color: AppColors.lineWarm),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x1A000000),
-                            blurRadius: 6,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
                       ),
-                      child: Icon(
-                        Icons.camera_alt_rounded,
-                        size: 20,
-                        color: _selectedImage != null
-                            ? AppColors.navy
-                            : Colors.white,
-                      ),
+                      onPressed: () => _pickImage(ImageSource.gallery),
                     ),
                   ),
                 ),
               ],
             ),
-          ),
 
-          // Display selected image file size
-          if (_selectedFileSizeBytes != null) ...[
-            const SizedBox(height: 12),
-            Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: _isImageOversized
-                      ? AppColors.errorLight
-                      : AppColors.surfaceSoft,
-                  borderRadius: BorderRadius.circular(9999),
-                  border: Border.all(
-                    color: _isImageOversized
-                        ? AppColors.error.withAlpha(80)
-                        : AppColors.lineWarm,
+            // Adjust & Remove action pills if photo selected
+            if (_selectedImage != null) ...[
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TextButton.icon(
+                    key: const Key('adjustPhotoActionButton'),
+                    icon: const Icon(
+                      Icons.crop_rotate_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                    label: const Text(
+                      'Adjust framing',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    onPressed: () async {
+                      final adjusted = await ProfilePhotoAdjustScreen.show(
+                        context,
+                        _selectedImage!,
+                      );
+                      if (adjusted != null && mounted) {
+                        final bytes = await adjusted.readAsBytes();
+                        setState(() {
+                          _selectedImage = adjusted;
+                          _selectedFileSizeBytes = bytes.length;
+                        });
+                        ref
+                            .read(onboardingStateProvider.notifier)
+                            .saveStepDraft({
+                              'profilePhotoPath': adjusted.path,
+                              'profilePhotoName': adjusted.name,
+                            });
+                      }
+                    },
                   ),
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    key: const Key('removePhotoButton'),
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      size: 16,
+                      color: AppColors.danger,
+                    ),
+                    label: const Text(
+                      'Remove photo',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.danger,
+                      ),
+                    ),
+                    onPressed: _removePhoto,
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 14),
+
+            // Photo Confirmation or Guidelines Card
+            if (_selectedImage != null && !_isImageOversized)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.successLight,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.success.withAlpha(40)),
+                ),
+                child: const Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: AppColors.successStrong,
+                      child: Icon(
+                        Icons.check_rounded,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                    ),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Photo looks good!',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.successStrong,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Your photo will be visible to households so they can recognize you.',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textBody,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else if (_selectedImage == null)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceSoft,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.lineWarm),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.lightbulb_outline_rounded,
+                          size: 18,
+                          color: AppColors.navy,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Photo guidelines',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    _buildGuidelineItem('Face clearly visible in frame'),
+                    const SizedBox(height: 4),
+                    _buildGuidelineItem('Use natural or well-lit lighting'),
+                    const SizedBox(height: 4),
+                    _buildGuidelineItem(
+                      'Avoid sunglasses, masks, or heavy filters',
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 24),
+
+            if (_photoError != null) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.errorLight,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.error.withAlpha(60)),
                 ),
                 child: Row(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      _isImageOversized
-                          ? Icons.error_outline_rounded
-                          : Icons.insert_drive_file_outlined,
-                      size: 14,
-                      color: _isImageOversized
-                          ? AppColors.error
-                          : AppColors.textNavy,
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AppColors.error,
+                      size: 18,
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Selected image size: ${DocumentValidationUtils.formatBytesToMb(_selectedFileSizeBytes!)}',
-                      key: const Key('selectedPhotoSizeText'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: _isImageOversized
-                            ? AppColors.error
-                            : AppColors.textNavy,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _photoError!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
-          const SizedBox(height: 16),
-
-          // Two Balanced Photo Action Buttons
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 48,
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                    label: Text(_selectedImage != null ? 'Retake Photo' : 'Take Photo'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.navy,
-                      backgroundColor: Colors.white,
-                      side: const BorderSide(color: AppColors.lineWarm),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onPressed: () => _pickImage(ImageSource.camera),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: SizedBox(
-                  height: 48,
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: const Text('From Gallery'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.navy,
-                      backgroundColor: Colors.white,
-                      side: const BorderSide(color: AppColors.lineWarm),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onPressed: () => _pickImage(ImageSource.gallery),
-                  ),
-                ),
-              ),
             ],
-          ),
 
-          // Adjust & Remove action pills if photo selected
-          if (_selectedImage != null) ...[
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                TextButton.icon(
-                  key: const Key('adjustPhotoActionButton'),
-                  icon: const Icon(
-                    Icons.crop_rotate_rounded,
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
-                  label: const Text(
-                    'Adjust framing',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                  onPressed: () async {
-                    final adjusted = await ProfilePhotoAdjustScreen.show(
-                      context,
-                      _selectedImage!,
-                    );
-                    if (adjusted != null && mounted) {
-                      final bytes = await adjusted.readAsBytes();
-                      setState(() {
-                        _selectedImage = adjusted;
-                        _selectedFileSizeBytes = bytes.length;
-                      });
-                      ref.read(onboardingStateProvider.notifier).saveStepDraft({
-                        'profilePhotoPath': adjusted.path,
-                        'profilePhotoName': adjusted.name,
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(width: 8),
-                TextButton.icon(
-                  key: const Key('removePhotoButton'),
-                  icon: const Icon(
-                    Icons.delete_outline_rounded,
-                    size: 16,
-                    color: AppColors.danger,
-                  ),
-                  label: const Text(
-                    'Remove photo',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.danger,
-                    ),
-                  ),
-                  onPressed: _removePhoto,
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 14),
-
-          // Photo Confirmation or Guidelines Card
-          if (_selectedImage != null && !_isImageOversized)
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.successLight,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.success.withAlpha(40)),
-              ),
-              child: const Row(
-                children: [
-                  CircleAvatar(
-                    radius: 14,
-                    backgroundColor: AppColors.successStrong,
-                    child: Icon(Icons.check_rounded, color: Colors.white, size: 16),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Photo looks good!',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.successStrong,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Your photo will be visible to households so they can recognize you.',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.textBody,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else if (_selectedImage == null)
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceSoft,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.lineWarm),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.lightbulb_outline_rounded, size: 18, color: AppColors.navy),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Photo guidelines',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.navy,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  _buildGuidelineItem('Face clearly visible in frame'),
-                  const SizedBox(height: 4),
-                  _buildGuidelineItem('Use natural or well-lit lighting'),
-                  const SizedBox(height: 4),
-                  _buildGuidelineItem('Avoid sunglasses, masks, or heavy filters'),
-                ],
-              ),
-            ),
-          const SizedBox(height: 24),
-
-          if (_photoError != null) ...[
-            Container(
+            // Primary Next Button
+            SizedBox(
               width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 14),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.errorLight,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.error.withAlpha(60)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.error_outline_rounded,
-                    color: AppColors.error,
-                    size: 18,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: _isUploading ? null : _handleContinue,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.navy,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _photoError!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.error,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          // Primary Next Button
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton(
-              onPressed: _isUploading ? null : _handleContinue,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.navy,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  elevation: 0,
                 ),
-                elevation: 0,
-              ),
-              child: _isUploading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  : const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'Next',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
+                child: _isUploading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
                           ),
                         ),
-                        SizedBox(width: 6),
-                        Icon(Icons.arrow_forward_rounded, size: 18),
-                      ],
-                    ),
+                      )
+                    : const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Next',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          SizedBox(width: 6),
+                          Icon(Icons.arrow_forward_rounded, size: 18),
+                        ],
+                      ),
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
+            const SizedBox(height: 8),
 
-          // Skip for now Action
-          Center(
-            child: TextButton(
-              onPressed: () => widget.onNext(),
-              child: const Text(
-                'Skip for now',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textMuted,
+            // Skip for now Action
+            Center(
+              child: TextButton(
+                onPressed: () => widget.onNext(),
+                child: const Text(
+                  'Skip for now',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textMuted,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 24),
-        ],
+            const SizedBox(height: 24),
+          ],
         ),
       ),
     );
@@ -1014,21 +1023,14 @@ class _OnboardingStep1ProfilePhotoScreenState
             shape: BoxShape.circle,
           ),
           child: const Center(
-            child: Icon(
-              Icons.check_rounded,
-              size: 11,
-              color: AppColors.navy,
-            ),
+            child: Icon(Icons.check_rounded, size: 11, color: AppColors.navy),
           ),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textBody,
-            ),
+            style: const TextStyle(fontSize: 12, color: AppColors.textBody),
           ),
         ),
       ],

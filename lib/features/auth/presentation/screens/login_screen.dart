@@ -42,7 +42,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
     if (raw.length != 10 || !PhoneNumberUtils.isValidIndianMobile(raw)) {
-      setState(() => _mobileError = 'Please enter a valid Indian mobile number.');
+      setState(
+        () => _mobileError = 'Please enter a valid Indian mobile number.',
+      );
       return;
     }
     setState(() => _mobileError = null);
@@ -52,12 +54,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!mounted) return;
 
     if (success) {
-      Navigator.of(
-        context,
-      ).pushNamed(RouteNames.otpVerification, arguments: {
-        'mobile': raw,
-        'isRegistration': false,
-      });
+      Navigator.of(context).pushNamed(
+        RouteNames.otpVerification,
+        arguments: {'mobile': raw, 'isRegistration': false},
+      );
     } else {
       final rawError = ref.read(authStateProvider).errorMessage;
       final error = PhoneNumberUtils.sanitizeErrorMessage(
@@ -68,7 +68,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           (rawError.toLowerCase().contains('mobile') ||
               rawError.toLowerCase().contains('phone') ||
               rawError.toLowerCase().contains('invalid mobile'))) {
-        setState(() => _mobileError = 'Please enter a valid Indian mobile number.');
+        setState(
+          () => _mobileError = 'Please enter a valid Indian mobile number.',
+        );
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -248,8 +250,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         color: _mobileError != null
                             ? AppColors.error
                             : (_mobileFocusNode.hasFocus
-                                ? AppColors.navy
-                                : AppColors.borderLight),
+                                  ? AppColors.navy
+                                  : AppColors.borderLight),
                         width: _mobileError != null
                             ? 1.5
                             : (_mobileFocusNode.hasFocus ? 1.6 : 1.0),
@@ -503,16 +505,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: 36),
-
-                  // Terms & Privacy Note
-                  const Center(
-                    child: Text(
-                      "By continuing, you agree to SevaNest's Terms of Service and Privacy Policy.",
-                      style: TextStyle(fontSize: 12, color: AppColors.textBody),
-                      textAlign: TextAlign.center,
                     ),
                   ),
                 ],

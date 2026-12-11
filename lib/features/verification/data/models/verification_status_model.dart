@@ -403,6 +403,7 @@ class KycDocumentItemModel {
     this.localBackPath,
     this.fileName,
     this.fileSizeBytes,
+    this.fileDigest,
     this.contentType,
     this.status = 'PENDING_UPLOAD',
     this.isUploaded = false,
@@ -420,6 +421,7 @@ class KycDocumentItemModel {
   final String? localBackPath;
   final String? fileName;
   final int? fileSizeBytes;
+  final String? fileDigest;
   final String? contentType;
   final String status;
   final bool isUploaded;
@@ -441,6 +443,7 @@ class KycDocumentItemModel {
     String? localBackPath,
     String? fileName,
     int? fileSizeBytes,
+    String? fileDigest,
     String? contentType,
     String? status,
     bool? isUploaded,
@@ -458,6 +461,7 @@ class KycDocumentItemModel {
       localBackPath: localBackPath ?? this.localBackPath,
       fileName: fileName ?? this.fileName,
       fileSizeBytes: fileSizeBytes ?? this.fileSizeBytes,
+      fileDigest: fileDigest ?? this.fileDigest,
       contentType: contentType ?? this.contentType,
       status: status ?? this.status,
       isUploaded: isUploaded ?? this.isUploaded,
@@ -478,6 +482,7 @@ class KycDocumentItemModel {
       if (localBackPath != null) 'localBackPath': localBackPath,
       if (fileName != null) 'fileName': fileName,
       if (fileSizeBytes != null) 'fileSizeBytes': fileSizeBytes,
+      if (fileDigest != null) 'fileDigest': fileDigest,
       if (contentType != null) 'contentType': contentType,
       'status': status,
       'isUploaded': isUploaded,
@@ -498,6 +503,7 @@ class KycDocumentItemModel {
       localBackPath: json['localBackPath'] as String?,
       fileName: json['fileName'] as String?,
       fileSizeBytes: json['fileSizeBytes'] as int?,
+      fileDigest: json['fileDigest'] as String?,
       contentType: json['contentType'] as String?,
       status: (json['status'] ?? 'PENDING_UPLOAD') as String,
       isUploaded: json['isUploaded'] as bool? ?? false,

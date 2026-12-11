@@ -80,6 +80,10 @@ abstract final class PhoneNumberUtils {
       return defaultMessage;
     }
 
+    if (text.toLowerCase().contains('time windows must not overlap')) {
+      return 'These time slots overlap. Please change the timings so each slot has a different time.';
+    }
+
     if (text.toLowerCase().contains('categoryid') &&
         text.toLowerCase().contains('uuid')) {
       return 'Please select at least one standard service category. Custom services will be reviewed by our team.';

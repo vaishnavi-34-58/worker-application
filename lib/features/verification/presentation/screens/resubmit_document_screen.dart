@@ -64,6 +64,60 @@ class _ResubmitDocumentScreenState
   String? _employerNameError;
   String? _employerMobileError;
   late bool _isTerminalLocal;
+  String? _initialRejectedFileName;
+  int? _initialRejectedSizeBytes;
+  String? _initialRejectedFileDigest;
+  String? _initialRejectedLocalPath;
+
+  void _clearSelectedFile() {
+    _resetPendingUploadProgress();
+    _selectedFilePath = null;
+    _selectedFileName = null;
+    _selectedFileSize = null;
+    _selectedFileBytes = null;
+    _isPdfSelected = false;
+  }
+
+  bool _isUnchangedRejectedFile({
+    required String? fileName,
+    required List<int> bytes,
+  }) {
+    if (widget.isInitialUpload) return false;
+    final obState = ref.read(onboardingStateProvider);
+    final liveCheck = obState.verificationStatus?.getCheck(widget.checkType);
+    final isResubmittingRejected =
+        liveCheck == null ||
+        liveCheck.isRejected ||
+        liveCheck.isReverificationRequested;
+    if (!isResubmittingRejected) return false;
+
+    // When we already uploaded & stored a new replacement document during this session
+    // and are retrying confirmation/check submission (e.g. after 500 on submitCheck),
+    // never treat that in-flight replacement as the old rejected file.
+    if (_isStorageUploaded && _uploadedDocumentId != null) return false;
+
+    final latestDoc = liveCheck?.latestDocument;
+    final storedDoc = obState.getDocument(widget.checkType);
+    final serverDocIsDifferent =
+        latestDoc != null &&
+        _uploadedDocumentId != null &&
+        latestDoc.id == _uploadedDocumentId;
+
+    return DocumentValidationUtils.isUnchangedRejectedDocument(
+      selectedFileName: fileName,
+      selectedBytes: bytes,
+      rejectedFileName:
+          _initialRejectedFileName ??
+          (serverDocIsDifferent ? null : latestDoc?.fileName) ??
+          storedDoc?.fileName,
+      rejectedSizeBytes:
+          _initialRejectedSizeBytes ??
+          (serverDocIsDifferent ? null : latestDoc?.sizeBytes) ??
+          storedDoc?.fileSizeBytes,
+      rejectedContentDigest: _initialRejectedFileDigest,
+      rejectedLocalFilePath: _initialRejectedLocalPath,
+    );
+  }
 
   void _resetPendingUploadProgress() {
     _uploadedDocumentId = null;
@@ -96,6 +150,14 @@ class _ResubmitDocumentScreenState
     _docNumberController = TextEditingController();
     _expiresOnController = TextEditingController();
     final obState = ref.read(onboardingStateProvider);
+    final initialCheck = obState.verificationStatus?.getCheck(widget.checkType);
+    final initialDoc = initialCheck?.latestDocument;
+    final initialStored = obState.getDocument(widget.checkType);
+    _initialRejectedFileName = initialDoc?.fileName ?? initialStored?.fileName;
+    _initialRejectedSizeBytes =
+        initialDoc?.sizeBytes ?? initialStored?.fileSizeBytes;
+    _initialRejectedFileDigest = initialStored?.fileDigest;
+    _initialRejectedLocalPath = initialStored?.localFilePath;
     final profEmp = obState.profile?.previousEmployer;
     final draftEmp =
         obState.draftData['previousEmployer'] as Map<String, dynamic>?;
@@ -157,13 +219,20 @@ class _ResubmitDocumentScreenState
       if (!validation.isValid) {
         if (!mounted) return;
         setState(() {
+          _clearSelectedFile();
           _uploadError = validation.errorMessage;
           _isRetryableError = false;
-          _selectedFilePath = null;
-          _selectedFileName = null;
-          _selectedFileSize = null;
-          _selectedFileBytes = null;
-          _isPdfSelected = false;
+        });
+        return;
+      }
+
+      if (_isUnchangedRejectedFile(fileName: name, bytes: bytes)) {
+        if (!mounted) return;
+        setState(() {
+          _clearSelectedFile();
+          _uploadError =
+              DocumentValidationUtils.unchangedRejectedDocumentMessage;
+          _isRetryableError = false;
         });
         return;
       }
@@ -207,9 +276,20 @@ class _ResubmitDocumentScreenState
         if (!validation.isValid) {
           if (!mounted) return;
           setState(() {
+            _clearSelectedFile();
             _uploadError =
                 validation.errorMessage ??
                 DocumentValidationUtils.invalidFileContentMessage;
+            _isRetryableError = false;
+          });
+          return;
+        }
+        if (_isUnchangedRejectedFile(fileName: picked.name, bytes: bytes)) {
+          if (!mounted) return;
+          setState(() {
+            _clearSelectedFile();
+            _uploadError =
+                DocumentValidationUtils.unchangedRejectedDocumentMessage;
             _isRetryableError = false;
           });
           return;
@@ -228,12 +308,14 @@ class _ResubmitDocumentScreenState
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not access camera/gallery: $e'),
-          backgroundColor: AppColors.error,
-        ),
+      final friendly = PhoneNumberUtils.sanitizeErrorMessage(
+        e.toString(),
+        defaultMessage: 'Unable to access camera or gallery. Please try again.',
       );
+      setState(() {
+        _uploadError = friendly;
+        _isRetryableError = false;
+      });
     }
   }
 
@@ -263,6 +345,17 @@ class _ResubmitDocumentScreenState
     if (_selectedFileBytes == null || _selectedFileName == null) {
       setState(() {
         _uploadError = 'Upload the required document.';
+      });
+      return;
+    }
+
+    if (_isUnchangedRejectedFile(
+      fileName: _selectedFileName,
+      bytes: _selectedFileBytes!,
+    )) {
+      setState(() {
+        _uploadError = DocumentValidationUtils.unchangedRejectedDocumentMessage;
+        _isRetryableError = false;
       });
       return;
     }
@@ -398,6 +491,7 @@ class _ResubmitDocumentScreenState
             localFilePath: _selectedFilePath ?? '',
             fileName: _selectedFileName!,
             fileSizeBytes: bytes.length,
+            fileDigest: DocumentValidationUtils.computeContentDigest(bytes),
             contentType: contentType,
             status: 'UPLOADED',
             isUploaded: true,

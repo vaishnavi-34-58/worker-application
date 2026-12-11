@@ -588,6 +588,7 @@ class _VerificationStatusScreenState
           surfaceTintColor: Colors.transparent,
           automaticallyImplyLeading: false,
           leading: IconButton(
+            key: const Key('verificationStatusBackButton'),
             icon: const Icon(
               Icons.arrow_back_ios_new_rounded,
               size: 18,
@@ -1266,7 +1267,10 @@ class _VerificationStatusScreenState
                       (c) => c.isRejected || c.isReverificationRequested,
                     );
                     final anyNotSubmitted = checks.any(
-                      (c) => c.status.toUpperCase() == 'NOT_SUBMITTED',
+                      (c) =>
+                          c.status.toUpperCase() == 'NOT_SUBMITTED' &&
+                          (c.required ||
+                              (status?.isCheckRequired(c.checkType) ?? false)),
                     );
 
                     final step1Done =

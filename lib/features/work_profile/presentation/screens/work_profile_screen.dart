@@ -375,6 +375,31 @@ class _WorkProfileScreenState extends ConsumerState<WorkProfileScreen> {
                                 color: AppColors.textHeadline,
                               ),
                             ),
+                            if (profile
+                                .categoryExperienceMonths
+                                .isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Wrap(
+                                spacing: 10,
+                                runSpacing: 4,
+                                children: [
+                                  for (
+                                    var i = 0;
+                                    i < profile.categoryIds.length;
+                                    i++
+                                  )
+                                    if (profile.categoryExperienceMonths
+                                        .containsKey(profile.categoryIds[i]))
+                                      Text(
+                                        '${i < profile.categoryNames.length ? profile.categoryNames[i] : profile.categoryIds[i]}: ${(profile.categoryExperienceMonths[profile.categoryIds[i]]! / 12).floor()} yrs',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 16),
@@ -465,14 +490,11 @@ class _WorkProfileScreenState extends ConsumerState<WorkProfileScreen> {
                                             ),
                                           ),
                                           if (profile.expectedSalary > 0 &&
-                                              !state
-                                                  .isChargeBasisPersistedOnBackend) ...[
+                                              resolvedBasis == null) ...[
                                             const SizedBox(height: 2),
-                                            Text(
-                                              resolvedBasis != null
-                                                  ? '${resolvedBasis.label} basis is session-only; backend stores numeric amount.'
-                                                  : 'Period not returned by backend profile API.',
-                                              style: const TextStyle(
+                                            const Text(
+                                              'Tap Edit to set billing period (Daily, Hourly, or Monthly).',
+                                              style: TextStyle(
                                                 fontSize: 10.5,
                                                 color: AppColors.textSecondary,
                                               ),
@@ -1276,7 +1298,16 @@ class _EditPreferencesBottomSheetState
             'Select or add at least one availability time window.';
         isValid = false;
       } else {
-        _timeWindowError = null;
+        final overlapError =
+            CategoryEngagementConfig.validateNonOverlappingWindows(
+              _selectedTimeWindows,
+            );
+        if (overlapError != null) {
+          _timeWindowError = overlapError;
+          isValid = false;
+        } else {
+          _timeWindowError = null;
+        }
       }
     });
     return isValid;
@@ -1293,11 +1324,23 @@ class _EditPreferencesBottomSheetState
           (w) => '${w['start']}-${w['end']}' == key,
         );
       } else {
+        final overlapError =
+            CategoryEngagementConfig.validateNonOverlappingWindows(
+              _selectedTimeWindows,
+              candidateStart: start,
+              candidateEnd: end,
+            );
+        if (overlapError != null) {
+          _timeWindowError = overlapError;
+          return;
+        }
         _selectedTimeWindows.add({'start': start, 'end': end});
       }
       _timeWindowError = _selectedTimeWindows.isEmpty
           ? 'Select or add at least one availability time window.'
-          : null;
+          : CategoryEngagementConfig.validateNonOverlappingWindows(
+              _selectedTimeWindows,
+            );
     });
   }
 
@@ -1311,11 +1354,23 @@ class _EditPreferencesBottomSheetState
       return;
     }
     final key = '$_customStart-$_customEnd';
+    final alreadyExists = _selectedTimeWindows.any(
+      (w) => '${w['start']}-${w['end']}' == key,
+    );
+    if (!alreadyExists) {
+      final overlapError =
+          CategoryEngagementConfig.validateNonOverlappingWindows(
+            _selectedTimeWindows,
+            candidateStart: _customStart,
+            candidateEnd: _customEnd,
+          );
+      if (overlapError != null) {
+        setState(() => _customTimeError = overlapError);
+        return;
+      }
+    }
     setState(() {
-      final exists = _selectedTimeWindows.any(
-        (w) => '${w['start']}-${w['end']}' == key,
-      );
-      if (!exists) {
+      if (!alreadyExists) {
         _selectedTimeWindows.add({'start': _customStart, 'end': _customEnd});
       }
       _customTimeError = null;
@@ -1583,65 +1638,87 @@ class _EditPreferencesBottomSheetState
                                         ),
                                       ),
                                       const SizedBox(height: 6),
-                                      Wrap(
-                                        spacing: 8,
-                                        runSpacing: 8,
-                                        children: entry
-                                            .config
-                                            .allowedEngagements
-                                            .map((opt) {
-                                              final pref = opt.value;
-                                              final isSelected = selectedSet
-                                                  .contains(pref);
-                                              return FilterChip(
-                                                key: Key(
-                                                  'prefChip_${entry.categoryId}_$pref',
-                                                ),
-                                                label: Text(
-                                                  opt.label,
-                                                  style: TextStyle(
-                                                    color: isSelected
-                                                        ? AppColors.primaryDark
-                                                        : AppColors
-                                                              .textHeadline,
-                                                    fontWeight: isSelected
-                                                        ? FontWeight.bold
-                                                        : FontWeight.w500,
-                                                    fontSize: 13,
+                                      if (entry
+                                          .config
+                                          .allowedEngagements
+                                          .isEmpty)
+                                        Text(
+                                          'No engagement options configured for ${entry.categoryName}.',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textMuted,
+                                          ),
+                                        )
+                                      else
+                                        Wrap(
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          children: entry
+                                              .config
+                                              .allowedEngagements
+                                              .map((opt) {
+                                                final pref = opt.value;
+                                                final isSelected = selectedSet
+                                                    .contains(pref);
+                                                return FilterChip(
+                                                  key: Key(
+                                                    'prefChip_${entry.categoryId}_$pref',
                                                   ),
-                                                ),
-                                                selected: isSelected,
-                                                selectedColor:
-                                                    AppColors.primaryLight,
-                                                checkmarkColor:
-                                                    AppColors.primaryDark,
-                                                onSelected: (selected) {
-                                                  setState(() {
-                                                    final updated =
-                                                        Set<String>.from(
-                                                          selectedSet,
-                                                        );
-                                                    if (selected) {
-                                                      updated.add(pref);
-                                                    } else if (updated.length >
-                                                        1) {
-                                                      updated.remove(pref);
-                                                    }
-                                                    _engagementsByCategory[entry
-                                                            .categoryId] =
-                                                        updated;
-                                                    _preferenceError = null;
-                                                    _saveError = null;
-                                                  });
-                                                },
-                                              );
-                                            })
-                                            .toList(),
-                                      ),
+                                                  label: Text(
+                                                    opt.label,
+                                                    style: TextStyle(
+                                                      color: isSelected
+                                                          ? AppColors
+                                                                .primaryDark
+                                                          : AppColors
+                                                                .textHeadline,
+                                                      fontWeight: isSelected
+                                                          ? FontWeight.bold
+                                                          : FontWeight.w500,
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
+                                                  selected: isSelected,
+                                                  selectedColor:
+                                                      AppColors.primaryLight,
+                                                  checkmarkColor:
+                                                      AppColors.primaryDark,
+                                                  onSelected: (selected) {
+                                                    setState(() {
+                                                      final updated =
+                                                          Set<String>.from(
+                                                            selectedSet,
+                                                          );
+                                                      if (selected) {
+                                                        updated.add(pref);
+                                                      } else if (updated
+                                                              .length >
+                                                          1) {
+                                                        updated.remove(pref);
+                                                      }
+                                                      _engagementsByCategory[entry
+                                                              .categoryId] =
+                                                          updated;
+                                                      _preferenceError = null;
+                                                      _saveError = null;
+                                                    });
+                                                  },
+                                                );
+                                              })
+                                              .toList(),
+                                        ),
                                     ],
                                   ),
                                 );
                               })
+                            else if (config.allowedEngagements.isEmpty)
+                              const Text(
+                                'No engagement options configured for this category.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textMuted,
+                                ),
+                              )
                             else
                               Wrap(
                                 spacing: 8,

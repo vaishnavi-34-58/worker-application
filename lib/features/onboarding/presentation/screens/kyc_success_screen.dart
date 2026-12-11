@@ -109,11 +109,7 @@ class _KycSuccessScreenState extends ConsumerState<KycSuccessScreen> {
             child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.sms_outlined,
-                  size: 20,
-                  color: AppColors.navy,
-                ),
+                Icon(Icons.sms_outlined, size: 20, color: AppColors.navy),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -183,21 +179,16 @@ class _TimelineStep extends StatelessWidget {
                         color: Colors.white,
                       )
                     : active
-                    ? const Padding(
-                        padding: EdgeInsets.all(6),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.teal,
-                        ),
+                    ? const Icon(
+                        Icons.hourglass_top_rounded,
+                        size: 15,
+                        color: AppColors.teal,
                       )
                     : null,
               ),
               if (!last)
                 Expanded(
-                  child: Container(
-                    width: 2,
-                    color: AppColors.borderLight,
-                  ),
+                  child: Container(width: 2, color: AppColors.borderLight),
                 ),
             ],
           ),

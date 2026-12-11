@@ -29,10 +29,24 @@ class OtpVerificationScreen extends ConsumerStatefulWidget {
 
 class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   final _otpController = TextEditingController();
+  final _otpFocusNode = FocusNode();
   int _secondsRemaining = 30;
   Timer? _timer;
   String? _otpFieldError;
   bool _isSubmitting = false;
+
+  void _reopenOtpKeyboard() {
+    if (!mounted) return;
+    if (!_otpFocusNode.hasFocus) {
+      FocusScope.of(context).requestFocus(_otpFocusNode);
+    } else {
+      _otpFocusNode.requestFocus();
+    }
+    _otpController.selection = TextSelection.collapsed(
+      offset: _otpController.text.length,
+    );
+    SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+  }
 
   @override
   void initState() {
@@ -51,6 +65,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _otpFocusNode.dispose();
     _otpController.dispose();
     super.dispose();
   }
@@ -121,8 +136,8 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
         final isNewUser = session?.isNewUser ?? false;
 
         final onboardingStatus = obState.profile?.onboardingStatus;
-        final appStatus =
-            obState.verificationStatus?.applicationStatus?.toUpperCase();
+        final appStatus = obState.verificationStatus?.applicationStatus
+            ?.toUpperCase();
         final isVerified = appStatus == 'ACTIVE';
 
         // An unregistered worker who entered through Login is directed to the registration flow.
@@ -140,7 +155,8 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
         }
 
         // BUG-44: Registering with an already registered mobile number displays "Worker already exists" message
-        final isExistingWorker = !isNewUser &&
+        final isExistingWorker =
+            !isNewUser &&
             obState.profile != null &&
             (onboardingStatus == 'SUBMITTED' ||
                 isVerified ||
@@ -148,7 +164,10 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     obState.profile!.name != 'Worker'));
 
         if (widget.isRegistration && isExistingWorker) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          final messenger = ScaffoldMessenger.of(context);
+          await ref.read(authStateProvider.notifier).logout();
+          if (!mounted) return;
+          messenger.showSnackBar(
             const SnackBar(
               key: Key('workerAlreadyExistsSnackBar'),
               content: Text(
@@ -159,10 +178,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
               duration: Duration(seconds: 4),
             ),
           );
-          Navigator.of(context).pushNamedAndRemoveUntil(
-            RouteNames.login,
-            (route) => false,
-          );
+          Navigator.of(
+            context,
+          ).pushNamedAndRemoveUntil(RouteNames.login, (route) => false);
           return;
         }
 
@@ -598,88 +616,109 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                 const SizedBox(height: 10),
 
                 // 6 Interactive Digits Side-by-Side (Figma Prototype)
-                Stack(
-                  children: [
-                    Positioned.fill(
-                      child: Opacity(
-                        opacity: 0.02,
-                        child: TextField(
-                          key: const Key('otpInputField'),
-                          controller: _otpController,
-                          keyboardType: TextInputType.number,
-                          autofocus: true,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(6),
-                          ],
-                          onChanged: (val) {
-                            setState(() {
+                GestureDetector(
+                  key: const Key('otpInputTapArea'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _reopenOtpKeyboard,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Opacity(
+                          opacity: 0.02,
+                          child: TextField(
+                            key: const Key('otpInputField'),
+                            controller: _otpController,
+                            focusNode: _otpFocusNode,
+                            keyboardType: TextInputType.number,
+                            autofocus: true,
+                            autofillHints: const [AutofillHints.oneTimeCode],
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(6),
+                            ],
+                            onTap: _reopenOtpKeyboard,
+                            onChanged: (val) {
                               if (_otpFieldError != null) {
-                                _otpFieldError = null;
+                                setState(() {
+                                  _otpFieldError = null;
+                                });
                               }
-                            });
+                            },
+                          ),
+                        ),
+                      ),
+                      IgnorePointer(
+                        child: ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _otpController,
+                          builder: (context, value, _) {
+                            final text = value.text;
+                            return Row(
+                              children: List.generate(6, (index) {
+                                final hasChar = index < text.length;
+                                final isFocused =
+                                    index == text.length && text.length < 6;
+                                final char = hasChar ? text[index] : '';
+
+                                return Expanded(
+                                  child: Padding(
+                                    padding: EdgeInsets.only(
+                                      left: index == 0 ? 0 : 3,
+                                      right: index == 5 ? 0 : 3,
+                                    ),
+                                    child: Container(
+                                      key: Key('otpDigitBox_$index'),
+                                      constraints: const BoxConstraints(
+                                        minHeight: 54,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 8,
+                                      ),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: _otpFieldError != null
+                                              ? AppColors.error
+                                              : (isFocused
+                                                    ? AppColors.primary
+                                                    : (hasChar
+                                                          ? AppColors.primary
+                                                          : AppColors
+                                                                .borderLight)),
+                                          width:
+                                              (_otpFieldError != null ||
+                                                  isFocused ||
+                                                  hasChar)
+                                              ? 1.8
+                                              : 1.2,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withAlpha(4),
+                                            blurRadius: 3,
+                                            offset: const Offset(0, 1),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Text(
+                                        char,
+                                        style: const TextStyle(
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.textHeadline,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }),
+                            );
                           },
                         ),
                       ),
-                    ),
-                    Row(
-                      children: List.generate(6, (index) {
-                        final text = _otpController.text;
-                        final hasChar = index < text.length;
-                        final isFocused =
-                            index == text.length && text.length < 6;
-                        final char = hasChar ? text[index] : '';
-
-                        return Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(
-                              left: index == 0 ? 0 : 3,
-                              right: index == 5 ? 0 : 3,
-                            ),
-                            child: Container(
-                              constraints: const BoxConstraints(minHeight: 54),
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: _otpFieldError != null
-                                      ? AppColors.error
-                                      : (isFocused
-                                            ? AppColors.primary
-                                            : (hasChar
-                                                  ? AppColors.primary
-                                                  : AppColors.borderLight)),
-                                  width:
-                                      (_otpFieldError != null ||
-                                          isFocused ||
-                                          hasChar)
-                                      ? 1.8
-                                      : 1.2,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withAlpha(4),
-                                    blurRadius: 3,
-                                    offset: const Offset(0, 1),
-                                  ),
-                                ],
-                              ),
-                              child: Text(
-                                char,
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textHeadline,
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 if (_otpFieldError != null) ...[
                   const SizedBox(height: 8),

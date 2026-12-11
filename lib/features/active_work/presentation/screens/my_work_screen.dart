@@ -62,7 +62,10 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
       visibleBookings = allBookings;
     }
 
-    final ratedBookings = allBookings
+    final summaryBookings = allBookings
+        .where((b) => !b.isCancelledOrClosed && !b.isCompleted)
+        .toList();
+    final ratedBookings = summaryBookings
         .where((b) => b.monthlyRetainer > 0)
         .toList();
     final distinctBases = ratedBookings
@@ -73,7 +76,7 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
     final ChargeBasis? singleBasis = distinctBases.length == 1
         ? distinctBases.first
         : null;
-    final int totalOffer = allBookings.fold(
+    final int totalOffer = summaryBookings.fold(
       0,
       (sum, b) => sum + b.monthlyRetainer,
     );
@@ -85,13 +88,13 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
                     ? '${singleBasis.label} offer total'
                     : 'Offer rate total'));
     final String summaryValue = hasMixedBases
-        ? '${allBookings.length} mixed plans'
+        ? '${summaryBookings.length} mixed plans'
         : (totalOffer > 0
               ? '₹${totalOffer.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}'
               : '—');
 
-    final String firstShiftStart = allBookings.isNotEmpty
-        ? allBookings.first.scheduleTime.split(RegExp(r'[–-]')).first.trim()
+    final String firstShiftStart = summaryBookings.isNotEmpty
+        ? summaryBookings.first.scheduleTime.split(RegExp(r'[–-]')).first.trim()
         : '—';
 
     final canPopRoute = ModalRoute.of(context)?.canPop ?? false;
@@ -620,7 +623,10 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
                 Expanded(
                   child: Text(
                     isConfirmed
-                        ? '${booking.area}, Hyderabad (Address authorized)'
+                        ? ((booking.customerAddress != null &&
+                                  booking.customerAddress!.trim().isNotEmpty)
+                              ? booking.customerAddress!.trim()
+                              : '${booking.area.trim().isNotEmpty ? booking.area.trim() : 'Service area'} (Street address unavailable)')
                         : 'Full address unlocks once household confirms',
                     style: const TextStyle(
                       fontSize: 12,
@@ -779,7 +785,7 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
                 ),
               ),
             ),
-          ] else ...[
+          ] else if (isConfirmed) ...[
             Column(
               children: [
                 // Primary Action: Shift Attendance
@@ -867,6 +873,35 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
                   ),
                 ),
               ],
+            ),
+          ] else ...[
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: OutlinedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (ctx) =>
+                          ConfirmedBookingScreen(booking: booking),
+                    ),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.lineWarm),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'View Schedule & Booking Details',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.navy,
+                  ),
+                ),
+              ),
             ),
           ],
         ],

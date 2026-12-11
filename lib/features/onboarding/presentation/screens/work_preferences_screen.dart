@@ -107,8 +107,9 @@ class _WorkPreferencesScreenState extends ConsumerState<WorkPreferencesScreen> {
 
   List<String> _selectedCategoryKeys(
     Map<String, dynamic> draft,
-    List<String>? profileCategoryIds,
-  ) {
+    List<String>? profileCategoryIds, [
+    List<String>? profileCategoryNames,
+  ]) {
     final roleNames =
         (draft['roles'] as List?)
             ?.map((e) => e.toString().trim())
@@ -123,8 +124,20 @@ class _WorkPreferencesScreenState extends ConsumerState<WorkPreferencesScreen> {
             .toList() ??
         const <String>[];
     if (roleIds.isNotEmpty) return roleIds;
+    final pNames = (profileCategoryNames ?? const <String>[])
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (pNames.isNotEmpty) return pNames;
     return profileCategoryIds ?? const <String>[];
   }
+
+  List<String> _profileCategoryNames(OnboardingWizardState obState) =>
+      (obState.profile?.categoryPreferences ??
+              const <CategoryEngagementPreference>[])
+          .map((p) => (p.categoryName ?? '').trim())
+          .where((n) => n.isNotEmpty)
+          .toList(growable: false);
 
   List<CategoryEngagementConfig> _resolveCategoryConfigs(
     List<String> selectedRoles,
@@ -167,11 +180,14 @@ class _WorkPreferencesScreenState extends ConsumerState<WorkPreferencesScreen> {
     final selectedRoles = _selectedCategoryKeys(
       draft,
       obState.profile?.categoryIds,
+      _profileCategoryNames(obState),
     );
     final perCategoryConfigs = _resolveCategoryConfigs(selectedRoles);
     _engagementsByCategory.clear();
 
-    final serverCatPrefs = obState.profile?.categoryPreferences ?? const [];
+    final serverCatPrefs =
+        obState.profile?.categoryPreferences ??
+        const <CategoryEngagementPreference>[];
     for (final pref in serverCatPrefs) {
       final cfg = CategoryEngagementConfig.resolveMany([
         pref.categoryName ?? pref.categoryId,
@@ -228,6 +244,10 @@ class _WorkPreferencesScreenState extends ConsumerState<WorkPreferencesScreen> {
       final existing = _engagementsByCategory[cfg.categoryName];
       final catAllowed = cfg.allowedEngagements.map((e) => e.value).toSet();
       if (existing == null || existing.where(catAllowed.contains).isEmpty) {
+        if (cfg.allowedEngagements.isEmpty) {
+          _engagementsByCategory[cfg.categoryName] = <String>{};
+          continue;
+        }
         final matchedFallback = fallbackValues
             .where(catAllowed.contains)
             .toSet();
@@ -246,9 +266,11 @@ class _WorkPreferencesScreenState extends ConsumerState<WorkPreferencesScreen> {
     final draft = obState.draftData;
     _hydrateEngagementsFromState(obState);
     final draftIds =
-        (draft['areaIds'] as List?)?.map((e) => e.toString()).toList() ?? [];
+        (draft['areaIds'] as List?)?.map((e) => e.toString()).toList() ??
+        const <String>[];
     final draftNames =
-        (draft['areas'] as List?)?.map((e) => e.toString()).toList() ?? [];
+        (draft['areas'] as List?)?.map((e) => e.toString()).toList() ??
+        const <String>[];
     _selectedAreaIds.addAll(draftIds);
     for (var i = 0; i < draftIds.length; i++) {
       if (i < draftNames.length) _areaNames[draftIds[i]] = draftNames[i];
@@ -267,6 +289,7 @@ class _WorkPreferencesScreenState extends ConsumerState<WorkPreferencesScreen> {
       final selectedRoles = _selectedCategoryKeys(
         obState.draftData,
         obState.profile?.categoryIds,
+        _profileCategoryNames(obState),
       );
       setState(() {
         _backendCategories = cats;
@@ -324,6 +347,7 @@ class _WorkPreferencesScreenState extends ConsumerState<WorkPreferencesScreen> {
     final selectedRoles = _selectedCategoryKeys(
       obState.draftData,
       obState.profile?.categoryIds,
+      _profileCategoryNames(obState),
     );
     final perCategoryConfigs = _resolveCategoryConfigs(selectedRoles);
     final invalidCategory = perCategoryConfigs.any((cfg) {
@@ -430,6 +454,7 @@ class _WorkPreferencesScreenState extends ConsumerState<WorkPreferencesScreen> {
   }
 
   Future<void> _continue() async {
+    if (_saving) return;
     if (!_validateAll()) {
       setState(() {});
       _scrollToFirstError();
@@ -517,6 +542,7 @@ class _WorkPreferencesScreenState extends ConsumerState<WorkPreferencesScreen> {
                     final selectedRoles = _selectedCategoryKeys(
                       obState.draftData,
                       obState.profile?.categoryIds,
+                      _profileCategoryNames(obState),
                     );
                     final perCategoryConfigs = _resolveCategoryConfigs(
                       selectedRoles,
@@ -552,12 +578,26 @@ class _WorkPreferencesScreenState extends ConsumerState<WorkPreferencesScreen> {
                           ),
                         ),
                         ...perCategoryConfigs.map((catCfg) {
-                          final catAllowed = catCfg.allowedEngagements
-                              .map((e) => e.value)
-                              .toSet();
-                          final catOptions = _engagements
-                              .where((o) => catAllowed.contains(o.value))
-                              .toList();
+                          final catOptions = catCfg.allowedEngagements
+                              .map((eng) {
+                                for (final o in _engagements) {
+                                  if (o.value == eng.value) {
+                                    return _EngagementOption(
+                                      eng.value,
+                                      eng.label,
+                                      o.hint,
+                                      o.icon,
+                                    );
+                                  }
+                                }
+                                return _EngagementOption(
+                                  eng.value,
+                                  eng.label,
+                                  'Available work arrangement',
+                                  Icons.work_outline_rounded,
+                                );
+                              })
+                              .toList(growable: false);
                           final selectedForCat =
                               _engagementsByCategory[catCfg.categoryName] ??
                               <String>{};
@@ -579,6 +619,27 @@ class _WorkPreferencesScreenState extends ConsumerState<WorkPreferencesScreen> {
                                   ),
                                 ),
                               ],
+                              if (catOptions.isEmpty)
+                                Container(
+                                  width: double.infinity,
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surfaceSoft,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: AppColors.borderLight,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'No engagement options are configured for ${catCfg.categoryName}.',
+                                    style: const TextStyle(
+                                      fontFamily: AppTheme.sans,
+                                      fontSize: 12.5,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
                               ...catOptions.map((option) {
                                 final isSelected = selectedForCat.contains(
                                   option.value,

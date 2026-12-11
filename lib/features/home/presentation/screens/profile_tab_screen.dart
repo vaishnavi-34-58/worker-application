@@ -845,8 +845,14 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
                         final tokens = <String>[];
                         final seen = <String>{};
                         void addToken(String raw) {
-                          final norm = raw.trim().toUpperCase();
-                          if (norm.isNotEmpty && seen.add(norm)) {
+                          final trimmed = raw.trim();
+                          if (trimmed.isEmpty ||
+                              trimmed.startsWith('{') ||
+                              trimmed.startsWith('[')) {
+                            return;
+                          }
+                          final norm = trimmed.toUpperCase();
+                          if (seen.add(norm)) {
                             tokens.add(norm.toDisplayLabel());
                           }
                         }

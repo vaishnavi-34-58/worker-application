@@ -6,6 +6,7 @@ import 'package:sevanest_worker_app/core/utils/display_formatters.dart';
 import 'package:sevanest_worker_app/features/active_work/data/models/work_booking_model.dart';
 import 'package:sevanest_worker_app/features/attendance/presentation/screens/attendance_status_screen.dart';
 import 'package:sevanest_worker_app/features/attendance/presentation/state/attendance_state.dart';
+import 'package:sevanest_worker_app/features/support/presentation/screens/create_support_request_screen.dart';
 import 'package:sevanest_worker_app/shared/widgets/in_app_back_guard.dart';
 
 /// Screen 15: Booking Details & Schedule Screen
@@ -323,7 +324,9 @@ class ConfirmedBookingScreen extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '${booking.area}, Hyderabad',
+                                  booking.area.trim().isNotEmpty
+                                      ? booking.area.trim()
+                                      : 'Service area unavailable',
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
@@ -333,7 +336,12 @@ class ConfirmedBookingScreen extends ConsumerWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   isConfirmed
-                                      ? 'Ayyappa Society, Main Road, Hyderabad 500081'
+                                      ? ((booking.customerAddress != null &&
+                                                booking.customerAddress!
+                                                    .trim()
+                                                    .isNotEmpty)
+                                            ? booking.customerAddress!.trim()
+                                            : 'Street address not provided by customer')
                                       : 'Street & House Number hidden until confirmation',
                                   style: TextStyle(
                                     fontSize: 12,
@@ -370,7 +378,12 @@ class ConfirmedBookingScreen extends ConsumerWidget {
                               const SizedBox(height: 6),
                               Text(
                                 isConfirmed
-                                    ? 'Map authorized for ${booking.area}'
+                                    ? ((booking.customerAddress != null &&
+                                              booking.customerAddress!
+                                                  .trim()
+                                                  .isNotEmpty)
+                                          ? 'Address authorized for ${booking.area}'
+                                          : 'Locality preview for ${booking.area}')
                                     : 'Map locked until household confirmation',
                                 style: const TextStyle(
                                   fontSize: 12,
@@ -398,16 +411,8 @@ class ConfirmedBookingScreen extends ConsumerWidget {
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Masked contact channel active for ${booking.customerName}',
-                                ),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                          },
+                          onPressed: () =>
+                              _showContactCustomerOptions(context, booking),
                         ),
                       ),
                     ],
@@ -623,6 +628,82 @@ class ConfirmedBookingScreen extends ConsumerWidget {
                 const SizedBox(height: 24),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showContactCustomerOptions(
+    BuildContext context,
+    WorkBookingModel booking,
+  ) {
+    return showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Contact ${booking.customerName}',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.navy,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Direct masked calling or messaging with the customer is currently unavailable for this booking. For urgent coordination or schedule updates, please reach out to SevaNest Support.',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.textBody,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: ElevatedButton.icon(
+                  key: const Key('contactCustomerSupportButton'),
+                  icon: const Icon(Icons.support_agent_rounded, size: 18),
+                  label: const Text('Contact SevaNest Support'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.navy,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => CreateSupportRequestScreen(
+                          prefilledBookingRef: booking.referenceId,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 42,
+                child: TextButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  child: const Text('Close'),
+                ),
+              ),
+            ],
           ),
         ),
       ),

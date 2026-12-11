@@ -69,15 +69,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (!mounted) return;
 
     if (success) {
-      Navigator.of(
-        context,
-      ).pushNamed(RouteNames.otpVerification, arguments: {
-        'mobile': raw,
-        'isRegistration': true,
-      });
+      Navigator.of(context).pushNamed(
+        RouteNames.otpVerification,
+        arguments: {'mobile': raw, 'isRegistration': true},
+      );
     } else {
       final rawError = ref.read(authStateProvider).errorMessage;
-      final isMobileError = rawError != null &&
+      final isMobileError =
+          rawError != null &&
           (rawError.toLowerCase().contains('mobile') ||
               rawError.toLowerCase().contains('phone') ||
               rawError.toLowerCase().contains('number') ||
@@ -317,8 +316,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         color: _mobileError != null
                             ? AppColors.error
                             : (_mobileFocusNode.hasFocus
-                                ? AppColors.navy
-                                : AppColors.borderLight),
+                                  ? AppColors.navy
+                                  : AppColors.borderLight),
                         width: _mobileError != null
                             ? 1.5
                             : (_mobileFocusNode.hasFocus ? 1.6 : 1.0),
@@ -550,16 +549,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Terms Note
-                  const Center(
-                    child: Text(
-                      "By registering, you agree to SevaNest's Terms of Service and Privacy Policy.",
-                      style: TextStyle(fontSize: 12, color: AppColors.textBody),
-                      textAlign: TextAlign.center,
-                    ),
                   ),
                 ],
               ),

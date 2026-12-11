@@ -7,6 +7,7 @@ class WorkProfileModel {
     this.name = '',
     this.categoryIds = const [],
     this.categoryNames = const [],
+    this.categoryExperienceMonths = const {},
     this.experienceYears = 0,
     this.languages = const [],
     this.areaIds = const [],
@@ -17,6 +18,7 @@ class WorkProfileModel {
     this.engagementPreference = 'FULL_TIME',
     this.legacyEngagementPreferences = const [],
     this.categoryPreferences = const [],
+    this.arrangements = const [],
     this.createdAt,
   });
 
@@ -24,6 +26,7 @@ class WorkProfileModel {
   final String name;
   final List<String> categoryIds;
   final List<String> categoryNames;
+  final Map<String, int> categoryExperienceMonths;
   final int experienceYears;
   final List<String> languages;
   final List<String> areaIds;
@@ -42,6 +45,7 @@ class WorkProfileModel {
 
   /// Backend-returned per-category engagement preferences (`categoryPreferences`).
   final List<CategoryEngagementPreference> categoryPreferences;
+  final List<Map<String, dynamic>> arrangements;
   final String? createdAt;
 
   bool get hasBackendCategoryPreferences => categoryPreferences.isNotEmpty;
@@ -86,6 +90,7 @@ class WorkProfileModel {
     String? name,
     List<String>? categoryIds,
     List<String>? categoryNames,
+    Map<String, int>? categoryExperienceMonths,
     int? experienceYears,
     List<String>? languages,
     List<String>? areaIds,
@@ -96,6 +101,7 @@ class WorkProfileModel {
     String? engagementPreference,
     List<String>? legacyEngagementPreferences,
     List<CategoryEngagementPreference>? categoryPreferences,
+    List<Map<String, dynamic>>? arrangements,
     String? createdAt,
   }) {
     return WorkProfileModel(
@@ -103,6 +109,8 @@ class WorkProfileModel {
       name: name ?? this.name,
       categoryIds: categoryIds ?? this.categoryIds,
       categoryNames: categoryNames ?? this.categoryNames,
+      categoryExperienceMonths:
+          categoryExperienceMonths ?? this.categoryExperienceMonths,
       experienceYears: experienceYears ?? this.experienceYears,
       languages: languages ?? this.languages,
       areaIds: areaIds ?? this.areaIds,
@@ -114,6 +122,7 @@ class WorkProfileModel {
       legacyEngagementPreferences:
           legacyEngagementPreferences ?? this.legacyEngagementPreferences,
       categoryPreferences: categoryPreferences ?? this.categoryPreferences,
+      arrangements: arrangements ?? this.arrangements,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -154,11 +163,20 @@ class WorkProfileModel {
     final primaryEngagement = (catPrimary != null && catPrimary.isNotEmpty)
         ? catPrimary
         : (legacyPrefs.isNotEmpty ? legacyPrefs.first : engagementPreference);
+    final parsedArrangements = _parseArrangements(availability['arrangements']);
+    var mergedSalaryPeriod = ChargeBasis.fromJson(availability)?.apiValue;
+    if (mergedSalaryPeriod == null) {
+      for (final item in parsedArrangements) {
+        mergedSalaryPeriod = ChargeBasis.fromJson(item)?.apiValue;
+        if (mergedSalaryPeriod != null) break;
+      }
+    }
 
     return copyWith(
       areaIds: mergedAreaIds.isNotEmpty ? mergedAreaIds : areaIds,
       areaNames: mergedAreaNames.isNotEmpty ? mergedAreaNames : areaNames,
       timeWindows: mergedWindows.isNotEmpty ? mergedWindows : timeWindows,
+      salaryPeriod: salaryPeriod ?? mergedSalaryPeriod,
       engagementPreference: primaryEngagement,
       legacyEngagementPreferences: legacyPrefs.isNotEmpty
           ? legacyPrefs
@@ -166,6 +184,9 @@ class WorkProfileModel {
       categoryPreferences: parsedCatPrefs.isNotEmpty
           ? parsedCatPrefs
           : categoryPreferences,
+      arrangements: parsedArrangements.isNotEmpty
+          ? parsedArrangements
+          : arrangements,
     );
   }
 
@@ -174,6 +195,8 @@ class WorkProfileModel {
     'name': name,
     'categoryIds': categoryIds,
     'categoryNames': categoryNames,
+    if (categoryExperienceMonths.isNotEmpty)
+      'categoryExperienceMonths': categoryExperienceMonths,
     'experienceYears': experienceYears,
     'languages': languages,
     'areaIds': areaIds,
@@ -188,6 +211,7 @@ class WorkProfileModel {
       'categoryPreferences': CategoryEngagementPreference.serializeList(
         categoryPreferences,
       ),
+    if (arrangements.isNotEmpty) 'arrangements': arrangements,
     if (createdAt != null) 'createdAt': createdAt,
   };
 
@@ -203,11 +227,28 @@ class WorkProfileModel {
     final rawCats = json['categories'] ?? json['categoryIds'] ?? [];
     final categoryIds = <String>[];
     final categoryNames = <String>[];
+    final categoryExperienceMonths = <String, int>{};
     if (rawCats is List) {
       for (final c in rawCats) {
         if (c is Map) {
-          if (c['id'] != null) categoryIds.add(c['id'].toString());
-          if (c['name'] != null) categoryNames.add(c['name'].toString());
+          final id = c['id']?.toString().trim() ?? '';
+          final name = c['name']?.toString().trim() ?? '';
+          final rawCatExp = c['experienceMonths'];
+          final catExp = rawCatExp is num
+              ? rawCatExp.toInt()
+              : int.tryParse(rawCatExp?.toString() ?? '');
+          if (id.isNotEmpty) {
+            categoryIds.add(id);
+            if (catExp != null && catExp >= 0) {
+              categoryExperienceMonths[id] = catExp;
+            }
+          }
+          if (name.isNotEmpty) {
+            categoryNames.add(name);
+            if (catExp != null && catExp >= 0 && id.isEmpty) {
+              categoryExperienceMonths[name] = catExp;
+            }
+          }
         } else if (c != null) {
           categoryIds.add(c.toString());
         }
@@ -252,6 +293,9 @@ class WorkProfileModel {
           json['categoryEngagementPreferences'] ??
           nestedAvailability['categoryPreferences'],
     );
+    final parsedArrangements = _parseArrangements(
+      json['arrangements'] ?? nestedAvailability['arrangements'],
+    );
     final legacyPrefs = CategoryEngagementPreference.extractLegacyEngagements({
       ...nestedAvailability,
       ...json,
@@ -272,6 +316,7 @@ class WorkProfileModel {
           '',
       categoryIds: categoryIds,
       categoryNames: categoryNames,
+      categoryExperienceMonths: Map.unmodifiable(categoryExperienceMonths),
       experienceYears: exp is num
           ? exp.toInt()
           : (int.tryParse(exp.toString()) ?? 0),
@@ -284,6 +329,7 @@ class WorkProfileModel {
       engagementPreference: effectiveEngagement,
       legacyEngagementPreferences: legacyPrefs,
       categoryPreferences: parsedCatPrefs,
+      arrangements: parsedArrangements,
       createdAt:
           json['createdAt']?.toString() ??
           json['created_at']?.toString() ??
@@ -315,5 +361,19 @@ class WorkProfileModel {
       }
     }
     return (ids: ids, names: names);
+  }
+
+  static List<Map<String, dynamic>> _parseArrangements(dynamic raw) {
+    final result = <Map<String, dynamic>>[];
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is Map<String, dynamic>) {
+          result.add(item);
+        } else if (item is Map) {
+          result.add(Map<String, dynamic>.from(item));
+        }
+      }
+    }
+    return List.unmodifiable(result);
   }
 }

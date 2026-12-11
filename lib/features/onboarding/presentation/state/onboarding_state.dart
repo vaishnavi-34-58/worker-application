@@ -8,6 +8,7 @@ import 'package:sevanest_worker_app/core/constants/category_engagement_config.da
 import 'package:sevanest_worker_app/core/errors/failures.dart';
 import 'package:sevanest_worker_app/core/utils/age_validation_utils.dart';
 import 'package:sevanest_worker_app/core/utils/charge_basis.dart';
+import 'package:sevanest_worker_app/core/utils/document_validation_utils.dart';
 import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
 import 'package:sevanest_worker_app/features/onboarding/data/models/worker_profile_model.dart';
 import 'package:sevanest_worker_app/features/onboarding/data/repositories/onboarding_repository.dart';
@@ -63,6 +64,38 @@ class OnboardingWizardState {
 
   KycDocumentItemModel? getDocument(String checkType) =>
       documents[checkType.toUpperCase()];
+
+  /// Authoritative check for whether the worker currently has the Driver role
+  /// selected across draft selections and saved backend profile categories.
+  bool get isDriverSelected {
+    List<String> nonEmptyList(Object? raw) {
+      if (raw is! List) return const <String>[];
+      return raw
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+
+    final draftRoles = nonEmptyList(draftData['roles']);
+    final draftRoleNames = nonEmptyList(draftData['roleNames']);
+    final draftSelectedRoles = nonEmptyList(draftData['selectedRoles']);
+    final draftCategoryIds = nonEmptyList(draftData['roleCategoryIds']);
+
+    final activeNames = draftRoles.isNotEmpty
+        ? draftRoles
+        : draftRoleNames.isNotEmpty
+        ? draftRoleNames
+        : draftSelectedRoles.isNotEmpty
+        ? draftSelectedRoles
+        : (profile?.categoryNames ?? const <String>[]);
+
+    final activeIds = draftCategoryIds.isNotEmpty
+        ? draftCategoryIds
+        : (profile?.categoryIds ?? const <String>[]);
+
+    return activeNames.any((r) => r.toLowerCase().contains('driver')) ||
+        activeIds.any((id) => id.toLowerCase().contains('driver'));
+  }
 
   bool isDocumentUploaded(String checkType) {
     final ct = checkType.toUpperCase();
@@ -415,6 +448,9 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
               fileSizeBytes:
                   latestDoc?.sizeBytes ??
                   (sameDocId ? existing.fileSizeBytes : null),
+              fileDigest: sameDocId
+                  ? existing.fileDigest
+                  : existing?.fileDigest,
               contentType:
                   latestDoc?.contentType ??
                   (sameDocId ? existing.contentType : null),
@@ -440,6 +476,9 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
               fileSizeBytes:
                   latestDoc?.sizeBytes ??
                   (sameDocId ? existing.fileSizeBytes : null),
+              fileDigest: sameDocId
+                  ? existing.fileDigest
+                  : existing?.fileDigest,
               contentType:
                   latestDoc?.contentType ??
                   (sameDocId ? existing.contentType : null),
@@ -601,6 +640,40 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
             profile.categoryIds.isNotEmpty) {
           mergedDraft['roleCategoryIds'] = profile.categoryIds;
         }
+        if ((mergedDraft['roles'] as List?)?.isNotEmpty != true &&
+            profile.categoryNames.isNotEmpty) {
+          mergedDraft['roles'] = profile.categoryNames;
+        }
+        if (profile.categoryExperienceMonths.isNotEmpty) {
+          mergedDraft['categoryExperienceMonths'] =
+              profile.categoryExperienceMonths;
+          final existingRoleExp = mergedDraft['roleExperiences'];
+          final hasRoleExp =
+              existingRoleExp is Map && existingRoleExp.isNotEmpty;
+          if (!hasRoleExp) {
+            final restored = <String, int>{};
+            for (var i = 0; i < profile.categoryIds.length; i++) {
+              final id = profile.categoryIds[i];
+              final months = profile.categoryExperienceMonths[id];
+              if (months == null) continue;
+              final years = (months / 12).floor();
+              final name = i < profile.categoryNames.length
+                  ? profile.categoryNames[i]
+                  : '';
+              if (name.isNotEmpty) {
+                restored[name] = years;
+              } else {
+                restored[id] = years;
+              }
+            }
+            for (final entry in profile.categoryExperienceMonths.entries) {
+              restored.putIfAbsent(entry.key, () => (entry.value / 12).floor());
+            }
+            if (restored.isNotEmpty) {
+              mergedDraft['roleExperiences'] = restored;
+            }
+          }
+        }
         if (profile.categoryPreferences.isNotEmpty) {
           mergedDraft['categoryPreferences'] =
               CategoryEngagementPreference.serializeDraftList(
@@ -634,6 +707,36 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
                   () => legacy.first,
                 );
                 mergedDraft.putIfAbsent('engagementPreferences', () => legacy);
+              }
+              final rawArrangements = availability['arrangements'];
+              if (rawArrangements is List && rawArrangements.isNotEmpty) {
+                final existingRates = mergedDraft['ratesByEngagement'];
+                final ratesMap = existingRates is Map
+                    ? Map<String, dynamic>.from(existingRates)
+                    : <String, dynamic>{};
+                for (final item in rawArrangements) {
+                  if (item is! Map) continue;
+                  final eng = item['engagementPreference']
+                      ?.toString()
+                      .trim()
+                      .toUpperCase();
+                  final expSal = item['expectedSalary'];
+                  final period = ChargeBasis.fromJson(
+                    Map<String, dynamic>.from(item),
+                  )?.apiValue;
+                  if (eng != null &&
+                      eng.isNotEmpty &&
+                      !ratesMap.containsKey(eng) &&
+                      (expSal != null || period != null)) {
+                    ratesMap[eng] = {
+                      'expectedSalary': ?expSal,
+                      'salaryPeriod': ?period,
+                    };
+                  }
+                }
+                if (ratesMap.isNotEmpty) {
+                  mergedDraft['ratesByEngagement'] = ratesMap;
+                }
               }
             }
           } catch (_) {
@@ -825,6 +928,7 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
     String? localBackPath,
     String? fileName,
     int? fileSizeBytes,
+    String? fileDigest,
     String? contentType,
     String status = 'UPLOADED',
     bool isUploaded = true,
@@ -840,6 +944,7 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
       localBackPath: localBackPath ?? existing?.localBackPath,
       fileName: fileName ?? existing?.fileName,
       fileSizeBytes: fileSizeBytes ?? existing?.fileSizeBytes,
+      fileDigest: fileDigest ?? existing?.fileDigest,
       contentType: contentType ?? existing?.contentType,
       status: status,
       isUploaded: isUploaded,
@@ -1006,6 +1111,7 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
       localBackPath: backPath,
       fileName: resolvedFileName,
       fileSizeBytes: bytes.length,
+      fileDigest: DocumentValidationUtils.computeContentDigest(bytes),
       contentType: contentType,
       status: isDeferred ? 'PENDING_SUBMIT' : 'UPLOADED',
       isUploaded: !isDeferred,
@@ -1405,10 +1511,34 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
       clearError: true,
       clearFieldErrors: true,
     );
-    await saveStepDraft({
+    final isDriver =
+        roleNames.any((r) => r.toLowerCase().contains('driver')) ||
+        roleCategoryIds.any((id) => id.toLowerCase().contains('driver'));
+    final draftUpdates = <String, dynamic>{
       'roles': roleNames,
+      'roleNames': roleNames,
       'roleCategoryIds': roleCategoryIds,
-    });
+    };
+    if (!isDriver) {
+      draftUpdates['drivingLicencePath'] = null;
+      draftUpdates['drivingLicenceFileName'] = null;
+      draftUpdates['drivingLicenceDocId'] = null;
+      draftUpdates['isDrivingLicenceUploaded'] = false;
+      final existingLicenseDoc = state.documents['LICENSE'];
+      final serverLicenseCheck = state.verificationStatus?.getCheck('LICENSE');
+      final hasServerSubmittedLicense =
+          serverLicenseCheck != null &&
+          (serverLicenseCheck.isApproved || serverLicenseCheck.isPendingReview);
+      if (existingLicenseDoc != null && !hasServerSubmittedLicense) {
+        final nextDocs = Map<String, KycDocumentItemModel>.from(state.documents)
+          ..remove('LICENSE');
+        draftUpdates['documents'] = nextDocs.map(
+          (k, v) => MapEntry(k, v.toJson()),
+        );
+        state = state.copyWith(documents: nextDocs);
+      }
+    }
+    await saveStepDraft(draftUpdates);
 
     final repo = ref.read(onboardingRepositoryProvider);
     try {
@@ -1437,6 +1567,7 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
     required List<String> languageCodes,
     required int experienceYears,
     String? preferredLanguageCode,
+    Map<String, int>? roleExperiences,
   }) async {
     if (state.isLoading) return false;
     state = state.copyWith(
@@ -1451,6 +1582,8 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
       'languages': languageCodes,
       'preferredLanguage': preferred,
       'experienceYears': experienceYears,
+      if (roleExperiences != null && roleExperiences.isNotEmpty)
+        'roleExperiences': roleExperiences,
     });
 
     final repo = ref.read(onboardingRepositoryProvider);
@@ -1575,6 +1708,8 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
     required String salaryCadence,
     required int expectedSalary,
     required List<Map<String, dynamic>> timeWindows,
+    Map<String, dynamic>? availabilityByService,
+    Map<String, dynamic>? ratesByEngagement,
   }) async {
     if (state.isLoading) return false;
 
@@ -1614,6 +1749,10 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
       'salaryPeriod': basis.apiValue,
       'expectedSalary': expectedSalary,
       'timeWindows': timeWindows,
+      if (availabilityByService != null && availabilityByService.isNotEmpty)
+        'availabilityByService': availabilityByService,
+      if (ratesByEngagement != null && ratesByEngagement.isNotEmpty)
+        'ratesByEngagement': ratesByEngagement,
     });
 
     final repo = ref.read(onboardingRepositoryProvider);
@@ -2108,6 +2247,7 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
             localBackPath: existing?.localBackPath,
             fileName: fileName ?? existing?.fileName,
             fileSizeBytes: bytes.length,
+            fileDigest: DocumentValidationUtils.computeContentDigest(bytes),
             contentType: instruction.contentType,
             status: 'UPLOADED',
             isUploaded: true,
@@ -2264,9 +2404,10 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
         }
       }
 
-      if (state.isDocumentUploaded('LICENSE') ||
-          draft['isDrivingLicenceUploaded'] == true ||
-          draft['drivingLicenceDocId'] != null) {
+      if (state.isDriverSelected &&
+          (state.isDocumentUploaded('LICENSE') ||
+              draft['isDrivingLicenceUploaded'] == true ||
+              draft['drivingLicenceDocId'] != null)) {
         try {
           debugPrint('[ONBOARDING] Submitting LICENSE check...');
           await repo.submitCheck('LICENSE');

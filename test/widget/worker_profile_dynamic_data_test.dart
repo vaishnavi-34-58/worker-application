@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sevanest_worker_app/core/config/core_providers.dart';
 import 'package:sevanest_worker_app/core/security/token_storage.dart';
 import 'package:sevanest_worker_app/core/storage/local_draft_storage.dart';
@@ -88,8 +89,7 @@ class MockTestOnboardingRepo implements OnboardingRepository {
   Future<DocumentUploadInstructionModel> requestPhotoUpload({
     required String contentType,
     required int sizeBytes,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<void> confirmPhotoUpload(String photoId) async {}
@@ -102,8 +102,7 @@ class MockTestOnboardingRepo implements OnboardingRepository {
     required String checkType,
     required String contentType,
     required int sizeBytes,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<void> uploadDocumentFile({
@@ -133,7 +132,8 @@ class MockTestOnboardingRepo implements OnboardingRepository {
   Future<List<Map<String, dynamic>>> getServiceCategories() async => [];
 
   @override
-  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async => [];
+  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async =>
+      [];
 
   @override
   Future<Map<String, dynamic>?> resolveServiceArea({
@@ -157,15 +157,16 @@ class MockTestOnboardingRepo implements OnboardingRepository {
   Future<Map<String, dynamic>?> getServiceAreaById(String areaId) async => null;
 
   @override
-  Future<void> submitProfileForVerification([Map<String, dynamic>? data]) async {}
+  Future<void> submitProfileForVerification([
+    Map<String, dynamic>? data,
+  ]) async {}
 
   @override
   Future<WorkerProfileModel> setCriminalDeclaration({
     required bool hasCriminalRecord,
     String? details,
     required bool accepted,
-  }) async =>
-      profile ?? const WorkerProfileModel(name: 'Worker');
+  }) async => profile ?? const WorkerProfileModel(name: 'Worker');
 }
 
 class MockTestWorkProfileRepo implements WorkProfileRepository {
@@ -243,16 +244,14 @@ class MockTestWorkBookingRepo implements WorkBookingRepository {
   Future<WorkBookingModel> cancelBooking(
     String bookingId, {
     required String reason,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<WorkBookingModel> proposeSlot(
     String bookingId, {
     required String proposedAt,
     String? note,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   void clearCache() {
@@ -323,8 +322,7 @@ class MockTestAuthRepo implements AuthRepository {
   Future<AuthSession> verifyOtp({
     required String mobile,
     required String otp,
-  }) async =>
-      const AuthSession(accessToken: 'a', refreshToken: 'r');
+  }) async => const AuthSession(accessToken: 'a', refreshToken: 'r');
 
   @override
   Future<List<UserSessionModel>> listSessions() async => [];
@@ -334,6 +332,10 @@ class MockTestAuthRepo implements AuthRepository {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   group('DisplayFormatters Character and Currency Encoding Tests', () {
     test('formatCurrency formats Indian Rupee correctly without mojibake', () {
       expect(DisplayFormatters.formatCurrency(28400), '₹28,400');
@@ -495,16 +497,14 @@ void main() {
         expect(find.textContaining('28.4k'), findsNothing);
 
         // 5. Verify emergency contact
-        expect(
-          find.text('Sunil Sharma • +91 9876543210'),
-          findsOneWidget,
-        );
+        expect(find.text('Sunil Sharma • +91 9876543210'), findsOneWidget);
         expect(find.textContaining('Ramesh P.'), findsNothing);
 
         // 6. Verify NO corrupted characters anywhere on screen
         final allTextWidgets = tester.widgetList<Text>(find.byType(Text));
         for (final textWidget in allTextWidgets) {
-          final data = textWidget.data ?? textWidget.textSpan?.toPlainText() ?? '';
+          final data =
+              textWidget.data ?? textWidget.textSpan?.toPlainText() ?? '';
           expect(
             data.contains('â'),
             isFalse,
@@ -625,15 +625,13 @@ void main() {
         expect(find.text('May Payout'), findsNothing);
 
         // 5. Verify emergency contact
-        expect(
-          find.text('Kavita Kumar • +91 9123456780'),
-          findsOneWidget,
-        );
+        expect(find.text('Kavita Kumar • +91 9123456780'), findsOneWidget);
 
         // 6. Verify NO corrupted characters anywhere on screen
         final allTextWidgets = tester.widgetList<Text>(find.byType(Text));
         for (final textWidget in allTextWidgets) {
-          final data = textWidget.data ?? textWidget.textSpan?.toPlainText() ?? '';
+          final data =
+              textWidget.data ?? textWidget.textSpan?.toPlainText() ?? '';
           expect(
             data.contains('â'),
             isFalse,
@@ -685,7 +683,9 @@ void main() {
           ProviderScope(
             overrides: [
               onboardingRepositoryProvider.overrideWithValue(mockObNew),
-              workProfileRepositoryProvider.overrideWithValue(mockWorkProfileNew),
+              workProfileRepositoryProvider.overrideWithValue(
+                mockWorkProfileNew,
+              ),
               ratingsRepositoryProvider.overrideWithValue(mockRatingsNew),
               workBookingRepositoryProvider.overrideWithValue(mockBookingsNew),
               authStateProvider.overrideWith(
@@ -784,11 +784,16 @@ void main() {
 
         // Load data for Worker 1
         await container.read(workProfileStateProvider.notifier).loadData();
-        await container.read(onboardingStateProvider.notifier).loadInitialProgress();
+        await container
+            .read(onboardingStateProvider.notifier)
+            .loadInitialProgress();
         await container.read(ratingsStateProvider.notifier).loadRatings();
         await container.read(workBookingStateProvider.notifier).loadBookings();
 
-        expect(container.read(workProfileStateProvider).profile.name, 'Worker 1');
+        expect(
+          container.read(workProfileStateProvider).profile.name,
+          'Worker 1',
+        );
         expect(container.read(ratingsStateProvider).summary.totalReviews, 10);
         expect(container.read(workBookingStateProvider).bookings.length, 1);
 

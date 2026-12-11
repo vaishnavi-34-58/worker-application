@@ -92,7 +92,10 @@ class CategoryEngagementConfig {
     }
     if (q.contains('cleaning helper') ||
         q.contains('house cleaning') ||
-        q.contains('deep cleaning')) {
+        q.contains('deep cleaning') ||
+        q == 'helper' ||
+        q.endsWith(' helper') ||
+        q.startsWith('helper ')) {
       return all.firstWhere((c) => c.categoryName == 'Cleaning Helper');
     }
     if (q.contains('maid') ||
@@ -157,6 +160,7 @@ class CategoryEngagementConfig {
     for (final raw in namesOrIds) {
       final q = raw.trim().toLowerCase();
       if (q.isEmpty) continue;
+      final qNormalized = q.replaceAll(RegExp(r'[_-]+'), ' ');
 
       Map<String, dynamic>? backendMatch;
       String? resolvedName;
@@ -165,7 +169,16 @@ class CategoryEngagementConfig {
           final id = (cat['id'] ?? '').toString().trim().toLowerCase();
           final code = (cat['code'] ?? '').toString().trim().toLowerCase();
           final name = (cat['name'] ?? cat['label'] ?? '').toString().trim();
-          if (id == q || code == q || name.toLowerCase() == q) {
+          final codeNormalized = code.replaceAll(RegExp(r'[_-]+'), ' ');
+          final nameNormalized = name.toLowerCase().replaceAll(
+            RegExp(r'[_-]+'),
+            ' ',
+          );
+          if (id == q ||
+              code == q ||
+              name.toLowerCase() == q ||
+              codeNormalized == qNormalized ||
+              nameNormalized == qNormalized) {
             backendMatch = cat;
             if (name.isNotEmpty) resolvedName = name;
             break;
@@ -176,10 +189,20 @@ class CategoryEngagementConfig {
       final cfg = resolve(resolvedName ?? raw);
       resolvedConfigs.add(cfg);
 
+      final hasExplicitBackendList =
+          backendMatch != null &&
+          (backendMatch['allowedEngagements'] is List ||
+              backendMatch['engagements'] is List ||
+              backendMatch['allowedEngagementTypes'] is List ||
+              backendMatch['engagementTypes'] is List ||
+              backendMatch['supportedEngagements'] is List);
       final rawBackendEngagements =
           (backendMatch?['allowedEngagements'] as List?) ??
-          (backendMatch?['engagements'] as List?);
-      if (rawBackendEngagements != null && rawBackendEngagements.isNotEmpty) {
+          (backendMatch?['engagements'] as List?) ??
+          (backendMatch?['allowedEngagementTypes'] as List?) ??
+          (backendMatch?['engagementTypes'] as List?) ??
+          (backendMatch?['supportedEngagements'] as List?);
+      if (hasExplicitBackendList && rawBackendEngagements != null) {
         for (final item in rawBackendEngagements) {
           final val = item.toString().trim().toUpperCase();
           if (val.isNotEmpty) {
@@ -200,7 +223,7 @@ class CategoryEngagementConfig {
     if (resolvedConfigs.isEmpty) {
       return all.first;
     }
-    if (resolvedConfigs.length == 1 && combinedOptions.isNotEmpty) {
+    if (resolvedConfigs.length == 1) {
       return CategoryEngagementConfig(
         categoryName: resolvedConfigs.first.categoryName,
         exampleRequirement: resolvedConfigs.first.exampleRequirement,
@@ -426,7 +449,10 @@ class CategoryEngagementConfig {
         normalized.contains('patient')) {
       return 'Elderly Care Helper';
     }
-    if (normalized.contains('clean')) {
+    if (normalized.contains('clean') ||
+        normalized == 'helper' ||
+        normalized.endsWith(' helper') ||
+        normalized.startsWith('helper ')) {
       return 'Cleaning Helper';
     }
     if (normalized.contains('maid') ||
@@ -533,6 +559,61 @@ class CategoryEngagementConfig {
     return hours * 60 + minutes;
   }
 
+  /// User-friendly message shown whenever two availability windows overlap.
+  static const String overlappingTimeWindowsMessage =
+      'These time slots overlap. Please change the timings so each slot has a different time.';
+
+  /// Returns true when `[startA, endA)` and `[startB, endB)` overlap in time
+  /// (`startA < endB && startB < endA`). Adjacent windows such as `06:00-12:00`
+  /// and `12:00-17:00` return `false`.
+  static bool timeRangesOverlap(
+    String startA,
+    String endA,
+    String startB,
+    String endB,
+  ) {
+    final sA = parseTimeMinutes(startA);
+    final eA = parseTimeMinutes(endA);
+    final sB = parseTimeMinutes(startB);
+    final eB = parseTimeMinutes(endB);
+    if (sA == null || eA == null || sB == null || eB == null) return false;
+    return sA < eB && sB < eA;
+  }
+
+  /// Validates that [windows] do not contain overlapping intervals, optionally
+  /// checking an additional [candidateStart]..[candidateEnd] interval against
+  /// [windows].
+  static String? validateNonOverlappingWindows(
+    Iterable<Map<String, dynamic>> windows, {
+    String? candidateStart,
+    String? candidateEnd,
+  }) {
+    final parsed = <({int start, int end})>[];
+    for (final w in windows) {
+      final s = parseTimeMinutes(w['start']?.toString() ?? '');
+      final e = parseTimeMinutes(w['end']?.toString() ?? '');
+      if (s == null || e == null || e <= s) continue;
+      for (final existing in parsed) {
+        if (s < existing.end && existing.start < e) {
+          return overlappingTimeWindowsMessage;
+        }
+      }
+      parsed.add((start: s, end: e));
+    }
+    if (candidateStart != null && candidateEnd != null) {
+      final cS = parseTimeMinutes(candidateStart);
+      final cE = parseTimeMinutes(candidateEnd);
+      if (cS != null && cE != null && cE > cS) {
+        for (final existing in parsed) {
+          if (cS < existing.end && existing.start < cE) {
+            return overlappingTimeWindowsMessage;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   /// Validates an availability time range (`start < end`, `00:00..24:00`).
   static String? validateTimeRange(String start, String end) {
     final startMin = parseTimeMinutes(start);
@@ -625,8 +706,36 @@ class CategoryEngagementPreference {
     final types = <String>[];
     final seen = <String>{};
     void addToken(Object? value) {
+      if (value is Map) {
+        final rawEng =
+            value['engagementPreference'] ??
+            value['engagementType'] ??
+            value['engagement'];
+        if (rawEng != null && rawEng is! Map && rawEng is! List) {
+          addToken(rawEng);
+        }
+        final nested =
+            value['engagementPreferences'] ??
+            value['engagementTypes'] ??
+            value['engagements'];
+        if (nested is List) {
+          for (final item in nested) {
+            addToken(item);
+          }
+        }
+        return;
+      }
+      if (value is List) {
+        for (final item in value) {
+          addToken(item);
+        }
+        return;
+      }
       final token = value?.toString().trim().toUpperCase() ?? '';
-      if (token.isNotEmpty && seen.add(token)) {
+      if (token.isNotEmpty &&
+          !token.startsWith('{') &&
+          !token.startsWith('[') &&
+          seen.add(token)) {
         types.add(token);
       }
     }
@@ -658,8 +767,36 @@ class CategoryEngagementPreference {
     final values = <String>[];
     final seen = <String>{};
     void addToken(Object? raw) {
+      if (raw is Map) {
+        final rawEng =
+            raw['engagementPreference'] ??
+            raw['engagementType'] ??
+            raw['engagement'];
+        if (rawEng != null && rawEng is! Map && rawEng is! List) {
+          addToken(rawEng);
+        }
+        final nested =
+            raw['engagementPreferences'] ??
+            raw['engagementTypes'] ??
+            raw['engagements'];
+        if (nested is List) {
+          for (final item in nested) {
+            addToken(item);
+          }
+        }
+        return;
+      }
+      if (raw is List) {
+        for (final item in raw) {
+          addToken(item);
+        }
+        return;
+      }
       final token = raw?.toString().trim().toUpperCase() ?? '';
-      if (token.isNotEmpty && seen.add(token)) {
+      if (token.isNotEmpty &&
+          !token.startsWith('{') &&
+          !token.startsWith('[') &&
+          seen.add(token)) {
         values.add(token);
       }
     }

@@ -137,7 +137,11 @@ class SupportNotifier extends Notifier<SupportState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Unable to load tickets: ${e.toString()}',
+        errorMessage: PhoneNumberUtils.sanitizeErrorMessage(
+          e.toString(),
+          defaultMessage:
+              'Unable to load support requests. Check your connection and try again.',
+        ),
       );
     }
   }

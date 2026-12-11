@@ -20,7 +20,9 @@ import 'package:sevanest_worker_app/shared/widgets/sn_ui.dart';
 
 Future<void> _pumpWithRealIo(WidgetTester tester, {int steps = 35}) async {
   for (int i = 0; i < steps; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
     await tester.pump(const Duration(milliseconds: 25));
   }
 }
@@ -48,7 +50,7 @@ class _MemTokenStorage implements TokenStorage {
 
 class _MemDraftStorage implements LocalDraftStorage {
   _MemDraftStorage([Map<String, dynamic>? initial])
-      : _draft = initial != null ? Map<String, dynamic>.from(initial) : {};
+    : _draft = initial != null ? Map<String, dynamic>.from(initial) : {};
 
   Map<String, dynamic>? _draft;
   bool _firstLaunch = true;
@@ -83,8 +85,10 @@ class _RecordedHttpClient extends http.BaseClient {
   _RecordedHttpClient(this._handler);
 
   final Future<http.Response> Function(http.BaseRequest req) _handler;
-  final List<({String method, Uri url, Map<String, String> headers, String body})>
-      requests = [];
+  final List<
+    ({String method, Uri url, Map<String, String> headers, String body})
+  >
+  requests = [];
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -108,9 +112,11 @@ class _RecordedHttpClient extends http.BaseClient {
 
 List<int> _validPdfBytes() => utf8.encode('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n');
 List<int> _validJpgBytes() => base64Decode(
-    '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=');
+  '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
+);
 List<int> _validPngBytes() => base64Decode(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+);
 
 Future<Widget> _mountKycScreen(
   WidgetTester tester, {
@@ -118,7 +124,10 @@ Future<Widget> _mountKycScreen(
   required http.Client httpClient,
 }) async {
   final tokenStorage = _MemTokenStorage();
-  final apiClient = ApiClient(tokenStorage: tokenStorage, httpClient: httpClient);
+  final apiClient = ApiClient(
+    tokenStorage: tokenStorage,
+    httpClient: httpClient,
+  );
   final repo = OnboardingRepositoryImpl(
     apiClient: apiClient,
     draftStorage: draftStorage,
@@ -142,9 +151,8 @@ Future<Widget> _mountKycScreen(
     child: MaterialApp(
       theme: AppTheme.light,
       routes: {
-        RouteNames.kycSuccess: (_) => const Scaffold(
-              body: Center(child: Text('KYC_SUCCESS_SCREEN')),
-            ),
+        RouteNames.kycSuccess: (_) =>
+            const Scaffold(body: Center(child: Text('KYC_SUCCESS_SCREEN'))),
       },
       home: const KycUploadScreen(),
     ),
@@ -245,7 +253,11 @@ void main() {
           final p = req.url.path;
           if (req.method == 'GET' && p == '/api/v1/workers/me') {
             return http.Response(
-              jsonEncode({'id': 'w1', 'name': 'Raju', 'onboardingStatus': 'SUBMITTED'}),
+              jsonEncode({
+                'id': 'w1',
+                'name': 'Raju',
+                'onboardingStatus': 'SUBMITTED',
+              }),
               200,
               headers: {'content-type': 'application/json'},
             );
@@ -254,17 +266,25 @@ void main() {
             return http.Response(
               jsonEncode({
                 'applicationReference': 'SEVA001',
-                'applicationStatus': uploadedChecks.contains('IDENTITY') &&
+                'applicationStatus':
+                    uploadedChecks.contains('IDENTITY') &&
                         uploadedChecks.contains('ADDRESS')
                     ? 'SUBMITTED'
                     : 'DRAFT',
                 'level': 'IN_PROGRESS',
                 'requiredChecks': ['IDENTITY', 'ADDRESS'],
                 'checks': [
-                  for (final ct in ['IDENTITY', 'ADDRESS', 'LICENSE', 'SKILL_CERTIFICATE'])
+                  for (final ct in [
+                    'IDENTITY',
+                    'ADDRESS',
+                    'LICENSE',
+                    'SKILL_CERTIFICATE',
+                  ])
                     {
                       'checkType': ct,
-                      'status': uploadedChecks.contains(ct) ? 'SUBMITTED' : 'NOT_SUBMITTED',
+                      'status': uploadedChecks.contains(ct)
+                          ? 'SUBMITTED'
+                          : 'NOT_SUBMITTED',
                       'required': ct == 'IDENTITY' || ct == 'ADDRESS',
                       'rejectionCode': null,
                       'rejectionMessage': null,
@@ -284,24 +304,27 @@ void main() {
                                 'sizeBytes': 100,
                                 'submitted': true,
                                 'createdAt': '2026-12-01T00:00:00Z',
-                              }
+                              },
                             ]
                           : [],
-                    }
+                    },
                 ],
               }),
               200,
               headers: {'content-type': 'application/json'},
             );
           }
-          if (req.method == 'PUT' && p == '/api/v1/workers/me/criminal-declaration') {
+          if (req.method == 'PUT' &&
+              p == '/api/v1/workers/me/criminal-declaration') {
             return http.Response(
               jsonEncode({'id': 'w1', 'name': 'Raju'}),
               200,
               headers: {'content-type': 'application/json'},
             );
           }
-          if (req.method == 'POST' && p.contains('/verification/checks/') && p.endsWith('/documents')) {
+          if (req.method == 'POST' &&
+              p.contains('/verification/checks/') &&
+              p.endsWith('/documents')) {
             final segments = req.url.pathSegments;
             final checkType = segments[segments.length - 2];
             expect(checkType, isNot('DRIVING_LICENSE'));
@@ -316,7 +339,9 @@ void main() {
                   'maxBytes': 10485760,
                   'contentType': checkType == 'ADDRESS'
                       ? 'image/jpeg'
-                      : (checkType == 'LICENSE' ? 'image/png' : 'application/pdf'),
+                      : (checkType == 'LICENSE'
+                            ? 'image/png'
+                            : 'application/pdf'),
                 },
               }),
               201,
@@ -331,22 +356,38 @@ void main() {
           }
           if (req.method == 'POST' && p.endsWith('/confirm')) {
             return http.Response(
-              jsonEncode({'applicationStatus': 'SUBMITTED', 'level': 'IN_PROGRESS', 'requiredChecks': [], 'checks': []}),
+              jsonEncode({
+                'applicationStatus': 'SUBMITTED',
+                'level': 'IN_PROGRESS',
+                'requiredChecks': [],
+                'checks': [],
+              }),
               200,
               headers: {'content-type': 'application/json'},
             );
           }
           if (req.method == 'POST' && p.endsWith('/submit')) {
             return http.Response(
-              jsonEncode({'applicationStatus': 'SUBMITTED', 'level': 'IN_PROGRESS', 'requiredChecks': [], 'checks': []}),
+              jsonEncode({
+                'applicationStatus': 'SUBMITTED',
+                'level': 'IN_PROGRESS',
+                'requiredChecks': [],
+                'checks': [],
+              }),
               200,
               headers: {'content-type': 'application/json'},
             );
           }
-          return http.Response('{}', 200, headers: {'content-type': 'application/json'});
+          return http.Response(
+            '{}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
         });
 
         final draftStorage = _MemDraftStorage({
+          'roles': ['Driver'],
+          'roleNames': ['Driver'],
           'aadhaarDocId': 'doc_id_approved',
           'aadhaarFilePath': aadhaarPdfFile.path,
           'aadhaarFileName': 'aadhaar.pdf',
@@ -369,8 +410,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Locally selected files MUST show Selected Locally, never Uploaded / Submitted
-        expect(find.text('Selected Locally'), findsNWidgets(4));
+        // Locally selected files MUST NOT show 'Selected Locally' or 'Uploaded / Submitted', while preserving filenames
+        expect(find.text('Selected Locally'), findsNothing);
+        expect(find.text('aadhaar.pdf'), findsOneWidget);
         expect(find.text('Uploaded / Submitted'), findsNothing);
 
         final submitBtn = find.text('Submit for Verification');
@@ -380,11 +422,33 @@ void main() {
         await tester.pumpAndSettle();
 
         // Confirm LICENSE endpoint was used (never DRIVING_LICENSE)
-        final paths = client.requests.map((r) => '${r.method} ${r.url.path}').toList();
-        expect(paths, contains('POST /api/v1/workers/me/verification/checks/IDENTITY/documents'));
-        expect(paths, contains('POST /api/v1/workers/me/verification/checks/ADDRESS/documents'));
-        expect(paths, contains('POST /api/v1/workers/me/verification/checks/LICENSE/documents'));
-        expect(paths, contains('POST /api/v1/workers/me/verification/checks/SKILL_CERTIFICATE/documents'));
+        final paths = client.requests
+            .map((r) => '${r.method} ${r.url.path}')
+            .toList();
+        expect(
+          paths,
+          contains(
+            'POST /api/v1/workers/me/verification/checks/IDENTITY/documents',
+          ),
+        );
+        expect(
+          paths,
+          contains(
+            'POST /api/v1/workers/me/verification/checks/ADDRESS/documents',
+          ),
+        );
+        expect(
+          paths,
+          contains(
+            'POST /api/v1/workers/me/verification/checks/LICENSE/documents',
+          ),
+        );
+        expect(
+          paths,
+          contains(
+            'POST /api/v1/workers/me/verification/checks/SKILL_CERTIFICATE/documents',
+          ),
+        );
         expect(paths.any((p) => p.contains('DRIVING_LICENSE')), isFalse);
 
         expect(find.text('KYC_SUCCESS_SCREEN'), findsOneWidget);
@@ -405,7 +469,11 @@ void main() {
           final p = req.url.path;
           if (req.method == 'GET' && p == '/api/v1/workers/me') {
             return http.Response(
-              jsonEncode({'id': 'w1', 'name': 'Raju', 'onboardingStatus': 'SUBMITTED'}),
+              jsonEncode({
+                'id': 'w1',
+                'name': 'Raju',
+                'onboardingStatus': 'SUBMITTED',
+              }),
               200,
               headers: {'content-type': 'application/json'},
             );
@@ -423,13 +491,20 @@ void main() {
               headers: {'content-type': 'application/json'},
             );
           }
-          if (req.method == 'POST' && p.contains('/verification/checks/') && p.endsWith('/documents')) {
-            final checkType = req.url.pathSegments[req.url.pathSegments.length - 2];
+          if (req.method == 'POST' &&
+              p.contains('/verification/checks/') &&
+              p.endsWith('/documents')) {
+            final checkType =
+                req.url.pathSegments[req.url.pathSegments.length - 2];
             docUploadCounts[checkType] = (docUploadCounts[checkType] ?? 0) + 1;
 
             if (checkType == 'LICENSE' && failLicense) {
               return http.Response(
-                jsonEncode({'message': 'Invalid request', 'code': 'BAD_REQUEST', 'statusCode': 400}),
+                jsonEncode({
+                  'message': 'Invalid request',
+                  'code': 'BAD_REQUEST',
+                  'statusCode': 400,
+                }),
                 400,
                 headers: {'content-type': 'application/json'},
               );
@@ -450,10 +525,16 @@ void main() {
               headers: {'content-type': 'application/json'},
             );
           }
-          return http.Response('{}', 200, headers: {'content-type': 'application/json'});
+          return http.Response(
+            '{}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
         });
 
         final draftStorage = _MemDraftStorage({
+          'roles': ['Driver'],
+          'roleNames': ['Driver'],
           'aadhaarDocId': 'doc_id_approved',
           'aadhaarFilePath': aadhaarPdfFile.path,
           'aadhaarFileName': 'aadhaar.pdf',
@@ -485,7 +566,9 @@ void main() {
 
         // Clean error message + Upload Failed badge + Retry button shown
         expect(
-          find.text('Document upload failed. Please check the file and try again.'),
+          find.text(
+            'Document upload failed. Please check the file and try again.',
+          ),
           findsWidgets,
         );
         expect(find.text('Upload Failed'), findsOneWidget);
@@ -523,7 +606,11 @@ void main() {
           final p = req.url.path;
           if (req.method == 'GET' && p == '/api/v1/workers/me') {
             return http.Response(
-              jsonEncode({'id': 'w1', 'name': 'Raju', 'onboardingStatus': 'SUBMITTED'}),
+              jsonEncode({
+                'id': 'w1',
+                'name': 'Raju',
+                'onboardingStatus': 'SUBMITTED',
+              }),
               200,
               headers: {'content-type': 'application/json'},
             );
@@ -532,7 +619,11 @@ void main() {
             identityDocRequests++;
             return completer.future;
           }
-          return http.Response('{}', 200, headers: {'content-type': 'application/json'});
+          return http.Response(
+            '{}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
         });
 
         final draftStorage = _MemDraftStorage({
@@ -589,7 +680,11 @@ void main() {
           final p = req.url.path;
           if (req.method == 'GET' && p == '/api/v1/workers/me') {
             return http.Response(
-              jsonEncode({'id': 'w1', 'name': 'Raju', 'onboardingStatus': 'SUBMITTED'}),
+              jsonEncode({
+                'id': 'w1',
+                'name': 'Raju',
+                'onboardingStatus': 'SUBMITTED',
+              }),
               200,
               headers: {'content-type': 'application/json'},
             );
@@ -623,7 +718,7 @@ void main() {
                         'sizeBytes': 100,
                         'submitted': true,
                         'createdAt': '2026-12-01T00:00:00Z',
-                      }
+                      },
                     ],
                   },
                   {
@@ -647,7 +742,11 @@ void main() {
               headers: {'content-type': 'application/json'},
             );
           }
-          return http.Response('{}', 200, headers: {'content-type': 'application/json'});
+          return http.Response(
+            '{}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
         });
 
         // Simulate restart with stale isAddressProofUploaded=true in draft (rejected by backend) and no DL
@@ -656,7 +755,8 @@ void main() {
           'aadhaarFilePath': aadhaarPdfFile.path,
           'aadhaarFileName': 'aadhaar.pdf',
           'isAadhaarUploaded': true,
-          'isAddressProofUploaded': true, // stale flag, backend says REJECTED with 0 docs
+          'isAddressProofUploaded':
+              true, // stale flag, backend says REJECTED with 0 docs
           'criminalConsentAccepted': true,
           'isFirstTimeWorker': true,
         });

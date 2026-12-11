@@ -88,20 +88,7 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
   String? _drivingLicenceError;
   bool _isDrivingLicenceUploaded = false;
 
-  bool get _isDriver {
-    final obState = ref.read(onboardingStateProvider);
-    final draft = obState.draftData;
-    final roleNames =
-        (draft['roleNames'] as List?)
-            ?.map((e) => e.toString().toLowerCase())
-            .toList() ??
-        (draft['roles'] as List?)
-            ?.map((e) => e.toString().toLowerCase())
-            .toList() ??
-        obState.profile?.categoryIds.map((e) => e.toLowerCase()).toList() ??
-        <String>[];
-    return roleNames.any((r) => r.contains('driver'));
-  }
+  bool get _isDriver => ref.read(onboardingStateProvider).isDriverSelected;
 
   // Global submit and per-check upload state
   bool _isSubmitting = false;
@@ -300,24 +287,31 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
       sklDoc,
     );
 
-    // 5b. Driving Licence (backend checkType: LICENSE)
-    final dlDoc =
-        state.getDocument('LICENSE') ?? state.getDocument('DRIVING_LICENSE');
-    _drivingLicencePath =
-        (draft['drivingLicencePath'] as String?) ?? dlDoc?.localFilePath;
-    _drivingLicenceFileName =
-        (draft['drivingLicenceFileName'] as String?) ?? dlDoc?.fileName;
-    if (_drivingLicencePath != null && _drivingLicenceFileName == null) {
-      _drivingLicenceFileName = DocumentValidationUtils.safeFileName(
-        _drivingLicencePath!,
+    // 5b. Driving Licence (backend checkType: LICENSE) — only for Driver role
+    if (state.isDriverSelected) {
+      final dlDoc =
+          state.getDocument('LICENSE') ?? state.getDocument('DRIVING_LICENSE');
+      _drivingLicencePath =
+          (draft['drivingLicencePath'] as String?) ?? dlDoc?.localFilePath;
+      _drivingLicenceFileName =
+          (draft['drivingLicenceFileName'] as String?) ?? dlDoc?.fileName;
+      if (_drivingLicencePath != null && _drivingLicenceFileName == null) {
+        _drivingLicenceFileName = DocumentValidationUtils.safeFileName(
+          _drivingLicencePath!,
+        );
+      }
+      _isDrivingLicenceUploaded = _resolveIsUploaded(
+        state,
+        'LICENSE',
+        draft['isDrivingLicenceUploaded'] == true,
+        dlDoc,
       );
+    } else {
+      _drivingLicencePath = null;
+      _drivingLicenceFileName = null;
+      _drivingLicenceSizeBytes = null;
+      _isDrivingLicenceUploaded = false;
     }
-    _isDrivingLicenceUploaded = _resolveIsUploaded(
-      state,
-      'LICENSE',
-      draft['isDrivingLicenceUploaded'] == true,
-      dlDoc,
-    );
   }
 
   Future<void> _saveCurrentDraft() async {
@@ -356,9 +350,9 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
       'skillCertPath': _skillCertPath,
       'skillCertFileName': _skillCertFileName,
       'isSkillUploaded': _isSkillUploaded,
-      'drivingLicencePath': _drivingLicencePath,
-      'drivingLicenceFileName': _drivingLicenceFileName,
-      'isDrivingLicenceUploaded': _isDrivingLicenceUploaded,
+      'drivingLicencePath': _isDriver ? _drivingLicencePath : null,
+      'drivingLicenceFileName': _isDriver ? _drivingLicenceFileName : null,
+      'isDrivingLicenceUploaded': _isDriver && _isDrivingLicenceUploaded,
     });
   }
 
@@ -876,6 +870,7 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
             localFilePath: filePath,
             fileName: resolvedName,
             fileSizeBytes: bytes.length,
+            fileDigest: DocumentValidationUtils.computeContentDigest(bytes),
             contentType: contentType,
             status: 'UPLOADED',
             isUploaded: true,
@@ -964,7 +959,7 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
           );
           break;
         case 'LICENSE':
-          if (_drivingLicencePath == null) return;
+          if (!_isDriver || _drivingLicencePath == null) return;
           await _uploadSingleDoc(
             checkType: 'LICENSE',
             filePath: _drivingLicencePath!,
@@ -1120,8 +1115,10 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
         );
       }
 
-      // 7b. Upload Driving Licence (backend checkType: LICENSE)
-      if (_drivingLicencePath != null && !_isDrivingLicenceUploaded) {
+      // 7b. Upload Driving Licence (backend checkType: LICENSE) — Driver role only
+      if (_isDriver &&
+          _drivingLicencePath != null &&
+          !_isDrivingLicenceUploaded) {
         await _uploadSingleDoc(
           checkType: 'LICENSE',
           filePath: _drivingLicencePath!,
@@ -1203,9 +1200,9 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
         'isReferenceUploaded': _isReferenceUploaded,
         'isExperienceLetterUploaded': _isReferenceUploaded,
         'isSkillUploaded': _isSkillUploaded,
-        'drivingLicencePath': _drivingLicencePath,
-        'drivingLicenceFileName': _drivingLicenceFileName,
-        'isDrivingLicenceUploaded': _isDrivingLicenceUploaded,
+        'drivingLicencePath': _isDriver ? _drivingLicencePath : null,
+        'drivingLicenceFileName': _isDriver ? _drivingLicenceFileName : null,
+        'isDrivingLicenceUploaded': _isDriver && _isDrivingLicenceUploaded,
         'criminalSelfDeclarationConfirmed': true,
         'isFirstTimeWorker': _isFirstTimeWorker,
         'employerName': empName,
@@ -1288,7 +1285,7 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
     }
     if (hasLocalFile) {
       return const _CardStatusInfo(
-        label: 'Selected Locally',
+        label: '',
         color: Color(0xFFB45309),
         bgColor: Color(0xFFFEF3C7),
       );
@@ -1399,8 +1396,9 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
 
     final hasAadhaar = _aadhaarPdfPath != null || _isAadhaarUploaded;
     final hasAddress = _addressProofPath != null || _isAddressProofUploaded;
+    final isDriver = obState.isDriverSelected;
     final hasLicence =
-        !_isDriver || _drivingLicencePath != null || _isDrivingLicenceUploaded;
+        !isDriver || _drivingLicencePath != null || _isDrivingLicenceUploaded;
 
     return OnboardingShell(
       stepId: 'kyc',
@@ -1977,81 +1975,81 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
 
             const SizedBox(height: 14),
 
-            // 5a. Driving Licence Card (Mandatory for Driver, optional for others)
-            KeyedSubtree(
-              key: _drivingLicenceKey,
-              child: _buildCategoryCard(
-                icon: Icons.directions_car_outlined,
-                title: 'Driving Licence',
-                subtitle: _isDriver
-                    ? 'Mandatory for Driver Role'
-                    : 'Four-wheeler / Two-wheeler Licence (Optional)',
-                isRequired: _isDriver,
-                statusLabel: dlStatus.label,
-                statusColor: dlStatus.color,
-                statusBgColor: dlStatus.bgColor,
-                errorText: _drivingLicenceError ?? dlStatus.errorRemark,
-                onRetryUpload: dlStatus.canRetry
-                    ? () => _retrySingleCheck('LICENSE')
-                    : null,
-                child: Column(
-                  children: [
-                    const SizedBox(height: 12),
-                    _UploadSlot(
-                      label: 'Commercial or Private Driving Licence',
-                      hint: 'Upload PDF or clear photo of DL (up to 10 MB)',
-                      path: _drivingLicencePath,
-                      fileName: _drivingLicenceFileName,
-                      fileSizeBytes: _drivingLicenceSizeBytes,
-                      onPickPdf: () => _pickDocumentPdf(
-                        checkType: 'LICENSE',
-                        onSelected: (p, n, sz) {
-                          _drivingLicencePath = p;
-                          _drivingLicenceFileName = n;
-                          _drivingLicenceSizeBytes = sz;
-                          _drivingLicenceError = null;
-                          _isDrivingLicenceUploaded = false;
+            // 5a. Driving Licence Card (Displayed and mandatory ONLY when Driver role is selected)
+            if (isDriver) ...[
+              KeyedSubtree(
+                key: _drivingLicenceKey,
+                child: _buildCategoryCard(
+                  icon: Icons.directions_car_outlined,
+                  title: 'Driving Licence',
+                  subtitle: 'Mandatory for Driver Role',
+                  isRequired: true,
+                  statusLabel: dlStatus.label,
+                  statusColor: dlStatus.color,
+                  statusBgColor: dlStatus.bgColor,
+                  errorText: _drivingLicenceError ?? dlStatus.errorRemark,
+                  onRetryUpload: dlStatus.canRetry
+                      ? () => _retrySingleCheck('LICENSE')
+                      : null,
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 12),
+                      _UploadSlot(
+                        label: 'Commercial or Private Driving Licence',
+                        hint: 'Upload PDF or clear photo of DL (up to 10 MB)',
+                        path: _drivingLicencePath,
+                        fileName: _drivingLicenceFileName,
+                        fileSizeBytes: _drivingLicenceSizeBytes,
+                        onPickPdf: () => _pickDocumentPdf(
+                          checkType: 'LICENSE',
+                          onSelected: (p, n, sz) {
+                            _drivingLicencePath = p;
+                            _drivingLicenceFileName = n;
+                            _drivingLicenceSizeBytes = sz;
+                            _drivingLicenceError = null;
+                            _isDrivingLicenceUploaded = false;
+                          },
+                        ),
+                        onPickCamera: () => _pickFile(
+                          checkType: 'LICENSE',
+                          source: ImageSource.camera,
+                          onSelected: (p, n, sz) {
+                            _drivingLicencePath = p;
+                            _drivingLicenceFileName = n;
+                            _drivingLicenceSizeBytes = sz;
+                            _drivingLicenceError = null;
+                            _isDrivingLicenceUploaded = false;
+                          },
+                        ),
+                        onPickGallery: () => _pickFile(
+                          checkType: 'LICENSE',
+                          source: ImageSource.gallery,
+                          onSelected: (p, n, sz) {
+                            _drivingLicencePath = p;
+                            _drivingLicenceFileName = n;
+                            _drivingLicenceSizeBytes = sz;
+                            _drivingLicenceError = null;
+                            _isDrivingLicenceUploaded = false;
+                          },
+                        ),
+                        onRemove: () {
+                          setState(() {
+                            _drivingLicencePath = null;
+                            _drivingLicenceFileName = null;
+                            _drivingLicenceSizeBytes = null;
+                            _isDrivingLicenceUploaded = false;
+                            _failedChecks.remove('LICENSE');
+                          });
+                          _saveCurrentDraft();
                         },
                       ),
-                      onPickCamera: () => _pickFile(
-                        checkType: 'LICENSE',
-                        source: ImageSource.camera,
-                        onSelected: (p, n, sz) {
-                          _drivingLicencePath = p;
-                          _drivingLicenceFileName = n;
-                          _drivingLicenceSizeBytes = sz;
-                          _drivingLicenceError = null;
-                          _isDrivingLicenceUploaded = false;
-                        },
-                      ),
-                      onPickGallery: () => _pickFile(
-                        checkType: 'LICENSE',
-                        source: ImageSource.gallery,
-                        onSelected: (p, n, sz) {
-                          _drivingLicencePath = p;
-                          _drivingLicenceFileName = n;
-                          _drivingLicenceSizeBytes = sz;
-                          _drivingLicenceError = null;
-                          _isDrivingLicenceUploaded = false;
-                        },
-                      ),
-                      onRemove: () {
-                        setState(() {
-                          _drivingLicencePath = null;
-                          _drivingLicenceFileName = null;
-                          _drivingLicenceSizeBytes = null;
-                          _isDrivingLicenceUploaded = false;
-                          _failedChecks.remove('LICENSE');
-                        });
-                        _saveCurrentDraft();
-                      },
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-            const SizedBox(height: 14),
+              const SizedBox(height: 14),
+            ],
 
             // 5b. Skill Certificate / Diploma (Card 5) - Optional
             _buildCategoryCard(
@@ -2273,29 +2271,31 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: statusBgColor,
-                              borderRadius: BorderRadius.circular(9999),
-                            ),
-                            child: Text(
-                              statusLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: statusColor,
+                        if (statusLabel.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: statusBgColor,
+                                borderRadius: BorderRadius.circular(9999),
+                              ),
+                              child: Text(
+                                statusLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: statusColor,
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 2),

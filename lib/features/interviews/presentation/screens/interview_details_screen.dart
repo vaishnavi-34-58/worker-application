@@ -492,6 +492,96 @@ class _InterviewDetailsScreenState
     }
   }
 
+  Future<void> _cancelInterview() async {
+    final interview = _interview;
+    if (interview == null || !interview.canCancel || _isProcessing) return;
+
+    final reasonController = TextEditingController();
+    String? validationError;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Cancel Interview'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Please state the reason for cancelling:'),
+              const SizedBox(height: 8),
+              TextField(
+                key: const Key('cancelInterviewReasonField'),
+                controller: reasonController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText: 'e.g. Unable to attend at scheduled time',
+                  border: const OutlineInputBorder(),
+                  errorText: validationError,
+                ),
+                onChanged: (_) {
+                  if (validationError != null) {
+                    setDialogState(() => validationError = null);
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Back'),
+            ),
+            ElevatedButton(
+              key: const Key('confirmCancelInterviewButton'),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+              onPressed: () {
+                if (reasonController.text.trim().isEmpty) {
+                  setDialogState(
+                    () => validationError =
+                        'Please state the reason for cancelling.',
+                  );
+                  return;
+                }
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Confirm Cancel'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isProcessing = true);
+    try {
+      final updated = await ref
+          .read(interviewsRepositoryProvider)
+          .cancelInterview(interview.id, reason: reasonController.text.trim());
+      if (!mounted) return;
+      setState(() {
+        _interview = updated;
+        _isProcessing = false;
+      });
+      ref.invalidate(interviewsListProvider);
+      await ref.read(jobsStateProvider.notifier).loadOpportunities();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Interview cancelled.')));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isProcessing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to cancel interview: ${_message(e)}'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
   String _message(Object error) {
     return PhoneNumberUtils.sanitizeErrorMessage(error.toString());
   }
@@ -927,8 +1017,34 @@ class _InterviewDetailsScreenState
                             ),
                           ),
                         ],
+                        if (interview.canCancel) ...[
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 46,
+                            child: OutlinedButton.icon(
+                              key: const Key('cancelInterviewButton'),
+                              onPressed: _isProcessing
+                                  ? null
+                                  : _cancelInterview,
+                              icon: const Icon(Icons.cancel_outlined, size: 18),
+                              label: const Text(
+                                'Cancel Interview',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.error,
+                                side: const BorderSide(color: AppColors.error),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                         if (!interview.canAccept &&
                             !interview.canDecline &&
+                            !interview.canCancel &&
                             interview.isPending) ...[
                           const Text(
                             'This request is waiting for the next scheduling step.',

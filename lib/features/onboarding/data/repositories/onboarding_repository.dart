@@ -229,11 +229,14 @@ class OnboardingRepositoryImpl
     List<String>? areaIds,
     List<Map<String, dynamic>>? timeWindows,
   }) async {
-    final validCatPrefs = (categoryPreferences ?? const [])
-        .where(
-          (c) => c.categoryId.trim().isNotEmpty && c.engagementTypes.isNotEmpty,
-        )
-        .toList(growable: false);
+    final validCatPrefs =
+        (categoryPreferences ?? const <CategoryEngagementPreference>[])
+            .where(
+              (c) =>
+                  c.categoryId.trim().isNotEmpty &&
+                  c.engagementTypes.isNotEmpty,
+            )
+            .toList(growable: false);
     final body = <String, dynamic>{};
     if (engagementPreference != null) {
       body['engagementPreference'] = engagementPreference;

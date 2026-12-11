@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sevanest_worker_app/core/config/core_providers.dart';
 import 'package:sevanest_worker_app/core/constants/category_engagement_config.dart';
 import 'package:sevanest_worker_app/core/errors/failures.dart';
 import 'package:sevanest_worker_app/core/utils/charge_basis.dart';
 import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
+import 'package:sevanest_worker_app/features/onboarding/presentation/state/onboarding_state.dart';
 import 'package:sevanest_worker_app/features/work_profile/data/models/work_profile_model.dart';
 import 'package:sevanest_worker_app/features/work_profile/data/repositories/work_profile_repository_impl.dart';
 
@@ -116,7 +119,18 @@ class WorkProfileNotifier extends Notifier<WorkProfileState> {
         areaNames: areaNames.isNotEmpty ? areaNames : profile.areaNames,
       );
 
-      ChargeBasis? savedBasis = state.localSelectedBasis;
+      ChargeBasis? savedBasis = profile.chargeBasis ?? state.localSelectedBasis;
+      if (savedBasis == null) {
+        try {
+          final obState = ref.read(onboardingStateProvider);
+          savedBasis =
+              obState.profile?.chargeBasis ??
+              ChargeBasis.tryParse(
+                obState.draftData['salaryPeriod'] ??
+                    obState.draftData['salaryCadence'],
+              );
+        } catch (_) {}
+      }
 
       state = state.copyWith(
         isLoading: false,
@@ -125,6 +139,10 @@ class WorkProfileNotifier extends Notifier<WorkProfileState> {
         availableAreas: areas,
         localSelectedBasis: savedBasis ?? state.localSelectedBasis,
       );
+
+      if (savedBasis == null) {
+        unawaited(_hydrateSavedChargeBasisFromDraft());
+      }
     } catch (e) {
       if (!ref.mounted) return;
       state = state.copyWith(
@@ -343,12 +361,17 @@ class WorkProfileNotifier extends Notifier<WorkProfileState> {
         // Retain local profile update if immediate refresh fails
       }
 
+      // Persist chosen charge basis locally when backend omits salaryPeriod.
+      if (parsedBasis != null) {
+        unawaited(_persistChargeBasisToDraft(parsedBasis));
+      }
+
       // BUG-37 / BUG-47: Clean, user-friendly confirmation message without exposing internal backend schema details
       const notice = 'Languages and fixing charge updated successfully.';
       state = state.copyWith(
         isSaving: false,
         profile: refreshed,
-        localSelectedBasis: parsedBasis,
+        localSelectedBasis: parsedBasis ?? state.localSelectedBasis,
         successMessage: notice,
       );
       return true;
@@ -364,6 +387,31 @@ class WorkProfileNotifier extends Notifier<WorkProfileState> {
       );
       return false;
     }
+  }
+
+  Future<void> _hydrateSavedChargeBasisFromDraft() async {
+    try {
+      final draft = await ref.read(draftStorageProvider).getOnboardingDraft();
+      if (!ref.mounted || state.resolvedChargeBasis != null) return;
+      final restored = ChargeBasis.tryParse(
+        draft?['salaryPeriod'] ?? draft?['salaryCadence'],
+      );
+      if (restored != null) {
+        state = state.copyWith(localSelectedBasis: restored);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persistChargeBasisToDraft(ChargeBasis basis) async {
+    try {
+      final storage = ref.read(draftStorageProvider);
+      final existing = await storage.getOnboardingDraft() ?? {};
+      await storage.saveOnboardingDraft({
+        ...existing,
+        'salaryPeriod': basis.apiValue,
+        'salaryCadence': basis.cadenceLabel,
+      });
+    } catch (_) {}
   }
 
   void clearMessages() {

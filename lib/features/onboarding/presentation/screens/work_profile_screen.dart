@@ -30,7 +30,8 @@ class _ServiceOption {
   final String hint;
 }
 
-class _WorkProfileScreenState extends ConsumerState<OnboardingWorkProfileScreen> {
+class _WorkProfileScreenState
+    extends ConsumerState<OnboardingWorkProfileScreen> {
   static const _fallbackServices = <_ServiceOption>[
     _ServiceOption(
       id: 'house-maid',
@@ -84,8 +85,14 @@ class _WorkProfileScreenState extends ConsumerState<OnboardingWorkProfileScreen>
     super.initState();
     final state = ref.read(onboardingStateProvider);
     final draft = state.draftData;
-    final draftIds = (draft['roleCategoryIds'] as List?)?.map((e) => e.toString()).toList() ?? [];
-    final draftNames = (draft['roles'] as List?)?.map((e) => e.toString()).toList() ?? [];
+    final draftIds =
+        (draft['roleCategoryIds'] as List?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const <String>[];
+    final draftNames =
+        (draft['roles'] as List?)?.map((e) => e.toString()).toList() ??
+        const <String>[];
     _selectedIds.addAll(draftIds);
     for (var i = 0; i < draftIds.length; i++) {
       if (i < draftNames.length) _namesById[draftIds[i]] = draftNames[i];
@@ -192,8 +199,12 @@ class _WorkProfileScreenState extends ConsumerState<OnboardingWorkProfileScreen>
   }
 
   Future<void> _continue() async {
+    if (_saving) return;
     if (_selectedIds.isEmpty) {
-      setState(() => _servicesError = 'Please select at least one service to continue.');
+      setState(
+        () =>
+            _servicesError = 'Please select at least one service to continue.',
+      );
       _scrollToServices();
       return;
     }
@@ -219,7 +230,9 @@ class _WorkProfileScreenState extends ConsumerState<OnboardingWorkProfileScreen>
       if (obState.fieldErrors.isNotEmpty) {
         for (final entry in obState.fieldErrors.entries) {
           final k = entry.key.toLowerCase();
-          if (k.contains('role') || k.contains('categor') || k.contains('service')) {
+          if (k.contains('role') ||
+              k.contains('categor') ||
+              k.contains('service')) {
             setState(() => _servicesError = entry.value);
             _scrollToServices();
             break;
@@ -240,7 +253,8 @@ class _WorkProfileScreenState extends ConsumerState<OnboardingWorkProfileScreen>
   Widget build(BuildContext context) {
     return OnboardingShell(
       stepId: 'work-profile',
-      onBack: () => Navigator.of(context).pushReplacementNamed(RouteNames.address),
+      onBack: () =>
+          Navigator.of(context).pushReplacementNamed(RouteNames.address),
       title: 'What work do you do?',
       subtitle:
           'Pick every service you can deliver well. You can add more later.',
@@ -348,12 +362,14 @@ class _WorkProfileScreenState extends ConsumerState<OnboardingWorkProfileScreen>
                     const SizedBox(height: 10),
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final textScale = MediaQuery.textScalerOf(context)
-                          .scale(1.0)
-                          .clamp(1.0, 2.0);
+                      final textScale = MediaQuery.textScalerOf(
+                        context,
+                      ).scale(1.0).clamp(1.0, 2.0);
                       final columns = constraints.maxWidth < 250 ? 1 : 2;
-                      final tileHeight =
-                          (66.0 + textScale * 54.0).clamp(112.0, 196.0);
+                      final tileHeight = (66.0 + textScale * 54.0).clamp(
+                        112.0,
+                        196.0,
+                      );
                       return GridView.builder(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),

@@ -155,7 +155,7 @@ class KycCategoryConfig {
     WorkerProfileModel? profile,
     Map<String, dynamic>? draft,
   }) {
-    final serverChecks = statusModel?.checks ?? const [];
+    final serverChecks = statusModel?.checks ?? const <CheckViewModel>[];
     CheckViewModel? matchedCheck;
     for (final alias in aliases) {
       final found = serverChecks

@@ -84,8 +84,7 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
       XFile confirmedFile = file;
       if (source == ImageSource.gallery) {
         if (!mounted) return;
-        final adjusted =
-            await ProfilePhotoAdjustScreen.show(context, file);
+        final adjusted = await ProfilePhotoAdjustScreen.show(context, file);
         if (adjusted == null) {
           // User cancelled photo adjustment
           return;
@@ -95,8 +94,9 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
 
       final confirmedBytes = await confirmedFile.readAsBytes();
       final confirmedSize = confirmedBytes.length;
-      final confirmedOversized =
-          !DocumentValidationUtils.isFileSizeValid(confirmedSize);
+      final confirmedOversized = !DocumentValidationUtils.isFileSizeValid(
+        confirmedSize,
+      );
 
       setState(() {
         _selectedImage = confirmedFile;
@@ -166,10 +166,14 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
                 if (hasPhoto) ...[
                   ListTile(
                     key: const Key('actionPreviewPhoto'),
-                    leading: const Icon(Icons.visibility_outlined,
-                        color: AppColors.navy),
-                    title: const Text('Preview photo',
-                        style: TextStyle(fontWeight: FontWeight.w600)),
+                    leading: const Icon(
+                      Icons.visibility_outlined,
+                      color: AppColors.navy,
+                    ),
+                    title: const Text(
+                      'Preview photo',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     onTap: () {
                       Navigator.of(ctx).pop();
                       _showPhotoPreview();
@@ -179,10 +183,14 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
 
                 ListTile(
                   key: const Key('actionTakePhoto'),
-                  leading: const Icon(Icons.photo_camera_outlined,
-                      color: AppColors.navy),
-                  title: const Text('Take photo using camera',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  leading: const Icon(
+                    Icons.photo_camera_outlined,
+                    color: AppColors.navy,
+                  ),
+                  title: const Text(
+                    'Take photo using camera',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     _pick(ImageSource.camera);
@@ -190,10 +198,14 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
                 ),
                 ListTile(
                   key: const Key('actionChooseGallery'),
-                  leading: const Icon(Icons.photo_library_outlined,
-                      color: AppColors.navy),
-                  title: const Text('Choose photo from gallery',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  leading: const Icon(
+                    Icons.photo_library_outlined,
+                    color: AppColors.navy,
+                  ),
+                  title: const Text(
+                    'Choose photo from gallery',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     _pick(ImageSource.gallery);
@@ -203,13 +215,16 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
                   const Divider(height: 8),
                   ListTile(
                     key: const Key('actionRemovePhoto'),
-                    leading: const Icon(Icons.delete_outline_rounded,
-                        color: AppColors.danger),
+                    leading: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: AppColors.danger,
+                    ),
                     title: const Text(
                       'Remove photo',
                       style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.danger),
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.danger,
+                      ),
                     ),
                     onTap: () {
                       Navigator.of(ctx).pop();
@@ -236,8 +251,10 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
       builder: (ctx) {
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -245,8 +262,11 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
                 alignment: Alignment.topRight,
                 child: IconButton(
                   key: const Key('closePhotoPreviewButton'),
-                  icon: const Icon(Icons.close_rounded,
-                      color: Colors.white, size: 28),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Colors.white,
+                    size: 28,
+                  ),
                   tooltip: 'Close Preview',
                   onPressed: () => Navigator.of(ctx).pop(),
                 ),
@@ -257,10 +277,7 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
                   constraints: const BoxConstraints(maxHeight: 400),
                   color: Colors.black,
                   child: localPath != null
-                      ? Image.file(
-                          File(localPath),
-                          fit: BoxFit.contain,
-                        )
+                      ? Image.file(File(localPath), fit: BoxFit.contain)
                       : Image.network(
                           remoteUrl!,
                           fit: BoxFit.contain,
@@ -328,14 +345,18 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
     try {
       final bytes = await _selectedImage!.readAsBytes();
       if (bytes.isEmpty) {
-        throw Exception('Selected photo is empty (0 bytes). Please select another photo.');
+        throw Exception(
+          'Selected photo is empty (0 bytes). Please select another photo.',
+        );
       }
       if (bytes.length > 10 * 1024 * 1024) {
         throw Exception('Profile photo must not exceed 10MB.');
       }
 
       final fileName = _selectedImage!.name.toLowerCase();
-      final contentType = fileName.endsWith('.png') ? 'image/png' : 'image/jpeg';
+      final contentType = fileName.endsWith('.png')
+          ? 'image/png'
+          : 'image/jpeg';
 
       try {
         await repo.createProfile(name: 'Worker');
@@ -389,8 +410,7 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
   Widget build(BuildContext context) {
     final obState = ref.watch(onboardingStateProvider);
     final remotePhotoUrl = obState.photoUrl;
-    final hasRemotePhoto =
-        remotePhotoUrl != null && remotePhotoUrl.isNotEmpty;
+    final hasRemotePhoto = remotePhotoUrl != null && remotePhotoUrl.isNotEmpty;
     final hasLocalPhoto = _selectedImage != null;
     final hasPhoto = hasLocalPhoto || hasRemotePhoto;
     return OnboardingShell(
@@ -398,7 +418,9 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
       onBack: () async {
         await ref.read(authStateProvider.notifier).exitRegistrationToLogin();
         if (context.mounted) {
-          Navigator.of(context).pushNamedAndRemoveUntil(RouteNames.login, (r) => false);
+          Navigator.of(
+            context,
+          ).pushNamedAndRemoveUntil(RouteNames.login, (r) => false);
         }
       },
       title: 'Add your profile photo',
@@ -434,8 +456,9 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
-              final avatarSize =
-                  (constraints.maxWidth * 0.65).clamp(112.0, 168.0).toDouble();
+              final avatarSize = (constraints.maxWidth * 0.65)
+                  .clamp(112.0, 168.0)
+                  .toDouble();
               return Center(
                 child: GestureDetector(
                   key: const Key('profilePhotoAvatarTap'),
@@ -449,8 +472,8 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
                       border: Border.all(
                         color: hasPhoto
                             ? (_isImageOversized
-                                ? AppColors.error
-                                : AppColors.navy)
+                                  ? AppColors.error
+                                  : AppColors.navy)
                             : AppColors.borderLight,
                         width: hasPhoto ? 3 : 1.5,
                       ),
@@ -482,59 +505,14 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
               );
             },
           ),
-          if (_selectedFileSizeBytes != null) ...[
-            const SizedBox(height: 12),
-            Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: _isImageOversized
-                      ? AppColors.errorLight
-                      : AppColors.surfaceSoft,
-                  borderRadius: BorderRadius.circular(9999),
-                  border: Border.all(
-                    color: _isImageOversized
-                        ? AppColors.error.withAlpha(80)
-                        : AppColors.lineWarm,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _isImageOversized
-                          ? Icons.error_outline_rounded
-                          : Icons.insert_drive_file_outlined,
-                      size: 14,
-                      color: _isImageOversized
-                          ? AppColors.error
-                          : AppColors.textNavy,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Selected image size: ${DocumentValidationUtils.formatBytesToMb(_selectedFileSizeBytes!)}',
-                      key: const Key('selectedPhotoSizeText'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: _isImageOversized
-                            ? AppColors.error
-                            : AppColors.textNavy,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
           const SizedBox(height: 18),
           Center(
             child: Text(
               hasPhoto && !_isImageOversized
                   ? 'Looking good!'
                   : (hasPhoto
-                      ? 'Image exceeds size limit'
-                      : 'Add a clear face photo'),
+                        ? 'Image exceeds size limit'
+                        : 'Add a clear face photo'),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontFamily: AppTheme.sans,
@@ -620,11 +598,7 @@ class _ProfilePhotoScreenState extends ConsumerState<ProfilePhotoScreen> {
     Object error,
     StackTrace? stackTrace,
   ) {
-    return const Icon(
-      Icons.person_rounded,
-      size: 64,
-      color: AppColors.navy,
-    );
+    return const Icon(Icons.person_rounded, size: 64, color: AppColors.navy);
   }
 }
 

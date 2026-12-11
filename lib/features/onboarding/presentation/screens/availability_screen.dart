@@ -9,6 +9,144 @@ import 'package:sevanest_worker_app/core/utils/charge_basis.dart';
 import 'package:sevanest_worker_app/features/onboarding/presentation/state/onboarding_state.dart';
 import 'package:sevanest_worker_app/shared/widgets/sn_ui.dart';
 
+class _ServiceSlot {
+  const _ServiceSlot({
+    required this.key,
+    required this.displayName,
+    required this.engagements,
+    this.categoryId,
+  });
+
+  final String key;
+  final String displayName;
+  final String? categoryId;
+  final Set<String> engagements;
+
+  bool get isLiveIn => engagements.contains('LIVE_IN');
+  bool get isHourlyOnly =>
+      engagements.length == 1 && engagements.contains('HOURLY');
+}
+
+class _EngagementRateDraft {
+  _EngagementRateDraft({
+    this.selectedBasis,
+    Map<ChargeBasis, String>? amountsByBasis,
+    this.salaryText = '',
+  }) : amountsByBasis = amountsByBasis ?? <ChargeBasis, String>{};
+
+  ChargeBasis? selectedBasis;
+  final Map<ChargeBasis, String> amountsByBasis;
+  String salaryText;
+
+  factory _EngagementRateDraft.fromJson(Map<String, dynamic> json) {
+    final basis = ChargeBasis.tryParse(
+      json['salaryPeriod'] ?? json['salaryCadence'],
+    );
+    final salary = json['expectedSalary']?.toString().trim() ?? '';
+    final amounts = <ChargeBasis, String>{};
+    if (basis != null && salary.isNotEmpty) {
+      amounts[basis] = salary;
+    }
+    return _EngagementRateDraft(
+      selectedBasis: basis,
+      amountsByBasis: amounts,
+      salaryText: salary,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    if (selectedBasis != null) 'salaryPeriod': selectedBasis!.apiValue,
+    if (selectedBasis != null) 'salaryCadence': selectedBasis!.cadenceLabel,
+    if (ChargeBasis.parsePositiveRupeeAmount(salaryText) != null)
+      'expectedSalary': ChargeBasis.parsePositiveRupeeAmount(salaryText),
+  };
+}
+
+class _ServiceAvailabilityDraft {
+  _ServiceAvailabilityDraft({
+    Set<String>? selectedShifts,
+    Set<String>? selectedDays,
+    List<Map<String, String>>? customTimeWindows,
+    this.selectedBasis,
+    Map<ChargeBasis, String>? amountsByBasis,
+    this.salaryText = '',
+  }) : selectedShifts = selectedShifts ?? <String>{},
+       selectedDays = selectedDays ?? <String>{},
+       customTimeWindows = customTimeWindows ?? <Map<String, String>>[],
+       amountsByBasis = amountsByBasis ?? <ChargeBasis, String>{};
+
+  final Set<String> selectedShifts;
+  final Set<String> selectedDays;
+  final List<Map<String, String>> customTimeWindows;
+  ChargeBasis? selectedBasis;
+  final Map<ChargeBasis, String> amountsByBasis;
+  String salaryText;
+
+  factory _ServiceAvailabilityDraft.fromJson(Map<String, dynamic> json) {
+    final shifts =
+        (json['shifts'] as List?)
+            ?.map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toSet() ??
+        <String>{};
+    final days =
+        (json['days'] as List?)
+            ?.map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toSet() ??
+        <String>{};
+    final customWindows = <Map<String, String>>[];
+    if (json['customTimeWindows'] is List) {
+      for (final item in json['customTimeWindows'] as List) {
+        if (item is! Map) continue;
+        final s = item['start']?.toString().trim() ?? '';
+        final e = item['end']?.toString().trim() ?? '';
+        if (CategoryEngagementConfig.validateTimeRange(s, e) == null) {
+          customWindows.add({'start': s, 'end': e});
+        }
+      }
+    }
+    final basis = ChargeBasis.tryParse(
+      json['salaryPeriod'] ?? json['salaryCadence'],
+    );
+    final salary = json['expectedSalary']?.toString().trim() ?? '';
+    final amounts = <ChargeBasis, String>{};
+    if (basis != null && salary.isNotEmpty) {
+      amounts[basis] = salary;
+    }
+    return _ServiceAvailabilityDraft(
+      selectedShifts: shifts,
+      selectedDays: days,
+      customTimeWindows: customWindows,
+      selectedBasis: basis,
+      amountsByBasis: amounts,
+      salaryText: salary,
+    );
+  }
+
+  Map<String, dynamic> toJson({
+    required List<Map<String, dynamic>> windows,
+    _EngagementRateDraft? rateDraft,
+  }) => {
+    'shifts': selectedShifts.toList(growable: false),
+    'days': selectedDays.toList(growable: false),
+    'customTimeWindows': customTimeWindows,
+    if ((rateDraft?.selectedBasis ?? selectedBasis) != null)
+      'salaryPeriod': (rateDraft?.selectedBasis ?? selectedBasis)!.apiValue,
+    if ((rateDraft?.selectedBasis ?? selectedBasis) != null)
+      'salaryCadence':
+          (rateDraft?.selectedBasis ?? selectedBasis)!.cadenceLabel,
+    if (ChargeBasis.parsePositiveRupeeAmount(
+          rateDraft?.salaryText ?? salaryText,
+        ) !=
+        null)
+      'expectedSalary': ChargeBasis.parsePositiveRupeeAmount(
+        rateDraft?.salaryText ?? salaryText,
+      ),
+    'timeWindows': windows,
+  };
+}
+
 /// Worker onboarding step 9: availability and expected pay.
 /// Ported from `SevaNest-Worker-App/src/screens/AvailabilityEarningsScreen.tsx`.
 class AvailabilityScreen extends ConsumerStatefulWidget {
@@ -29,14 +167,11 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
     'Sun',
   ];
 
-  final Set<String> _selectedShifts = {};
-  final Set<String> _selectedDays = {};
-  final List<Map<String, String>> _customTimeWindows = [];
-  List<String> _roleNames = const [];
-  List<String> _roleCategoryIds = const [];
+  final Map<String, _ServiceAvailabilityDraft> _serviceDrafts = {};
+  final Map<String, _EngagementRateDraft> _rateDrafts = {};
+  List<_ServiceSlot> _services = const [];
+  String _activeServiceKey = '__default__';
   List<Map<String, dynamic>> _backendCategories = const [];
-  ChargeBasis? _selectedBasis;
-  final Map<ChargeBasis, String> _amountsByBasis = <ChargeBasis, String>{};
   final _salaryController = TextEditingController();
   final _shiftsKey = GlobalKey();
   final _daysKey = GlobalKey();
@@ -46,53 +181,396 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
   String? _cadenceError;
   String? _salaryError;
   bool _saving = false;
-  bool _isLiveIn = false;
-  bool _isHourlyOnly = false;
   bool _showCustomSlotPicker = false;
   String _customStart = '08:00';
   String _customEnd = '12:00';
   String? _customTimeError;
 
-  List<String> _roleNamesFromState(OnboardingWizardState obState) {
+  @override
+  void initState() {
+    super.initState();
+    final obState = ref.read(onboardingStateProvider);
+    _syncServices(obState);
+    if (_services.every(
+      (s) => s.key == '__default__' || s.categoryId != null,
+    )) {
+      _loadCategoryNames();
+    }
+  }
+
+  @override
+  void dispose() {
+    _salaryController.dispose();
+    super.dispose();
+  }
+
+  _ServiceSlot get _activeService => _services.firstWhere(
+    (s) => s.key == _activeServiceKey,
+    orElse: () => _services.isNotEmpty
+        ? _services.first
+        : const _ServiceSlot(
+            key: '__default__',
+            displayName: '',
+            engagements: {},
+          ),
+  );
+
+  _ServiceAvailabilityDraft get _activeDraft =>
+      _serviceDrafts.putIfAbsent(_activeService.key, () {
+        return _createInitialDraftForService(
+          _activeService,
+          ref.read(onboardingStateProvider),
+        );
+      });
+
+  List<_ServiceSlot> _resolveServices(OnboardingWizardState obState) {
     final draft = obState.draftData;
-    final fromDraft =
+    final roleNames =
         (draft['roles'] as List?)
             ?.map((e) => e.toString().trim())
             .where((e) => e.isNotEmpty)
             .toList(growable: false) ??
-        const [];
-    return fromDraft.isNotEmpty ? fromDraft : _roleNames;
-  }
-
-  List<String> _roleCategoryIdsFromState(OnboardingWizardState obState) {
-    final draft = obState.draftData;
+        const <String>[];
     final draftIds =
         (draft['roleCategoryIds'] as List?)
             ?.map((e) => e.toString().trim())
             .where((e) => e.isNotEmpty)
             .toList(growable: false) ??
-        const [];
-    if (draftIds.isNotEmpty) return draftIds;
-    final profileIds = obState.profile?.categoryIds ?? const [];
-    return profileIds.isNotEmpty ? profileIds : _roleCategoryIds;
+        const <String>[];
+    final roleIds = draftIds.isNotEmpty
+        ? draftIds
+        : (obState.profile?.categoryIds ?? const <String>[]);
+    final profileCatNames =
+        (obState.profile?.categoryPreferences ??
+                const <CategoryEngagementPreference>[])
+            .map((p) => (p.categoryName ?? '').trim())
+            .where((n) => n.isNotEmpty)
+            .toList(growable: false);
+    final resolvedNames = CategoryEngagementConfig.resolveRoleNames(
+      categoryIds: roleIds,
+      categoryNames: roleNames.isNotEmpty ? roleNames : profileCatNames,
+      categories: _backendCategories,
+    );
+
+    final globalEngagements = <String>{
+      ...CategoryEngagementPreference.extractLegacyEngagements(
+        Map<String, dynamic>.from(draft),
+      ),
+    };
+
+    if (resolvedNames.isEmpty && roleIds.isEmpty) {
+      return [
+        _ServiceSlot(
+          key: '__default__',
+          displayName: '',
+          engagements: globalEngagements,
+        ),
+      ];
+    }
+
+    final slots = <_ServiceSlot>[];
+    final seen = <String>{};
+    final itemCount = resolvedNames.isNotEmpty
+        ? resolvedNames.length
+        : roleIds.length;
+    for (var i = 0; i < itemCount; i++) {
+      final name = i < resolvedNames.length ? resolvedNames[i] : roleIds[i];
+      final id = i < roleIds.length ? roleIds[i] : null;
+      final cfg = CategoryEngagementConfig.resolveMany([
+        name,
+      ], backendCategories: _backendCategories);
+      final canonicalKey = name.trim().isNotEmpty
+          ? name.trim()
+          : cfg.categoryName;
+      if (!seen.add(canonicalKey.toLowerCase())) continue;
+
+      final catAllowed = cfg.allowedEngagements.map((e) => e.value).toSet();
+      final svcEngagements = _resolveEngagementsForService(
+        serviceName: canonicalKey,
+        categoryId: id,
+        allowed: catAllowed,
+        obState: obState,
+        globalFallback: globalEngagements,
+        defaultFirst: cfg.allowedEngagements.isNotEmpty
+            ? cfg.allowedEngagements.first.value
+            : null,
+      );
+      slots.add(
+        _ServiceSlot(
+          key: canonicalKey,
+          displayName: canonicalKey,
+          categoryId: id,
+          engagements: svcEngagements,
+        ),
+      );
+    }
+    return slots.isEmpty
+        ? [
+            _ServiceSlot(
+              key: '__default__',
+              displayName: '',
+              engagements: globalEngagements,
+            ),
+          ]
+        : slots;
   }
 
-  List<String> _resolvedRoleNamesFor(OnboardingWizardState obState) =>
-      CategoryEngagementConfig.resolveRoleNames(
-        categoryIds: _roleCategoryIdsFromState(obState),
-        categoryNames: _roleNamesFromState(obState),
-        categories: _backendCategories,
-      );
+  Set<String> _resolveEngagementsForService({
+    required String serviceName,
+    required String? categoryId,
+    required Set<String> allowed,
+    required OnboardingWizardState obState,
+    required Set<String> globalFallback,
+    String? defaultFirst,
+  }) {
+    bool matchesPref(CategoryEngagementPreference pref) {
+      if (categoryId != null &&
+          categoryId.isNotEmpty &&
+          pref.categoryId == categoryId) {
+        return true;
+      }
+      final pName = pref.categoryName?.trim().toLowerCase() ?? '';
+      return pName.isNotEmpty && pName == serviceName.trim().toLowerCase();
+    }
 
-  List<AvailabilityTimeSlot> _activeShiftsFor(OnboardingWizardState obState) =>
+    for (final pref
+        in obState.profile?.categoryPreferences ??
+            const <CategoryEngagementPreference>[]) {
+      if (matchesPref(pref)) {
+        final matched = pref.engagementTypes
+            .map((e) => e.trim().toUpperCase())
+            .where(allowed.contains)
+            .toSet();
+        if (matched.isNotEmpty) return matched;
+      }
+    }
+
+    final draftPrefs = CategoryEngagementPreference.parseList(
+      obState.draftData['categoryPreferences'],
+    );
+    for (final pref in draftPrefs) {
+      if (matchesPref(pref)) {
+        final matched = pref.engagementTypes
+            .map((e) => e.trim().toUpperCase())
+            .where(allowed.contains)
+            .toSet();
+        if (matched.isNotEmpty) return matched;
+      }
+    }
+
+    final rawByCat = obState.draftData['engagementPreferencesByCategory'];
+    if (rawByCat is Map) {
+      for (final entry in rawByCat.entries) {
+        final k = entry.key.toString().trim().toLowerCase();
+        if (k == serviceName.trim().toLowerCase() ||
+            CategoryEngagementConfig.resolve(k).categoryName.toLowerCase() ==
+                serviceName.trim().toLowerCase()) {
+          if (entry.value is List) {
+            final matched = (entry.value as List)
+                .map((e) => e.toString().trim().toUpperCase())
+                .where(allowed.contains)
+                .toSet();
+            if (matched.isNotEmpty) return matched;
+          }
+        }
+      }
+    }
+
+    final filteredGlobal = globalFallback.where(allowed.contains).toSet();
+    if (filteredGlobal.isNotEmpty) return filteredGlobal;
+    return defaultFirst != null ? {defaultFirst} : <String>{};
+  }
+
+  _ServiceAvailabilityDraft _createInitialDraftForService(
+    _ServiceSlot svc,
+    OnboardingWizardState obState,
+  ) {
+    final draft = obState.draftData;
+    final perServiceDraft = draft['availabilityByService'];
+    if (perServiceDraft is Map && perServiceDraft[svc.key] is Map) {
+      final restored = _ServiceAvailabilityDraft.fromJson(
+        Map<String, dynamic>.from(perServiceDraft[svc.key] as Map),
+      );
+      if (restored.selectedDays.isEmpty) {
+        restored.selectedDays.addAll(_days);
+      }
+      if (svc.isLiveIn && restored.selectedShifts.isEmpty) {
+        restored.selectedShifts.add('Full-day / On-premise');
+      }
+      if (svc.isLiveIn) {
+        restored.selectedBasis ??= ChargeBasis.monthly;
+      } else if (svc.isHourlyOnly) {
+        restored.selectedBasis ??= ChargeBasis.hourly;
+      }
+      return restored;
+    }
+
+    final result = _ServiceAvailabilityDraft();
+    result.selectedDays.addAll(_days);
+
+    // Preserve legacy flat draft hydration when configuring a single service.
+    if (_services.length <= 1) {
+      final shifts =
+          (draft['shifts'] as List?)?.map((e) => e.toString()).toList() ??
+          const <String>[];
+      final days =
+          (draft['days'] as List?)?.map((e) => e.toString()).toList() ??
+          const <String>[];
+      if (days.isNotEmpty) {
+        result.selectedDays
+          ..clear()
+          ..addAll(days);
+      }
+      result.selectedShifts.addAll(shifts);
+      _hydrateCustomWindowsIntoDraft(result, svc, draft['timeWindows']);
+
+      result.selectedBasis = ChargeBasis.tryParse(
+        draft['salaryPeriod'] ??
+            draft['salaryCadence'] ??
+            obState.profile?.salaryPeriod,
+      );
+      final salary = draft['expectedSalary'] ?? obState.profile?.expectedSalary;
+      if (salary != null && salary.toString().trim().isNotEmpty) {
+        result.salaryText = salary.toString().trim();
+        if (result.selectedBasis != null) {
+          result.amountsByBasis[result.selectedBasis!] = result.salaryText;
+        }
+      }
+    }
+
+    if (svc.isLiveIn && result.selectedShifts.isEmpty) {
+      result.selectedShifts.add('Full-day / On-premise');
+    }
+    if (svc.isLiveIn) {
+      result.selectedBasis ??= ChargeBasis.monthly;
+    } else if (svc.isHourlyOnly) {
+      result.selectedBasis ??= ChargeBasis.hourly;
+    }
+    return result;
+  }
+
+  void _hydrateCustomWindowsIntoDraft(
+    _ServiceAvailabilityDraft target,
+    _ServiceSlot svc,
+    dynamic rawWindows,
+  ) {
+    if (rawWindows is! List) return;
+    final activeShifts = _shiftsForService(svc);
+    final activeKeys = activeShifts.map((s) => s.timeKey).toSet();
+    for (final entry in rawWindows) {
+      if (entry is! Map) continue;
+      final start = entry['start']?.toString().trim() ?? '';
+      final end = entry['end']?.toString().trim() ?? '';
+      if (CategoryEngagementConfig.validateTimeRange(start, end) != null) {
+        continue;
+      }
+      final key = '$start-$end';
+      if (!activeKeys.contains(key)) {
+        final alreadyAdded = target.customTimeWindows.any(
+          (w) => '${w['start']}-${w['end']}' == key,
+        );
+        if (!alreadyAdded) {
+          target.customTimeWindows.add({'start': start, 'end': end});
+        }
+      } else {
+        final matching = activeShifts.where((s) => s.timeKey == key).first;
+        target.selectedShifts.add(matching.label);
+      }
+    }
+  }
+
+  String _rateKeyForService(_ServiceSlot svc) {
+    if (svc.engagements.isEmpty) return '__default__';
+    final sorted = svc.engagements.toList()..sort();
+    return sorted.first;
+  }
+
+  _EngagementRateDraft _rateDraftFor(
+    _ServiceSlot svc,
+    _ServiceAvailabilityDraft svcDraft,
+  ) {
+    final key = _rateKeyForService(svc);
+    return _rateDrafts.putIfAbsent(key, () {
+      final obState = ref.read(onboardingStateProvider);
+      final ratesDraft = obState.draftData['ratesByEngagement'];
+      if (ratesDraft is Map && ratesDraft[key] is Map) {
+        final restored = _EngagementRateDraft.fromJson(
+          Map<String, dynamic>.from(ratesDraft[key] as Map),
+        );
+        if (svc.isLiveIn) {
+          restored.selectedBasis ??= ChargeBasis.monthly;
+        } else if (svc.isHourlyOnly) {
+          restored.selectedBasis ??= ChargeBasis.hourly;
+        }
+        return restored;
+      }
+      final copied = _EngagementRateDraft(
+        selectedBasis: svcDraft.selectedBasis,
+        amountsByBasis: Map<ChargeBasis, String>.from(svcDraft.amountsByBasis),
+        salaryText: svcDraft.salaryText,
+      );
+      if (svc.isLiveIn) {
+        copied.selectedBasis ??= ChargeBasis.monthly;
+      } else if (svc.isHourlyOnly) {
+        copied.selectedBasis ??= ChargeBasis.hourly;
+      }
+      return copied;
+    });
+  }
+
+  _EngagementRateDraft get _activeRateDraft =>
+      _rateDraftFor(_activeService, _activeDraft);
+
+  void _syncServices(
+    OnboardingWizardState obState, {
+    bool callSetState = false,
+  }) {
+    final resolved = _resolveServices(obState);
+    void applySync() {
+      _services = resolved;
+      final validKeys = resolved.map((s) => s.key).toSet();
+      _serviceDrafts.removeWhere((key, _) => !validKeys.contains(key));
+      for (final svc in resolved) {
+        final svcDraft = _serviceDrafts.putIfAbsent(
+          svc.key,
+          () => _createInitialDraftForService(svc, obState),
+        );
+        _rateDraftFor(svc, svcDraft);
+      }
+      if (!validKeys.contains(_activeServiceKey)) {
+        _activeServiceKey = resolved.first.key;
+        _salaryController.text = _activeRateDraft.salaryText;
+      } else if (!callSetState) {
+        _salaryController.text = _activeRateDraft.salaryText;
+      }
+    }
+
+    if (callSetState && mounted) {
+      setState(applySync);
+    } else {
+      applySync();
+    }
+  }
+
+  Future<void> _loadCategoryNames() async {
+    try {
+      final cats = await ref
+          .read(onboardingRepositoryProvider)
+          .getServiceCategories();
+      if (!mounted || cats.isEmpty) return;
+      _backendCategories = cats;
+      _syncServices(ref.read(onboardingStateProvider), callSetState: true);
+    } catch (_) {
+      // Leave role resolution graceful if category lookup is unavailable.
+    }
+  }
+
+  List<AvailabilityTimeSlot> _shiftsForService(_ServiceSlot svc) =>
       CategoryEngagementConfig.recommendedTimeSlotsForRoles(
-        _roleNamesFromState(obState),
-        roleCategoryIds: _roleCategoryIdsFromState(obState),
+        svc.displayName.isEmpty ? const [] : [svc.displayName],
+        roleCategoryIds: svc.categoryId != null ? [svc.categoryId!] : const [],
         categories: _backendCategories,
       );
-
-  List<AvailabilityTimeSlot> get _activeShifts =>
-      _activeShiftsFor(ref.read(onboardingStateProvider));
 
   static IconData _iconForSlot(AvailabilityTimeSlot slot) {
     final lower = slot.label.toLowerCase();
@@ -113,122 +591,42 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
     return Icons.wb_twilight_rounded;
   }
 
-  @override
-  void initState() {
-    super.initState();
-    final state = ref.read(onboardingStateProvider);
-    final draft = state.draftData;
-
-    _roleNames =
-        (draft['roles'] as List?)
-            ?.map((e) => e.toString().trim())
-            .where((e) => e.isNotEmpty)
-            .toList(growable: false) ??
-        const [];
-    final draftRoleIds =
-        (draft['roleCategoryIds'] as List?)
-            ?.map((e) => e.toString().trim())
-            .where((e) => e.isNotEmpty)
-            .toList(growable: false) ??
-        const [];
-    _roleCategoryIds = draftRoleIds.isNotEmpty
-        ? draftRoleIds
-        : (state.profile?.categoryIds ?? const []);
-
-    final engagements =
-        (draft['engagementPreferences'] as List?)
-            ?.map((e) => e.toString().toUpperCase())
-            .toSet() ??
-        {(draft['engagementPreference'] ?? '').toString().toUpperCase()};
-    _isLiveIn = engagements.contains('LIVE_IN');
-    _isHourlyOnly = engagements.length == 1 && engagements.contains('HOURLY');
-
-    final shifts =
-        (draft['shifts'] as List?)?.map((e) => e.toString()).toList() ?? [];
-    final days =
-        (draft['days'] as List?)?.map((e) => e.toString()).toList() ?? [];
-    _selectedShifts.addAll(shifts);
-    _hydrateCustomWindowsFromDraft(draft['timeWindows']);
-    if (_isLiveIn && _selectedShifts.isEmpty) {
-      _selectedShifts.add('Full-day / On-premise');
-    }
-    _selectedDays.addAll(days);
-    if (_selectedDays.isEmpty) _selectedDays.addAll(_days);
-    _selectedBasis = ChargeBasis.tryParse(
-      draft['salaryPeriod'] ??
-          draft['salaryCadence'] ??
-          state.profile?.salaryPeriod,
-    );
-    if (_isLiveIn) {
-      _selectedBasis ??= ChargeBasis.monthly;
-    } else if (_isHourlyOnly) {
-      _selectedBasis ??= ChargeBasis.hourly;
-    }
-
-    final salary = draft['expectedSalary'] ?? state.profile?.expectedSalary;
-    if (salary != null && salary.toString().trim().isNotEmpty) {
-      final salaryStr = salary.toString().trim();
-      _salaryController.text = salaryStr;
-      if (_selectedBasis != null) {
-        _amountsByBasis[_selectedBasis!] = salaryStr;
-      }
-    }
-
-    if (_roleNames.isEmpty && _roleCategoryIds.isNotEmpty) {
-      _loadCategoryNames();
-    }
+  void _switchToService(String targetKey) {
+    if (targetKey == _activeServiceKey) return;
+    _persistSalaryControllerToActiveDraft();
+    setState(() {
+      _activeServiceKey = targetKey;
+      final nextRateDraft = _activeRateDraft;
+      _salaryController.text = nextRateDraft.salaryText;
+      _salaryController.selection = TextSelection.collapsed(
+        offset: _salaryController.text.length,
+      );
+      _shiftsError = null;
+      _daysError = null;
+      _cadenceError = null;
+      _salaryError = null;
+      _customTimeError = null;
+      _showCustomSlotPicker = false;
+    });
   }
 
-  void _hydrateCustomWindowsFromDraft(dynamic rawWindows) {
-    if (rawWindows is! List) return;
-    final activeKeys = _activeShifts.map((s) => s.timeKey).toSet();
-    for (final entry in rawWindows) {
-      if (entry is! Map) continue;
-      final start = entry['start']?.toString().trim() ?? '';
-      final end = entry['end']?.toString().trim() ?? '';
-      if (CategoryEngagementConfig.validateTimeRange(start, end) != null) {
-        continue;
-      }
-      final key = '$start-$end';
-      if (!activeKeys.contains(key)) {
-        final alreadyAdded = _customTimeWindows.any(
-          (w) => '${w['start']}-${w['end']}' == key,
-        );
-        if (!alreadyAdded) {
-          _customTimeWindows.add({'start': start, 'end': end});
-        }
-      } else {
-        final matching = _activeShifts.where((s) => s.timeKey == key).first;
-        _selectedShifts.add(matching.label);
-      }
+  void _persistSalaryControllerToActiveDraft() {
+    final svcDraft = _activeDraft;
+    final rateDraft = _activeRateDraft;
+    final trimmed = _salaryController.text.trim();
+    rateDraft.salaryText = trimmed;
+    svcDraft.salaryText = trimmed;
+    if (rateDraft.selectedBasis != null) {
+      rateDraft.amountsByBasis[rateDraft.selectedBasis!] = trimmed;
+      svcDraft.selectedBasis = rateDraft.selectedBasis;
+      svcDraft.amountsByBasis[rateDraft.selectedBasis!] = trimmed;
     }
   }
-
-  Future<void> _loadCategoryNames() async {
-    try {
-      final cats = await ref
-          .read(onboardingRepositoryProvider)
-          .getServiceCategories();
-      if (!mounted || cats.isEmpty) return;
-      setState(() {
-        _backendCategories = cats;
-      });
-    } catch (_) {
-      // Leave role resolution graceful if category lookup is unavailable.
-    }
-  }
-
-  @override
-  void dispose() {
-    _salaryController.dispose();
-    super.dispose();
-  }
-
-  int? get _salaryValue =>
-      ChargeBasis.parsePositiveRupeeAmount(_salaryController.text);
 
   void _selectBasis(ChargeBasis newBasis) {
-    final previousBasis = _selectedBasis;
+    final svcDraft = _activeDraft;
+    final rateDraft = _activeRateDraft;
+    final previousBasis = rateDraft.selectedBasis;
     if (previousBasis == newBasis) {
       if (_cadenceError != null) {
         setState(() => _cadenceError = null);
@@ -238,13 +636,17 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
 
     setState(() {
       if (previousBasis != null) {
-        _amountsByBasis[previousBasis] = _salaryController.text.trim();
-        _salaryController.text = _amountsByBasis[newBasis] ?? '';
+        rateDraft.amountsByBasis[previousBasis] = _salaryController.text.trim();
+        final restored = rateDraft.amountsByBasis[newBasis] ?? '';
+        _salaryController.text = restored;
+        rateDraft.salaryText = restored;
+        svcDraft.salaryText = restored;
         _salaryController.selection = TextSelection.collapsed(
           offset: _salaryController.text.length,
         );
       }
-      _selectedBasis = newBasis;
+      rateDraft.selectedBasis = newBasis;
+      svcDraft.selectedBasis = newBasis;
       _cadenceError = null;
       _salaryError = null;
     });
@@ -254,34 +656,127 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
         .clearFieldError('expectedSalary');
   }
 
-  bool _validateAll() {
-    if (!_isLiveIn && _selectedShifts.isEmpty && _customTimeWindows.isEmpty) {
-      _shiftsError = 'Please select at least one shift or add custom hours';
-    } else {
-      _shiftsError = null;
+  List<Map<String, dynamic>> _windowsForService(
+    _ServiceSlot svc,
+    _ServiceAvailabilityDraft draft,
+  ) {
+    final activeShifts = _shiftsForService(svc);
+    final daysList = draft.selectedDays.toList(growable: false);
+    final windows = <Map<String, dynamic>>[];
+    final seen = <String>{};
+
+    if (svc.isLiveIn &&
+        draft.selectedShifts.contains('Full-day / On-premise')) {
+      seen.add('06:00-22:00');
+      windows.add({'start': '06:00', 'end': '22:00', 'days': daysList});
     }
 
-    if (_selectedDays.isEmpty) {
+    for (final label in draft.selectedShifts) {
+      final matches = activeShifts.where((s) => s.label == label);
+      if (matches.isEmpty) continue;
+      final shift = matches.first;
+      if (seen.add(shift.timeKey)) {
+        windows.add({'start': shift.start, 'end': shift.end, 'days': daysList});
+      }
+    }
+
+    for (final custom in draft.customTimeWindows) {
+      final start = custom['start']!;
+      final end = custom['end']!;
+      final key = '$start-$end';
+      if (seen.add(key)) {
+        windows.add({'start': start, 'end': end, 'days': daysList});
+      }
+    }
+    return windows;
+  }
+
+  bool _isServiceValid(_ServiceSlot svc, _ServiceAvailabilityDraft draft) {
+    final rateDraft = _rateDraftFor(svc, draft);
+    if (!svc.isLiveIn &&
+        draft.selectedShifts.isEmpty &&
+        draft.customTimeWindows.isEmpty) {
+      return false;
+    }
+    final overlapErr = CategoryEngagementConfig.validateNonOverlappingWindows(
+      _windowsForService(svc, draft),
+    );
+    if (overlapErr != null) return false;
+    if (draft.selectedDays.isEmpty) return false;
+    if (rateDraft.selectedBasis == null) return false;
+    if (ChargeBasis.validateAmount(
+          basis: rateDraft.selectedBasis,
+          rawAmount: rateDraft.salaryText,
+        ) !=
+        null) {
+      return false;
+    }
+    return true;
+  }
+
+  bool _validateService(_ServiceSlot svc, _ServiceAvailabilityDraft draft) {
+    final rateDraft = _rateDraftFor(svc, draft);
+    if (!svc.isLiveIn &&
+        draft.selectedShifts.isEmpty &&
+        draft.customTimeWindows.isEmpty) {
+      _shiftsError = 'Please select at least one shift or add custom hours';
+    } else {
+      _shiftsError = CategoryEngagementConfig.validateNonOverlappingWindows(
+        _windowsForService(svc, draft),
+      );
+    }
+
+    if (draft.selectedDays.isEmpty) {
       _daysError = 'Please select at least one working day';
     } else {
       _daysError = null;
     }
 
-    if (_selectedBasis == null) {
+    if (rateDraft.selectedBasis == null) {
       _cadenceError = 'Please select Daily, Hourly, or Monthly basis';
     } else {
       _cadenceError = null;
     }
 
     _salaryError = ChargeBasis.validateAmount(
-      basis: _selectedBasis,
-      rawAmount: _salaryController.text,
+      basis: rateDraft.selectedBasis,
+      rawAmount: rateDraft.salaryText,
     );
 
     return _shiftsError == null &&
         _daysError == null &&
         _cadenceError == null &&
         _salaryError == null;
+  }
+
+  bool _validateAllServices() {
+    _persistSalaryControllerToActiveDraft();
+
+    // Validate the currently visible service first; then every remaining service.
+    final ordered = <_ServiceSlot>[
+      _activeService,
+      ..._services.where((s) => s.key != _activeService.key),
+    ];
+
+    for (final svc in ordered) {
+      final draft = _serviceDrafts.putIfAbsent(
+        svc.key,
+        () => _createInitialDraftForService(
+          svc,
+          ref.read(onboardingStateProvider),
+        ),
+      );
+      if (!_validateService(svc, draft)) {
+        _activeServiceKey = svc.key;
+        final failingRate = _rateDraftFor(svc, draft);
+        _salaryController.text = failingRate.salaryText;
+        _salaryController.selection = TextSelection.collapsed(
+          offset: _salaryController.text.length,
+        );
+        return false;
+      }
+    }
+    return true;
   }
 
   void _scrollToFirstError() {
@@ -313,7 +808,9 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
       final key = entry.key.toLowerCase();
       final msg = entry.value;
       if (key.contains('shift') || key.contains('window')) {
-        _shiftsError = msg;
+        _shiftsError = msg.toLowerCase().contains('overlap')
+            ? CategoryEngagementConfig.overlappingTimeWindowsMessage
+            : msg;
       } else if (key.contains('day')) {
         _daysError = msg;
       } else if (key.contains('period') ||
@@ -335,13 +832,29 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
       setState(() => _customTimeError = err);
       return;
     }
+
+    final svc = _activeService;
+    final draft = _activeDraft;
+    final existingWindows = _windowsForService(svc, draft);
     final key = '$_customStart-$_customEnd';
-    setState(() {
-      final exists = _customTimeWindows.any(
-        (w) => '${w['start']}-${w['end']}' == key,
+    final alreadyExists = draft.customTimeWindows.any(
+      (w) => '${w['start']}-${w['end']}' == key,
+    );
+    if (!alreadyExists) {
+      final overlapErr = CategoryEngagementConfig.validateNonOverlappingWindows(
+        existingWindows,
+        candidateStart: _customStart,
+        candidateEnd: _customEnd,
       );
-      if (!exists) {
-        _customTimeWindows.add({'start': _customStart, 'end': _customEnd});
+      if (overlapErr != null) {
+        setState(() => _customTimeError = overlapErr);
+        return;
+      }
+    }
+
+    setState(() {
+      if (!alreadyExists) {
+        draft.customTimeWindows.add({'start': _customStart, 'end': _customEnd});
       }
       _customTimeError = null;
       _shiftsError = null;
@@ -350,58 +863,73 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
     ref.read(onboardingStateProvider.notifier).clearFieldError('shifts');
   }
 
-  List<Map<String, dynamic>> _buildTimeWindows() {
-    final activeShifts = _activeShifts;
-    final daysList = _selectedDays.toList(growable: false);
+  List<Map<String, dynamic>> _buildCombinedTimeWindows() {
     final windows = <Map<String, dynamic>>[];
     final seen = <String>{};
-
-    if (_isLiveIn && _selectedShifts.contains('Full-day / On-premise')) {
-      seen.add('06:00-22:00');
-      windows.add({'start': '06:00', 'end': '22:00', 'days': daysList});
-    }
-
-    for (final label in _selectedShifts) {
-      final matches = activeShifts.where((s) => s.label == label);
-      if (matches.isEmpty) continue;
-      final shift = matches.first;
-      if (seen.add(shift.timeKey)) {
-        windows.add({'start': shift.start, 'end': shift.end, 'days': daysList});
-      }
-    }
-
-    for (final custom in _customTimeWindows) {
-      final start = custom['start']!;
-      final end = custom['end']!;
-      final key = '$start-$end';
-      if (seen.add(key)) {
-        windows.add({'start': start, 'end': end, 'days': daysList});
+    for (final svc in _services) {
+      final draft = _serviceDrafts[svc.key];
+      if (draft == null) continue;
+      for (final w in _windowsForService(svc, draft)) {
+        final key = '${w['start']}-${w['end']}';
+        if (seen.add(key)) {
+          windows.add(w);
+        }
       }
     }
     return windows;
   }
 
   Future<void> _continue() async {
-    if (!_validateAll()) {
+    if (_saving) return;
+    if (!_validateAllServices()) {
       setState(() {});
       _scrollToFirstError();
       return;
     }
-    final selectedBasis = _selectedBasis!;
-    final validatedAmount = _salaryValue!;
+
+    final primaryRateDraft = _activeRateDraft;
+    final selectedBasis = primaryRateDraft.selectedBasis!;
+    final validatedAmount = ChargeBasis.parsePositiveRupeeAmount(
+      primaryRateDraft.salaryText,
+    )!;
+
     setState(() => _saving = true);
-    final savedShiftLabels = <String>[
-      ..._selectedShifts,
-      ..._customTimeWindows.map((w) => '${w['start']} - ${w['end']}'),
-    ];
+
+    final serializedByService = <String, dynamic>{
+      for (final svc in _services)
+        if (_serviceDrafts[svc.key] != null)
+          svc.key: _serviceDrafts[svc.key]!.toJson(
+            windows: _windowsForService(svc, _serviceDrafts[svc.key]!),
+            rateDraft: _rateDraftFor(svc, _serviceDrafts[svc.key]!),
+          ),
+    };
+    final serializedRates = <String, dynamic>{
+      for (final entry in _rateDrafts.entries)
+        if (entry.value.toJson().isNotEmpty) entry.key: entry.value.toJson(),
+    };
+
+    final combinedShifts = <String>{};
+    final combinedDays = <String>{};
+    for (final svc in _services) {
+      final d = _serviceDrafts[svc.key];
+      if (d == null) continue;
+      combinedShifts.addAll(d.selectedShifts);
+      combinedShifts.addAll(
+        d.customTimeWindows.map((w) => '${w['start']} - ${w['end']}'),
+      );
+      combinedDays.addAll(d.selectedDays);
+    }
+
     final ok = await ref
         .read(onboardingStateProvider.notifier)
         .saveAvailability(
-          shifts: savedShiftLabels,
-          days: _selectedDays.toList(growable: false),
+          shifts: combinedShifts.toList(growable: false),
+          days: combinedDays.toList(growable: false),
           salaryCadence: selectedBasis.apiValue,
           expectedSalary: validatedAmount,
-          timeWindows: _buildTimeWindows(),
+          timeWindows: _buildCombinedTimeWindows(),
+          availabilityByService: serializedByService,
+          ratesByEngagement: serializedRates,
         );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -429,17 +957,67 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final obState = ref.watch(onboardingStateProvider);
-    final resolvedRoleNames = _resolvedRoleNamesFor(obState);
-    final activeShifts = _activeShiftsFor(obState);
-    final dayNames = _selectedDays.isEmpty
+    ref.listen<OnboardingWizardState>(onboardingStateProvider, (prev, next) {
+      final nextServices = _resolveServices(next);
+      final prevKeys = _services.map((s) => s.key).toList();
+      final nextKeys = nextServices.map((s) => s.key).toList();
+      if (prevKeys.length != nextKeys.length ||
+          !List.generate(
+            prevKeys.length,
+            (i) => prevKeys[i] == nextKeys[i],
+          ).every((e) => e)) {
+        _syncServices(next, callSetState: true);
+      }
+    });
+
+    final svc = _activeService;
+    final draft = _activeDraft;
+    final rateDraft = _activeRateDraft;
+    final activeShifts = _shiftsForService(svc);
+    final activeIndex = _services.indexWhere((s) => s.key == svc.key);
+    final safeIndex = activeIndex < 0 ? 0 : activeIndex;
+    final isMultiService = _services.length > 1;
+    final remainingServices = _services
+        .where(
+          (s) =>
+              _serviceDrafts[s.key] == null ||
+              !_isServiceValid(s, _serviceDrafts[s.key]!),
+        )
+        .map((s) => s.displayName)
+        .toList(growable: false);
+    final dayNames = draft.selectedDays.isEmpty
         ? 'No days selected'
-        : _selectedDays.join(', ');
+        : draft.selectedDays.join(', ');
+
+    final engagementLabels = svc.engagements
+        .map(CategoryEngagementConfig.labelForEngagement)
+        .where((e) => e.isNotEmpty)
+        .toList(growable: false);
+
     return OnboardingShell(
       stepId: 'availability',
-      onBack: () => Navigator.of(
-        context,
-      ).pushReplacementNamed(RouteNames.workPreferences),
+      onBack: () {
+        _persistSalaryControllerToActiveDraft();
+        final serializedByService = <String, dynamic>{
+          for (final item in _services)
+            if (_serviceDrafts[item.key] != null)
+              item.key: _serviceDrafts[item.key]!.toJson(
+                windows: _windowsForService(item, _serviceDrafts[item.key]!),
+                rateDraft: _rateDraftFor(item, _serviceDrafts[item.key]!),
+              ),
+        };
+        final serializedRates = <String, dynamic>{
+          for (final entry in _rateDrafts.entries)
+            if (entry.value.toJson().isNotEmpty)
+              entry.key: entry.value.toJson(),
+        };
+        ref.read(onboardingStateProvider.notifier).saveStepDraft({
+          if (serializedByService.isNotEmpty)
+            'availabilityByService': serializedByService,
+          if (serializedRates.isNotEmpty) 'ratesByEngagement': serializedRates,
+        });
+        Navigator.of(context).pushReplacementNamed(RouteNames.workPreferences);
+      },
       title: 'Availability & expected pay',
       subtitle:
           'Set realistic hours and a fair payout so the right jobs reach you.',
@@ -452,6 +1030,115 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (isMultiService) ...[
+            Container(
+              key: const Key('availabilityStepIndicator'),
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.primaryBgTint,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.primaryLight),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'Service ${safeIndex + 1} of ${_services.length}: ${svc.displayName}',
+                          style: const TextStyle(
+                            fontFamily: AppTheme.sans,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${_services.length - remainingServices.length}/${_services.length} set',
+                        style: TextStyle(
+                          fontFamily: AppTheme.sans,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: remainingServices.isEmpty
+                              ? AppColors.success
+                              : AppColors.primaryDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (engagementLabels.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Engagement: ${engagementLabels.join(', ')}',
+                      style: const TextStyle(
+                        fontFamily: AppTheme.sans,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  Text(
+                    remainingServices.isEmpty
+                        ? 'All services configured.'
+                        : 'Remaining (${remainingServices.length}): ${remainingServices.join(', ')}',
+                    style: const TextStyle(
+                      fontFamily: AppTheme.sans,
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _services.map((item) {
+                      final isSelected = item.key == svc.key;
+                      final itemDraft = _serviceDrafts[item.key];
+                      final isConfigured =
+                          itemDraft != null && _isServiceValid(item, itemDraft);
+                      final label = isConfigured
+                          ? '${item.displayName} (Done)'
+                          : item.displayName;
+                      return ChoiceChip(
+                        key: ValueKey('availabilityServiceChip_${item.key}'),
+                        label: Text(
+                          label,
+                          style: TextStyle(
+                            fontFamily: AppTheme.sans,
+                            fontSize: 12.5,
+                            fontWeight: isSelected
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                            color: isSelected ? Colors.white : AppColors.navy,
+                          ),
+                        ),
+                        selected: isSelected,
+                        showCheckmark: true,
+                        checkmarkColor: Colors.white,
+                        selectedColor: AppColors.primaryLight,
+                        backgroundColor: Colors.white,
+                        side: BorderSide(
+                          color: isSelected
+                              ? AppColors.primaryLight
+                              : AppColors.lineStrong,
+                        ),
+                        onSelected: (selected) {
+                          if (selected) _switchToService(item.key);
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+          ],
           KeyedSubtree(
             key: _shiftsKey,
             child: Column(
@@ -460,10 +1147,10 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                 Row(
                   children: [
                     const Expanded(child: SnSectionLabel('Preferred shifts')),
-                    if (resolvedRoleNames.isNotEmpty)
+                    if (svc.displayName.isNotEmpty)
                       Flexible(
                         child: Text(
-                          'For: ${resolvedRoleNames.join(', ')}',
+                          'For: ${svc.displayName}',
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontFamily: AppTheme.sans,
@@ -476,7 +1163,7 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                if (_isLiveIn) ...[
+                if (svc.isLiveIn) ...[
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
@@ -527,7 +1214,9 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                       final useSingleColumn = constraints.maxWidth < 280;
                       Widget cardFor(int index) {
                         final shift = activeShifts[index];
-                        final selected = _selectedShifts.contains(shift.label);
+                        final selected = draft.selectedShifts.contains(
+                          shift.label,
+                        );
                         return SnSelectionCard(
                           label: shift.label,
                           subtitle: '${shift.start} - ${shift.end}',
@@ -536,14 +1225,27 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                           onTap: () {
                             setState(() {
                               if (selected) {
-                                _selectedShifts.remove(shift.label);
+                                draft.selectedShifts.remove(shift.label);
                               } else {
-                                _selectedShifts.add(shift.label);
+                                final overlapErr =
+                                    CategoryEngagementConfig.validateNonOverlappingWindows(
+                                      _windowsForService(svc, draft),
+                                      candidateStart: shift.start,
+                                      candidateEnd: shift.end,
+                                    );
+                                if (overlapErr != null) {
+                                  _shiftsError = overlapErr;
+                                  return;
+                                }
+                                draft.selectedShifts.add(shift.label);
                               }
-                              if (_selectedShifts.isNotEmpty ||
-                                  _customTimeWindows.isNotEmpty) {
-                                _shiftsError = null;
-                              }
+                              _shiftsError =
+                                  (draft.selectedShifts.isNotEmpty ||
+                                      draft.customTimeWindows.isNotEmpty)
+                                  ? CategoryEngagementConfig.validateNonOverlappingWindows(
+                                      _windowsForService(svc, draft),
+                                    )
+                                  : null;
                             });
                             ref
                                 .read(onboardingStateProvider.notifier)
@@ -586,12 +1288,12 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                       );
                     },
                   ),
-                  if (_customTimeWindows.isNotEmpty) ...[
+                  if (draft.customTimeWindows.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: _customTimeWindows.map((w) {
+                      children: draft.customTimeWindows.map((w) {
                         final start = w['start']!;
                         final end = w['end']!;
                         return InputChip(
@@ -602,11 +1304,15 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                           showCheckmark: false,
                           onDeleted: () {
                             setState(() {
-                              _customTimeWindows.removeWhere(
+                              draft.customTimeWindows.removeWhere(
                                 (item) =>
                                     item['start'] == start &&
                                     item['end'] == end,
                               );
+                              _shiftsError =
+                                  CategoryEngagementConfig.validateNonOverlappingWindows(
+                                    _windowsForService(svc, draft),
+                                  );
                             });
                           },
                         );
@@ -766,7 +1472,7 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                 const SizedBox(height: 10),
                 Row(
                   children: _days.map((day) {
-                    final selected = _selectedDays.contains(day);
+                    final selected = draft.selectedDays.contains(day);
                     return Expanded(
                       child: Padding(
                         padding: EdgeInsets.only(
@@ -776,11 +1482,11 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                           onTap: () {
                             setState(() {
                               if (selected) {
-                                _selectedDays.remove(day);
+                                draft.selectedDays.remove(day);
                               } else {
-                                _selectedDays.add(day);
+                                draft.selectedDays.add(day);
                               }
-                              if (_selectedDays.isNotEmpty) {
+                              if (draft.selectedDays.isNotEmpty) {
                                 _daysError = null;
                               }
                             });
@@ -858,7 +1564,7 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                       .map(
                         (basis) => SnChip(
                           label: basis.label,
-                          selected: _selectedBasis == basis,
+                          selected: rateDraft.selectedBasis == basis,
                           onTap: () => _selectBasis(basis),
                         ),
                       )
@@ -882,9 +1588,13 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   onChanged: (value) {
-                    final activeBasis = _selectedBasis;
+                    final trimmed = value.trim();
+                    rateDraft.salaryText = trimmed;
+                    draft.salaryText = trimmed;
+                    final activeBasis = rateDraft.selectedBasis;
                     if (activeBasis != null) {
-                      _amountsByBasis[activeBasis] = value.trim();
+                      rateDraft.amountsByBasis[activeBasis] = trimmed;
+                      draft.amountsByBasis[activeBasis] = trimmed;
                     }
                     if (_salaryError != null) {
                       setState(() => _salaryError = null);
@@ -897,9 +1607,10 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
                   },
                   decoration: InputDecoration(
                     hintText:
-                        _selectedBasis?.exampleHint ?? 'Select basis & enter ₹',
+                        rateDraft.selectedBasis?.exampleHint ??
+                        'Select basis & enter ₹',
                     prefixText: '₹ ',
-                    suffixText: _selectedBasis?.shortUnit,
+                    suffixText: rateDraft.selectedBasis?.shortUnit,
                     errorText: _salaryError,
                   ),
                 ),
@@ -916,6 +1627,51 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
               ],
             ),
           ),
+          if (isMultiService) ...[
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                if (safeIndex > 0)
+                  Flexible(
+                    child: TextButton.icon(
+                      key: const Key('availabilityPrevServiceButton'),
+                      onPressed: () =>
+                          _switchToService(_services[safeIndex - 1].key),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                      label: const Text(
+                        'Previous Service',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                else
+                  const SizedBox.shrink(),
+                if (safeIndex < _services.length - 1)
+                  Flexible(
+                    child: TextButton.icon(
+                      key: const Key('availabilityNextServiceButton'),
+                      onPressed: () {
+                        _persistSalaryControllerToActiveDraft();
+                        if (!_validateService(svc, draft)) {
+                          setState(() {});
+                          _scrollToFirstError();
+                          return;
+                        }
+                        _switchToService(_services[safeIndex + 1].key);
+                      },
+                      icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                      label: Text(
+                        'Next: ${_services[safeIndex + 1].displayName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 18),
           Container(
             padding: const EdgeInsets.all(14),

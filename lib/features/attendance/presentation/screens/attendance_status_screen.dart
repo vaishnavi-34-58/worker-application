@@ -57,6 +57,7 @@ class _AttendanceStatusScreenState
   Timer? _shiftTimer;
   bool _isGeofenceVerified = false;
   double? _distanceFromHouseholdMeters;
+  String? _actionErrorMessage;
 
   bool get _isCancelledBooking {
     try {
@@ -183,11 +184,17 @@ class _AttendanceStatusScreenState
       return;
     }
 
+    if (_actionErrorMessage != null) {
+      setState(() => _actionErrorMessage = null);
+    }
+    ScaffoldMessenger.of(context).clearSnackBars();
+
     final notifier = ref.read(attendanceStateProvider.notifier);
     final ok = await notifier.checkIn(bookingId: widget.bookingId);
     if (!mounted) return;
     final currentState = ref.read(attendanceStateProvider);
     if (ok) {
+      setState(() => _actionErrorMessage = null);
       _syncShiftTimer();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -197,31 +204,29 @@ class _AttendanceStatusScreenState
           ),
           backgroundColor: AppColors.success,
           behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
         ),
       );
     } else {
       final err = currentState.errorMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(err ?? 'Could not check in. Please retry.'),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-          action: SnackBarAction(
-            label: 'Retry',
-            textColor: Colors.white,
-            onPressed: _handleCheckIn,
-          ),
-        ),
-      );
+      setState(() {
+        _actionErrorMessage = err ?? 'Could not check in. Please retry.';
+      });
     }
   }
 
   Future<void> _handleCheckOut() async {
+    if (_actionErrorMessage != null) {
+      setState(() => _actionErrorMessage = null);
+    }
+    ScaffoldMessenger.of(context).clearSnackBars();
+
     final notifier = ref.read(attendanceStateProvider.notifier);
     final ok = await notifier.checkOut(bookingId: widget.bookingId);
     if (!mounted) return;
     final currentState = ref.read(attendanceStateProvider);
     if (ok) {
+      setState(() => _actionErrorMessage = null);
       _stopShiftTimer();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -231,22 +236,14 @@ class _AttendanceStatusScreenState
           ),
           backgroundColor: AppColors.teal,
           behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
         ),
       );
     } else {
       final err = currentState.errorMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(err ?? 'Could not check out. Please retry.'),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-          action: SnackBarAction(
-            label: 'Retry',
-            textColor: Colors.white,
-            onPressed: _handleCheckOut,
-          ),
-        ),
-      );
+      setState(() {
+        _actionErrorMessage = err ?? 'Could not check out. Please retry.';
+      });
     }
   }
 
@@ -347,270 +344,223 @@ class _AttendanceStatusScreenState
       backendRef: widget.bookingReference,
     );
 
-    return Scaffold(
-      backgroundColor: AppColors.canvas,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.navy),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-        title: const Text(
-          'Shift Attendance',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
-            color: AppColors.navy,
+    return PopScope(
+      onPopInvokedWithResult: (_, _) {
+        ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.canvas,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0,
+          surfaceTintColor: Colors.transparent,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded, color: AppColors.navy),
+            onPressed: () {
+              ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+              Navigator.of(context).maybePop();
+            },
           ),
-        ),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.infoTint,
-              borderRadius: BorderRadius.circular(9999),
-              border: Border.all(color: AppColors.borderLight),
-            ),
-            child: Text(
-              refDisplay,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: AppColors.navy,
-              ),
+          title: const Text(
+            'Shift Attendance',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: AppColors.navy,
             ),
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. Shift Booking Context Card
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.lineWarm),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x0A000000),
-                      blurRadius: 8,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
-                ),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            widget.categoryTitle,
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.navy,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.tealTint,
-                              borderRadius: BorderRadius.circular(9999),
-                            ),
-                            child: const FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                'Active Roster',
-                                maxLines: 1,
-                                softWrap: false,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.tealInk,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      widget.customerName,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.location_on_outlined,
-                              size: 14,
-                              color: AppColors.textMuted,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                widget.locality,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textMuted,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.access_time_rounded,
-                              size: 14,
-                              color: AppColors.textMuted,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                widget.shiftTiming,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.navy,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
+          actions: [
+            Container(
+              margin: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.infoTint,
+                borderRadius: BorderRadius.circular(9999),
+                border: Border.all(color: AppColors.borderLight),
+              ),
+              child: Text(
+                refDisplay,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.navy,
                 ),
               ),
-              const SizedBox(height: 16),
-
-              // 2. Dynamic Shift Status / Map / Timer Display
-              if (isCheckedOut) ...[
-                // CASE: SHIFT COMPLETED FOR TODAY
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. Shift Booking Context Card
                 Container(
-                  width: double.infinity,
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.success, width: 1.5),
+                    border: Border.all(color: AppColors.lineWarm),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x0A000000),
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
                   ),
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppColors.success,
+                          Expanded(
+                            child: Text(
+                              widget.categoryTitle,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.navy,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
-                          const Text(
-                            'SHIFT COMPLETED TODAY',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                              color: AppColors.successStrong,
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.tealTint,
+                                borderRadius: BorderRadius.circular(9999),
+                              ),
+                              child: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Active Roster',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.tealInk,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 14),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      const SizedBox(height: 4),
+                      Text(
+                        widget.customerName,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Column(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Text(
-                                'Check-In',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textMuted,
-                                ),
+                              const Icon(
+                                Icons.location_on_outlined,
+                                size: 14,
+                                color: AppColors.textMuted,
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                state.formattedCheckInTime ?? '—',
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.navy,
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  widget.locality,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textMuted,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          Container(
-                            height: 32,
-                            width: 1,
-                            color: AppColors.lineWarm,
-                          ),
-                          Column(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Text(
-                                'Check-Out',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textMuted,
-                                ),
+                              const Icon(
+                                Icons.access_time_rounded,
+                                size: 14,
+                                color: AppColors.textMuted,
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                state.formattedCheckOutTime ?? '—',
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.navy,
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  widget.shiftTiming,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.navy,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          if (state.checkInAt != null &&
-                              state.checkOutAt != null) ...[
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // 2. Dynamic Shift Status / Map / Timer Display
+                if (isCheckedOut) ...[
+                  // CASE: SHIFT COMPLETED FOR TODAY
+                  Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.success, width: 1.5),
+                    ),
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
                             Container(
-                              height: 32,
-                              width: 1,
-                              color: AppColors.lineWarm,
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.success,
+                              ),
                             ),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'SHIFT COMPLETED TODAY',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.8,
+                                color: AppColors.successStrong,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
                             Column(
                               children: [
                                 const Text(
-                                  'Duration',
+                                  'Check-In',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
@@ -619,474 +569,595 @@ class _AttendanceStatusScreenState
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  _formatDuration(
-                                    state.checkInAt!,
-                                    state.checkOutAt!,
-                                  ),
+                                  state.formattedCheckInTime ?? '—',
                                   style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.tealInk,
+                                    color: AppColors.navy,
                                   ),
                                 ),
                               ],
                             ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Authoritative timestamps recorded with backend.',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ] else if (isCheckedIn) ...[
-                // CASE: SHIFT IN PROGRESS (CHECKED IN, NOT CHECKED OUT)
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.teal, width: 1.5),
-                  ),
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppColors.success,
+                            Container(
+                              height: 32,
+                              width: 1,
+                              color: AppColors.lineWarm,
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'SHIFT IN PROGRESS',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                              color: AppColors.successStrong,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        _formatTimer(_shiftSeconds),
-                        style: const TextStyle(
-                          fontSize: 36,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.navy,
-                          letterSpacing: 2,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Live Shift Duration',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                      if (state.formattedCheckInTime != null) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          'Checked in at ${state.formattedCheckInTime}',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ] else ...[
-                // CASE: NOT CHECKED IN YET
-                AttendanceMapTemplate(
-                  customerName: widget.customerName,
-                  locality: widget.locality,
-                  customerAddress: widget.customerAddress,
-                  latitude: widget.latitude,
-                  longitude: widget.longitude,
-                  isVerified: _isGeofenceVerified,
-                  isGeofenceVerified: _isGeofenceVerified,
-                  isCancelled: _isCancelledBooking,
-                  distanceMeters: _distanceFromHouseholdMeters,
-                  geofenceRadiusMeters: 150,
-                  onGetDirections: _handleGetDirections,
-                ),
-                const SizedBox(height: 20),
-              ],
-
-              // 3. Status Override Pill Tabs (Present / Absent / Leave)
-              // Only shown when not checked in and booking is active
-              if (!isCheckedIn && !isCheckedOut && !_isCancelledBooking) ...[
-                const Text(
-                  'Attendance Status',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.navy,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    _buildStatusPill(
-                      'PRESENT',
-                      'Present',
-                      state.selectedStatus == 'PRESENT',
-                      notifier,
-                    ),
-                    const SizedBox(width: 8),
-                    _buildStatusPill(
-                      'HALF_DAY',
-                      'Half Day',
-                      state.selectedStatus == 'HALF_DAY',
-                      notifier,
-                    ),
-                    const SizedBox(width: 8),
-                    _buildStatusPill(
-                      'ON_LEAVE',
-                      'On Leave',
-                      state.selectedStatus == 'ON_LEAVE',
-                      notifier,
-                    ),
-                  ],
-                ),
-                if (state.selectedStatus == 'ON_LEAVE' ||
-                    state.selectedStatus == 'ABSENT') ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _notesController,
-                    onChanged: notifier.setNotes,
-                    decoration: InputDecoration(
-                      hintText: 'Enter reason for absence / leave...',
-                      hintStyle: const TextStyle(fontSize: 13),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: AppColors.lineWarm),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: state.isSaving
-                          ? null
-                          : () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              final ok = await notifier.saveAttendance(
-                                bookingReference: widget.bookingReference,
-                              );
-                              if (!mounted) return;
-                              if (ok) {
-                                messenger.showSnackBar(
-                                  const SnackBar(
-                                    content: Text('✓ Leave recorded.'),
-                                    backgroundColor: AppColors.success,
-                                    behavior: SnackBarBehavior.floating,
+                            Column(
+                              children: [
+                                const Text(
+                                  'Check-Out',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textMuted,
                                   ),
-                                );
-                              } else {
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      state.errorMessage ??
-                                          'Failed to record leave.',
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  state.formattedCheckOutTime ?? '—',
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (state.checkInAt != null &&
+                                state.checkOutAt != null) ...[
+                              Container(
+                                height: 32,
+                                width: 1,
+                                color: AppColors.lineWarm,
+                              ),
+                              Column(
+                                children: [
+                                  const Text(
+                                    'Duration',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textMuted,
                                     ),
-                                    backgroundColor: AppColors.error,
-                                    behavior: SnackBarBehavior.floating,
                                   ),
-                                );
-                              }
-                            },
-                      child: const Text('Record Leave / Absence'),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 20),
-              ],
-
-              // 4. Primary Action Buttons (Check-In / Check-Out)
-              if (isCheckedOut) ...[
-                // CASE: ALREADY CHECKED OUT
-                Container(
-                  width: double.infinity,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceSoft,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.lineWarm),
-                  ),
-                  child: const Center(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.check_circle_rounded,
-                          size: 20,
-                          color: AppColors.success,
-                        ),
-                        SizedBox(width: 8),
-                        Text(
-                          'Shift Attendance Completed for Today',
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.navy,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ] else if (isCheckedIn) ...[
-                // CASE: CHECKED IN -> SHOW CHECK-OUT BUTTON
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton.icon(
-                    icon: state.isCheckingOut
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.white,
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _formatDuration(
+                                      state.checkInAt!,
+                                      state.checkOutAt!,
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.tealInk,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          )
-                        : const Icon(
-                            Icons.check_circle_outline_rounded,
-                            size: 20,
-                          ),
-                    label: Text(
-                      state.isCheckingOut
-                          ? 'Checking out...'
-                          : 'Complete Shift & Check Out',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.tealInk,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onPressed: state.isCheckingOut ? null : _handleCheckOut,
-                  ),
-                ),
-              ] else if (_isCancelledBooking) ...[
-                Container(
-                  key: const Key('attendanceCancelledBanner'),
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.dangerTint,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.danger.withAlpha(80)),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.block_rounded,
-                        size: 18,
-                        color: AppColors.dangerStrong,
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Attendance check-in is disabled for cancelled bookings.',
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Authoritative timestamps recorded with backend.',
                           style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.dangerStrong,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ] else ...[
-                // CASE: NOT CHECKED IN -> SHOW CHECK-IN BUTTON
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton.icon(
-                    icon: state.isCheckingIn
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.white,
-                              ),
-                            ),
-                          )
-                        : const Icon(
-                            Icons.location_searching_rounded,
-                            size: 20,
-                          ),
-                    label: Text(
-                      state.isCheckingIn
-                          ? 'Checking in...'
-                          : 'Verify Location & Check-In',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.navy,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onPressed: state.isCheckingIn ? null : _handleCheckIn,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-
-              // Emergency / SOS Button
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: OutlinedButton.icon(
-                  icon: const Icon(
-                    Icons.warning_amber_rounded,
-                    size: 16,
-                    color: AppColors.danger,
-                  ),
-                  label: const Text(
-                    'Report Safety Concern or Incident',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.danger,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.lineWarm),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        title: const Text('Safety & Emergency Help'),
-                        content: const Text(
-                          'If you feel unsafe or in immediate danger, call local emergency services at 112 immediately. For coordinator assistance, contact SevaNest support.',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(ctx).pop(),
-                            child: const Text('Close'),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // 5. Shift History Log Section
-              if (state.history.isNotEmpty) ...[
-                const Text(
-                  'Recent Shift Attendance Records',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.navy,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.lineWarm),
-                  ),
-                  child: Column(
-                    children: state.history.take(5).map((rec) {
-                      final hasIn = rec.formattedCheckInTime != null;
-                      final hasOut = rec.formattedCheckOutTime != null;
-                      final timingStr = hasIn
-                          ? 'In: ${rec.formattedCheckInTime}${hasOut ? ' • Out: ${rec.formattedCheckOutTime}' : ''}'
-                          : 'Recorded on ${rec.date.toIso8601String().split('T').first}';
-
-                      return ListTile(
-                        dense: true,
-                        leading: Icon(
-                          !rec.hasKnownStatus
-                              ? Icons.help_outline_rounded
-                              : (rec.status == 'PRESENT'
-                                    ? Icons.check_circle_rounded
-                                    : Icons.schedule_rounded),
-                          color: !rec.hasKnownStatus
-                              ? AppColors.textMuted
-                              : (rec.status == 'PRESENT'
-                                    ? AppColors.success
-                                    : AppColors.warning),
-                          size: 18,
-                        ),
-                        title: Text(
-                          rec.hasKnownStatus
-                              ? rec.status.toDisplayLabel()
-                              : 'Status Unknown',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.navy,
-                          ),
-                        ),
-                        subtitle: Text(
-                          timingStr,
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                        trailing: Text(
-                          rec.date.toIso8601String().split('T').first,
-                          style: const TextStyle(
                             fontSize: 11,
                             color: AppColors.textMuted,
                           ),
                         ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ] else if (isCheckedIn) ...[
+                  // CASE: SHIFT IN PROGRESS (CHECKED IN, NOT CHECKED OUT)
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.teal, width: 1.5),
+                    ),
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.success,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'SHIFT IN PROGRESS',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.8,
+                                color: AppColors.successStrong,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          _formatTimer(_shiftSeconds),
+                          style: const TextStyle(
+                            fontSize: 36,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.navy,
+                            letterSpacing: 2,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Live Shift Duration',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                        if (state.formattedCheckInTime != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Checked in at ${state.formattedCheckInTime}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ] else ...[
+                  // CASE: NOT CHECKED IN YET
+                  AttendanceMapTemplate(
+                    customerName: widget.customerName,
+                    locality: widget.locality,
+                    customerAddress: widget.customerAddress,
+                    latitude: widget.latitude,
+                    longitude: widget.longitude,
+                    isVerified: _isGeofenceVerified,
+                    isGeofenceVerified: _isGeofenceVerified,
+                    isCancelled: _isCancelledBooking,
+                    distanceMeters: _distanceFromHouseholdMeters,
+                    geofenceRadiusMeters: 150,
+                    onGetDirections: _handleGetDirections,
+                  ),
+                  const SizedBox(height: 20),
+                ],
+
+                // 3. Status Override Pill Tabs (Present / Absent / Leave)
+                // Only shown when not checked in and booking is active
+                if (!isCheckedIn && !isCheckedOut && !_isCancelledBooking) ...[
+                  const Text(
+                    'Attendance Status',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _buildStatusPill(
+                        'PRESENT',
+                        'Present',
+                        state.selectedStatus == 'PRESENT',
+                        notifier,
+                      ),
+                      const SizedBox(width: 8),
+                      _buildStatusPill(
+                        'HALF_DAY',
+                        'Half Day',
+                        state.selectedStatus == 'HALF_DAY',
+                        notifier,
+                      ),
+                      const SizedBox(width: 8),
+                      _buildStatusPill(
+                        'ON_LEAVE',
+                        'On Leave',
+                        state.selectedStatus == 'ON_LEAVE',
+                        notifier,
+                      ),
+                    ],
+                  ),
+                  if (state.selectedStatus == 'ON_LEAVE' ||
+                      state.selectedStatus == 'ABSENT') ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _notesController,
+                      onChanged: notifier.setNotes,
+                      decoration: InputDecoration(
+                        hintText: 'Enter reason for absence / leave...',
+                        hintStyle: const TextStyle(fontSize: 13),
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(
+                            color: AppColors.lineWarm,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: state.isSaving
+                            ? null
+                            : () async {
+                                final messenger = ScaffoldMessenger.of(context);
+                                final ok = await notifier.saveAttendance(
+                                  bookingReference: widget.bookingReference,
+                                );
+                                if (!mounted) return;
+                                if (ok) {
+                                  messenger.showSnackBar(
+                                    const SnackBar(
+                                      content: Text('✓ Leave recorded.'),
+                                      backgroundColor: AppColors.success,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                } else {
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        state.errorMessage ??
+                                            'Failed to record leave.',
+                                      ),
+                                      backgroundColor: AppColors.error,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              },
+                        child: const Text('Record Leave / Absence'),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                ],
+
+                // 4. Primary Action Buttons (Check-In / Check-Out)
+                if (_actionErrorMessage != null) ...[
+                  Container(
+                    key: const Key('attendanceActionErrorBanner'),
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.dangerTint,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.error.withAlpha(80)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.error_outline_rounded,
+                          size: 18,
+                          color: AppColors.error,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _actionErrorMessage!,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.dangerStrong,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: isCheckedIn && !isCheckedOut
+                              ? _handleCheckOut
+                              : _handleCheckIn,
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.dangerStrong,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(
+                            'Retry',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        IconButton(
+                          key: const Key('dismissAttendanceErrorButton'),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 16,
+                            color: AppColors.dangerStrong,
+                          ),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          tooltip: 'Dismiss',
+                          onPressed: () =>
+                              setState(() => _actionErrorMessage = null),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (isCheckedOut) ...[
+                  // CASE: ALREADY CHECKED OUT
+                  Container(
+                    width: double.infinity,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceSoft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.lineWarm),
+                    ),
+                    child: const Center(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 20,
+                            color: AppColors.success,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'Shift Attendance Completed for Today',
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ] else if (isCheckedIn) ...[
+                  // CASE: CHECKED IN -> SHOW CHECK-OUT BUTTON
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton.icon(
+                      icon: state.isCheckingOut
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
+                              ),
+                            )
+                          : const Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: 20,
+                            ),
+                      label: Text(
+                        state.isCheckingOut
+                            ? 'Checking out...'
+                            : 'Complete Shift & Check Out',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.tealInk,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: state.isCheckingOut ? null : _handleCheckOut,
+                    ),
+                  ),
+                ] else if (_isCancelledBooking) ...[
+                  Container(
+                    key: const Key('attendanceCancelledBanner'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.dangerTint,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.danger.withAlpha(80)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.block_rounded,
+                          size: 18,
+                          color: AppColors.dangerStrong,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Attendance check-in is disabled for cancelled bookings.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.dangerStrong,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else ...[
+                  // CASE: NOT CHECKED IN -> SHOW CHECK-IN BUTTON
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton.icon(
+                      icon: state.isCheckingIn
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
+                              ),
+                            )
+                          : const Icon(
+                              Icons.location_searching_rounded,
+                              size: 20,
+                            ),
+                      label: Text(
+                        state.isCheckingIn
+                            ? 'Checking in...'
+                            : 'Verify Location & Check-In',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.navy,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: state.isCheckingIn ? null : _handleCheckIn,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+
+                // Emergency / SOS Button
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(
+                      Icons.warning_amber_rounded,
+                      size: 16,
+                      color: AppColors.danger,
+                    ),
+                    label: const Text(
+                      'Report Safety Concern or Incident',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.danger,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: AppColors.lineWarm),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          title: const Text('Safety & Emergency Help'),
+                          content: const Text(
+                            'If you feel unsafe or in immediate danger, call local emergency services at 112 immediately. For coordinator assistance, contact SevaNest support.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(),
+                              child: const Text('Close'),
+                            ),
+                          ],
+                        ),
                       );
-                    }).toList(),
+                    },
                   ),
                 ),
+                const SizedBox(height: 24),
+
+                // 5. Shift History Log Section
+                if (state.history.isNotEmpty) ...[
+                  const Text(
+                    'Recent Shift Attendance Records',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.lineWarm),
+                    ),
+                    child: Column(
+                      children: state.history.take(5).map((rec) {
+                        final hasIn = rec.formattedCheckInTime != null;
+                        final hasOut = rec.formattedCheckOutTime != null;
+                        final timingStr = hasIn
+                            ? 'In: ${rec.formattedCheckInTime}${hasOut ? ' • Out: ${rec.formattedCheckOutTime}' : ''}'
+                            : 'Recorded on ${rec.date.toIso8601String().split('T').first}';
+
+                        return ListTile(
+                          dense: true,
+                          leading: Icon(
+                            !rec.hasKnownStatus
+                                ? Icons.help_outline_rounded
+                                : (rec.status == 'PRESENT'
+                                      ? Icons.check_circle_rounded
+                                      : Icons.schedule_rounded),
+                            color: !rec.hasKnownStatus
+                                ? AppColors.textMuted
+                                : (rec.status == 'PRESENT'
+                                      ? AppColors.success
+                                      : AppColors.warning),
+                            size: 18,
+                          ),
+                          title: Text(
+                            rec.hasKnownStatus
+                                ? rec.status.toDisplayLabel()
+                                : 'Status Unknown',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                          subtitle: Text(
+                            timingStr,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          trailing: Text(
+                            rec.date.toIso8601String().split('T').first,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

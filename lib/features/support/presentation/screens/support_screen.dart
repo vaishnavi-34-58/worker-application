@@ -416,7 +416,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                         child: CircularProgressIndicator(color: AppColors.teal),
                       ),
                     )
-                  else if (state.tickets.isEmpty)
+                  else if (state.tickets.isEmpty && state.errorMessage == null)
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(

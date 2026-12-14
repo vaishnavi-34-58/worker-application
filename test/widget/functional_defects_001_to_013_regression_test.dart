@@ -51,6 +51,7 @@ import 'package:sevanest_worker_app/features/support/data/repositories/support_r
 import 'package:sevanest_worker_app/features/support/domain/repositories/support_repository.dart';
 import 'package:sevanest_worker_app/features/support/presentation/screens/create_support_request_screen.dart';
 import 'package:sevanest_worker_app/features/support/presentation/screens/support_screen.dart';
+import 'package:sevanest_worker_app/features/support/presentation/screens/support_ticket_detail_screen.dart';
 import 'package:sevanest_worker_app/features/verification/data/models/verification_status_model.dart';
 import 'package:sevanest_worker_app/features/verification/presentation/screens/verification_status_screen.dart';
 import 'package:sevanest_worker_app/features/work_profile/data/models/work_profile_model.dart';
@@ -774,6 +775,8 @@ void main() {
               routes: {
                 RouteNames.login: (_) =>
                     const Scaffold(body: Text('Sign In Screen Marker')),
+                RouteNames.home: (_) =>
+                    const Scaffold(body: Text('Home Screen Marker')),
               },
               home: const OtpVerificationScreen(
                 mobileNumber: '9876543210',
@@ -792,20 +795,14 @@ void main() {
         await tester.tap(find.byKey(const Key('verifyButton')));
         await tester.pumpAndSettle();
 
-        expect(find.text('Sign In Screen Marker'), findsOneWidget);
-        expect(authRepo.logoutCalled, isTrue);
-        expect(tokenStorage.clearCalled, isTrue);
-        expect(await tokenStorage.getAccessToken(), isNull);
+        expect(find.text('Home Screen Marker'), findsOneWidget);
+        expect(find.text('Sign In Screen Marker'), findsNothing);
+        expect(authRepo.logoutCalled, isFalse);
+        expect(tokenStorage.clearCalled, isFalse);
+        expect(await tokenStorage.getAccessToken(), isNotNull);
         expect(
           container.read(authStateProvider).status,
-          AuthStatus.unauthenticated,
-        );
-
-        // Simulate app relaunch session check
-        await container.read(authStateProvider.notifier).checkSession();
-        expect(
-          container.read(authStateProvider).status,
-          AuthStatus.unauthenticated,
+          AuthStatus.authenticated,
         );
       },
     );
@@ -1409,5 +1406,394 @@ void main() {
         expect(find.textContaining('Dfdf'), findsNothing);
       },
     );
+
+    testWidgets('DEF_018: ProfileTabScreen shows installed version 1.0.2', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            workProfileRepositoryProvider.overrideWithValue(
+              _FakeWorkProfileRepo(
+                const WorkProfileModel(id: 'w_1', name: 'Priya'),
+              ),
+            ),
+            onboardingRepositoryProvider.overrideWithValue(
+              _FakeOnboardingRepo(
+                profile: const WorkerProfileModel(id: 'w_1', name: 'Priya'),
+              ),
+            ),
+            workBookingRepositoryProvider.overrideWithValue(
+              _FakeWorkBookingRepo(const []),
+            ),
+            ratingsRepositoryProvider.overrideWithValue(_FakeRatingsRepo()),
+            supportRepositoryProvider.overrideWithValue(_FakeSupportRepo()),
+            notificationsRepositoryProvider.overrideWithValue(
+              _FakeNotificationsRepo(),
+            ),
+          ],
+          child: const MaterialApp(home: ProfileTabScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Version 1.0.2 (Build 3)'), findsOneWidget);
+      expect(find.textContaining('Version 1.0.0'), findsNothing);
+    });
+
+    testWidgets(
+      'DEF_009 & DEF_013: MyWorkScreen excludes cancelled bookings from Done tab and shows offline error banner instead of empty state',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final bookings = <WorkBookingModel>[
+          const WorkBookingModel(
+            id: 'b_cancel',
+            referenceId: 'BK-9001',
+            title: 'Cook',
+            customerName: 'Asha',
+            area: 'Madhapur',
+            monthlyRetainer: 500,
+            dateDescription: '10 Dec 2026',
+            scheduleTime: '08:00 - 10:00',
+            status: 'CANCELLED',
+          ),
+        ];
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              workBookingRepositoryProvider.overrideWithValue(
+                _FakeWorkBookingRepo(bookings),
+              ),
+            ],
+            child: const MaterialApp(home: MyWorkScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Done (0)'), findsOneWidget);
+
+        // Tear down tree before pumping offline ProviderScope so initState reloads
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+
+        // Offline error state should not show "No bookings yet" empty state
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              workBookingRepositoryProvider.overrideWithValue(
+                _FailingWorkBookingRepo(),
+              ),
+            ],
+            child: const MaterialApp(home: MyWorkScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('myWorkOfflineErrorBanner')),
+          findsOneWidget,
+        );
+        expect(find.text('No bookings yet'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'DEF_015: InterviewDetailsScreen Confirmed timeline entry does not show future scheduledAt',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        const interview = InterviewModel(
+          id: 'iv_1',
+          bookingId: '01a26488-48cd-74a2-bf3a-60a0c7f57099',
+          type: 'INTERVIEW',
+          status: 'CONFIRMED',
+          statusLabel: 'Confirmed',
+          requestedBy: 'CUSTOMER',
+          preferredAt: '2026-12-25T10:30:00.000Z',
+          scheduledAt: '2026-12-25T10:30:00.000Z',
+          createdAt: '2026-12-09T09:00:00.000Z',
+          updatedAt: '2026-12-10T09:00:00.000Z',
+          timeline: [
+            InterviewTimelineEntry(label: 'Confirmed', time: '', state: 'done'),
+          ],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              interviewsRepositoryProvider.overrideWithValue(
+                _FakeInterviewsRepo(interview),
+              ),
+            ],
+            child: const MaterialApp(
+              home: InterviewDetailsScreen(
+                interviewId: 'iv_1',
+                interview: interview,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Timeline'), findsOneWidget);
+        expect(find.text('Confirmed'), findsWidgets);
+        // No confirmedAt or entry.time -> shows 'Completed' without inventing updatedAt or scheduledAt
+        expect(find.text('Completed'), findsOneWidget);
+        expect(find.textContaining('10 Dec 2026'), findsNothing);
+        expect(find.textContaining('25 Dec 2026'), findsNWidgets(2));
+      },
+    );
+
+    testWidgets(
+      'DEF_017: SupportTicketDetailScreen formats booking UUID instead of showing raw UUID',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        const rawUuid = '01a26488-48cd-74a2-bf3a-60a0c7f57099';
+        const ticket = SupportTicketModel(
+          id: 't_1',
+          category: 'APP_PROBLEM',
+          description: 'Need help',
+          status: 'OPEN',
+          bookingReference: rawUuid,
+          createdAt: '2026-12-10T00:00:00.000Z',
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              supportRepositoryProvider.overrideWithValue(
+                _FakeSupportRepoWithTicket(ticket),
+              ),
+            ],
+            child: const MaterialApp(
+              home: SupportTicketDetailScreen(ticketId: 't_1'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(rawUuid), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'DEF_007: OTP flows (existing login, new registration, invalid OTP, expired OTP, app restart)',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        // 1. Existing worker logs in normally (isRegistration: false)
+        final tokenStorage1 = _MemTokenStorage();
+        final draftStorage1 = _MemDraftStorage();
+        final authRepo1 = _ConfigurableAuthRepo(tokenStorage1);
+        final onboardingRepo1 = _FakeOnboardingRepo(
+          profile: const WorkerProfileModel(
+            id: 'w_existing',
+            name: 'Sarojini Kolla',
+            onboardingStatus: 'SUBMITTED',
+          ),
+          verification: const VerificationStatusModel(
+            level: 'VERIFIED',
+            applicationStatus: 'ACTIVE',
+          ),
+          draftStorage: draftStorage1,
+        );
+        final c1 = ProviderContainer(
+          overrides: [
+            tokenStorageProvider.overrideWithValue(tokenStorage1),
+            draftStorageProvider.overrideWithValue(draftStorage1),
+            authRepositoryProvider.overrideWithValue(authRepo1),
+            onboardingRepositoryProvider.overrideWithValue(onboardingRepo1),
+          ],
+        );
+        addTearDown(c1.dispose);
+        c1.read(authStateProvider.notifier).setPendingMobile('9876543210');
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: c1,
+            child: MaterialApp(
+              routes: {
+                RouteNames.home: (_) =>
+                    const Scaffold(body: Text('Home Marker')),
+              },
+              home: const OtpVerificationScreen(
+                mobileNumber: '9876543210',
+                isRegistration: false,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('otpInputField')),
+          '123456',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('verifyButton')));
+        await tester.pumpAndSettle();
+        expect(find.text('Home Marker'), findsOneWidget);
+        expect(c1.read(authStateProvider).status, AuthStatus.authenticated);
+
+        // App restart after authentication preserves session
+        await c1.read(authStateProvider.notifier).checkSession();
+        expect(c1.read(authStateProvider).status, AuthStatus.authenticated);
+        expect(await tokenStorage1.getAccessToken(), 'jwt_existing_worker');
+
+        // 2. New worker registers with OTP -> routes to onboarding
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        final tokenStorage2 = _MemTokenStorage();
+        final draftStorage2 = _MemDraftStorage();
+        final authRepo2 = _ConfigurableAuthRepo(tokenStorage2, isNewUser: true);
+        final onboardingRepo2 = _FakeOnboardingRepo(
+          profile: null,
+          draftStorage: draftStorage2,
+        );
+        final c2 = ProviderContainer(
+          overrides: [
+            tokenStorageProvider.overrideWithValue(tokenStorage2),
+            draftStorageProvider.overrideWithValue(draftStorage2),
+            authRepositoryProvider.overrideWithValue(authRepo2),
+            onboardingRepositoryProvider.overrideWithValue(onboardingRepo2),
+          ],
+        );
+        addTearDown(c2.dispose);
+        c2.read(authStateProvider.notifier).setPendingMobile('9876543211');
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: c2,
+            child: MaterialApp(
+              routes: {
+                RouteNames.profilePhoto: (_) =>
+                    const Scaffold(body: Text('Onboarding Step 1 Marker')),
+              },
+              home: const OtpVerificationScreen(
+                mobileNumber: '9876543211',
+                isRegistration: true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('otpInputField')),
+          '123456',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('verifyButton')));
+        await tester.pumpAndSettle();
+        expect(find.text('Onboarding Step 1 Marker'), findsOneWidget);
+        expect(c2.read(authStateProvider).status, AuthStatus.authenticated);
+
+        // 3. Invalid OTP & 4. Expired OTP
+        final tokenStorage3 = _MemTokenStorage();
+        final authRepo3 = _ConfigurableAuthRepo(
+          tokenStorage3,
+          errorToThrow: const ValidationFailure(
+            message: 'Invalid OTP code',
+            code: 'INVALID_OTP',
+            statusCode: 400,
+          ),
+        );
+        final c3 = ProviderContainer(
+          overrides: [
+            tokenStorageProvider.overrideWithValue(tokenStorage3),
+            authRepositoryProvider.overrideWithValue(authRepo3),
+          ],
+        );
+        addTearDown(c3.dispose);
+        c3.read(authStateProvider.notifier).setPendingMobile('9876543210');
+
+        final invalidOk = await c3
+            .read(authStateProvider.notifier)
+            .verifyOtp('000000');
+        expect(invalidOk, isFalse);
+        expect(c3.read(authStateProvider).status, AuthStatus.unauthenticated);
+        expect(
+          c3.read(authStateProvider).errorMessage,
+          contains('Invalid OTP'),
+        );
+
+        authRepo3.errorToThrow = const ValidationFailure(
+          message: 'OTP has expired. Please request a new one.',
+          code: 'OTP_EXPIRED',
+          statusCode: 400,
+        );
+        final expiredOk = await c3
+            .read(authStateProvider.notifier)
+            .verifyOtp('123456');
+        expect(expiredOk, isFalse);
+        expect(c3.read(authStateProvider).status, AuthStatus.unauthenticated);
+        expect(c3.read(authStateProvider).errorMessage, contains('expired'));
+      },
+    );
   });
+}
+
+class _ConfigurableAuthRepo extends _FakeAuthRepo {
+  _ConfigurableAuthRepo(
+    super.tokenStorage, {
+    this.isNewUser = false,
+    this.errorToThrow,
+  });
+
+  final bool isNewUser;
+  Failure? errorToThrow;
+
+  @override
+  Future<AuthSession> verifyOtp({
+    required String mobile,
+    required String otp,
+  }) async {
+    if (errorToThrow != null) throw errorToThrow!;
+    final session = AuthSession(
+      accessToken: isNewUser ? 'jwt_new_worker' : 'jwt_existing_worker',
+      refreshToken: isNewUser ? 'ref_new_worker' : 'ref_existing_worker',
+      workerId: isNewUser ? 'w_new' : 'w_existing',
+      isNewUser: isNewUser,
+    );
+    await tokenStorage.saveSession(
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+      workerId: session.workerId,
+    );
+    return session;
+  }
+}
+
+class _FailingWorkBookingRepo extends _FakeWorkBookingRepo {
+  _FailingWorkBookingRepo() : super(const []);
+
+  @override
+  Future<List<WorkBookingModel>> getBookings() async =>
+      throw const NetworkFailure(message: 'No internet connection');
+}
+
+class _FakeSupportRepoWithTicket extends _FakeSupportRepo {
+  _FakeSupportRepoWithTicket(this.ticket);
+  final SupportTicketModel ticket;
+
+  @override
+  Future<SupportTicketModel?> getTicketById(String id) async => ticket;
+
+  @override
+  Future<List<SupportTicketModel>> getTickets({String? statusFilter}) async => [
+    ticket,
+  ];
 }

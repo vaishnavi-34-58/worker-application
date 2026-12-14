@@ -48,6 +48,7 @@ class InterviewModel {
   final String? outcomeNote;
   final String? completedAt;
   final String? cancelledAt;
+  final String? confirmedAt;
   final String createdAt;
   final String updatedAt;
   final List<String> allowedActions;
@@ -176,6 +177,7 @@ class InterviewModel {
     this.outcomeNote,
     this.completedAt,
     this.cancelledAt,
+    this.confirmedAt,
     required this.createdAt,
     required this.updatedAt,
     this.allowedActions = const [],
@@ -209,6 +211,7 @@ class InterviewModel {
       outcomeNote: json['outcomeNote'] as String?,
       completedAt: json['completedAt'] as String?,
       cancelledAt: json['cancelledAt'] as String?,
+      confirmedAt: json['confirmedAt'] as String?,
       createdAt: json['createdAt'] as String? ?? '',
       updatedAt: json['updatedAt'] as String? ?? '',
       allowedActions:

@@ -140,6 +140,7 @@ enum ChargeBasis {
     return tryParse(
       json['salaryPeriod'] ??
           json['expectedSalaryPeriod'] ??
+          json['chargePeriod'] ??
           json['chargeBasis'] ??
           json['budgetPeriod'] ??
           json['ratePeriod'] ??
@@ -166,7 +167,8 @@ enum ChargeBasis {
 
   /// Validates the selected [basis] and raw charge [rawAmount].
   @visibleForTesting
-  static ({String? basisError, String? amountError}) validateSelectionAndAmount({
+  static ({String? basisError, String? amountError})
+  validateSelectionAndAmount({
     required ChargeBasis? basis,
     required String rawAmount,
   }) {
@@ -219,4 +221,3 @@ enum ChargeBasis {
     return '₹$amount ${basis.shortUnit}';
   }
 }
-

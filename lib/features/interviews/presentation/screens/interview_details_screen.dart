@@ -638,7 +638,9 @@ class _InterviewDetailsScreenState
     final label = entry.label.toLowerCase();
     if (label.contains('request') || label.contains('creat')) {
       return interview.createdAt;
-    } else if (label.contains('schedul') || label.contains('confirm')) {
+    } else if (label.contains('confirm')) {
+      return interview.confirmedAt;
+    } else if (label.contains('schedul')) {
       return interview.scheduledAt ?? interview.preferredAt;
     } else if (label.contains('propos') || label.contains('reschedul')) {
       return interview.proposedAt;

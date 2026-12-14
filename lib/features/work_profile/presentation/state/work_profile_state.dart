@@ -147,7 +147,11 @@ class WorkProfileNotifier extends Notifier<WorkProfileState> {
       if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Failed to load work profile: $e',
+        errorMessage: PhoneNumberUtils.sanitizeErrorMessage(
+          e.toString(),
+          defaultMessage:
+              'Unable to load work profile. Please check your connection and try again.',
+        ),
       );
     }
   }

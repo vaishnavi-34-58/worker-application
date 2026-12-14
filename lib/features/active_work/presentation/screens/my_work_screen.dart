@@ -46,7 +46,6 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
         .where(
           (b) =>
               b.isCompleted ||
-              b.isCancelledOrClosed ||
               b.status.toUpperCase() == 'INTERVIEW_TRIAL_COMPLETED',
         )
         .toList();
@@ -421,6 +420,45 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
                       child: Padding(
                         padding: EdgeInsets.all(32),
                         child: CircularProgressIndicator(color: AppColors.teal),
+                      ),
+                    )
+                  else if (state.errorMessage != null &&
+                      visibleBookings.isEmpty)
+                    Container(
+                      key: const Key('myWorkOfflineErrorBanner'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: AppColors.danger.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.danger.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.wifi_off_rounded,
+                            color: AppColors.dangerStrong,
+                            size: 28,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            state.errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.dangerStrong,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextButton.icon(
+                            onPressed: () => notifier.loadBookings(),
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: const Text('Retry'),
+                          ),
+                        ],
                       ),
                     )
                   else if (visibleBookings.isEmpty)

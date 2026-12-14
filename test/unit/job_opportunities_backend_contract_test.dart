@@ -198,8 +198,8 @@ void main() {
         expect(state.allCount, 3);
         // New pending requests: ONLY unresponded MATCHED
         expect(state.newCount, 1);
-        // Scheduled: includes INTERVIEW_SET and accepted MATCHED awaiting trial
-        expect(state.scheduledCount, 2);
+        // Scheduled Trial: ONLY bookings with a scheduled interview/trial (not unscheduled accepted MATCHED)
+        expect(state.scheduledCount, 1);
         // History: includes DECLINED
         expect(state.historyCount, 1);
 
@@ -214,11 +214,8 @@ void main() {
         final schedFiltered = state
             .copyWith(activeFilter: 'SCHEDULED')
             .filteredOpportunities;
-        expect(schedFiltered.length, 2);
-        expect(
-          schedFiltered.map((j) => j.id),
-          containsAll(['opp_accepted_1', 'opp_sched_1']),
-        );
+        expect(schedFiltered.length, 1);
+        expect(schedFiltered.map((j) => j.id), equals(['opp_sched_1']));
       },
     );
 

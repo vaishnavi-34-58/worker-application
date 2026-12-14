@@ -921,3 +921,16 @@ abstract interface class CategoryPreferencesAvailabilityRepository {
     List<Map<String, dynamic>>? timeWindows,
   });
 }
+
+/// Optional capability interface for repositories that support persisting
+/// `availableDays` and `chargePeriod` to `PATCH /api/v1/workers/me/availability`.
+abstract interface class AvailabilityDetailsCapable {
+  Future<void> updateAvailabilityDetails({
+    String? engagementPreference,
+    List<String>? availableDays,
+    String? chargePeriod,
+    List<CategoryEngagementPreference>? categoryPreferences,
+    List<String>? areaIds,
+    List<Map<String, dynamic>>? timeWindows,
+  });
+}

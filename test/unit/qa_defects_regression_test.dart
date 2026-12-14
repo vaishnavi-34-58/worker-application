@@ -914,9 +914,9 @@ void main() {
           expect(calls.where((c) => c.endsWith('/decline')).length, 1);
 
           final statuses = [
-            'UPCOMING',
-            'PENDING_PAYMENT',
-            'IN_PROGRESS',
+            'INTERVIEW_SET',
+            'TRIAL_SCHEDULED',
+            'COMPLETED',
             'NEW',
             'PENDING_REVIEW',
           ];

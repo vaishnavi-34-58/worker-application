@@ -714,16 +714,28 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
                 final ratesMap = existingRates is Map
                     ? Map<String, dynamic>.from(existingRates)
                     : <String, dynamic>{};
+                final hydratedDays = <String>[];
+                ChargeBasis? hydratedBasis;
+                dynamic hydratedSalary;
                 for (final item in rawArrangements) {
                   if (item is! Map) continue;
-                  final eng = item['engagementPreference']
+                  final itemMap = Map<String, dynamic>.from(item);
+                  final eng = itemMap['engagementPreference']
                       ?.toString()
                       .trim()
                       .toUpperCase();
-                  final expSal = item['expectedSalary'];
-                  final period = ChargeBasis.fromJson(
-                    Map<String, dynamic>.from(item),
-                  )?.apiValue;
+                  final expSal = itemMap['expectedSalary'];
+                  final basisFromItem = ChargeBasis.fromJson(itemMap);
+                  final period = basisFromItem?.apiValue;
+                  hydratedBasis ??= basisFromItem;
+                  hydratedSalary ??= expSal;
+                  final rawDays = itemMap['availableDays'];
+                  if (rawDays is List && hydratedDays.isEmpty) {
+                    for (final d in rawDays) {
+                      final dayStr = d?.toString().trim() ?? '';
+                      if (dayStr.isNotEmpty) hydratedDays.add(dayStr);
+                    }
+                  }
                   if (eng != null &&
                       eng.isNotEmpty &&
                       !ratesMap.containsKey(eng) &&
@@ -736,6 +748,36 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
                 }
                 if (ratesMap.isNotEmpty) {
                   mergedDraft['ratesByEngagement'] = ratesMap;
+                }
+                if ((mergedDraft['days'] as List?)?.isNotEmpty != true &&
+                    hydratedDays.isNotEmpty) {
+                  mergedDraft['days'] = hydratedDays;
+                }
+                if (mergedDraft['salaryPeriod'] == null &&
+                    hydratedBasis != null) {
+                  mergedDraft['salaryPeriod'] = hydratedBasis.apiValue;
+                  mergedDraft['salaryCadence'] = hydratedBasis.cadenceLabel;
+                }
+                if (mergedDraft['expectedSalary'] == null &&
+                    hydratedSalary != null) {
+                  mergedDraft['expectedSalary'] = hydratedSalary;
+                }
+              }
+              if ((mergedDraft['days'] as List?)?.isNotEmpty != true &&
+                  availability['availableDays'] is List) {
+                final topDays = (availability['availableDays'] as List)
+                    .map((d) => d?.toString().trim() ?? '')
+                    .where((d) => d.isNotEmpty)
+                    .toList();
+                if (topDays.isNotEmpty) {
+                  mergedDraft['days'] = topDays;
+                }
+              }
+              if (mergedDraft['salaryPeriod'] == null) {
+                final topBasis = ChargeBasis.fromJson(availability);
+                if (topBasis != null) {
+                  mergedDraft['salaryPeriod'] = topBasis.apiValue;
+                  mergedDraft['salaryCadence'] = topBasis.cadenceLabel;
                 }
               }
             }
@@ -1757,8 +1799,22 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
 
     final repo = ref.read(onboardingRepositoryProvider);
     try {
+      final chargePeriodToken = switch (basis) {
+        ChargeBasis.hourly => 'HOURLY',
+        ChargeBasis.daily => 'DAILY',
+        ChargeBasis.monthly => 'MONTHLY',
+        ChargeBasis.oneTime => 'ONE_TIME',
+      };
       await repo.updateProfileStep({'expectedSalary': expectedSalary});
-      await repo.updateAvailability(timeWindows: timeWindows);
+      if (repo is AvailabilityDetailsCapable) {
+        await (repo as AvailabilityDetailsCapable).updateAvailabilityDetails(
+          availableDays: days,
+          chargePeriod: chargePeriodToken,
+          timeWindows: timeWindows,
+        );
+      } else {
+        await repo.updateAvailability(timeWindows: timeWindows);
+      }
       final updatedProfile = await repo.getProfile();
       state = state.copyWith(
         isLoading: false,
@@ -1839,11 +1895,28 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
       await repo.updateProfileStep({'expectedSalary': expectedSalary});
 
       debugPrint('[ONBOARDING] savePreferences: updating availability...');
-      await repo.updateAvailability(
-        engagementPreference: engagementPreference,
-        areaIds: areaIds.isNotEmpty ? areaIds : null,
-        timeWindows: resolvedWindows,
-      );
+      final chargePeriodToken = basis == null
+          ? null
+          : switch (basis) {
+              ChargeBasis.hourly => 'HOURLY',
+              ChargeBasis.daily => 'DAILY',
+              ChargeBasis.monthly => 'MONTHLY',
+              ChargeBasis.oneTime => 'ONE_TIME',
+            };
+      if (repo is AvailabilityDetailsCapable) {
+        await (repo as AvailabilityDetailsCapable).updateAvailabilityDetails(
+          engagementPreference: engagementPreference,
+          chargePeriod: chargePeriodToken,
+          areaIds: areaIds.isNotEmpty ? areaIds : null,
+          timeWindows: resolvedWindows,
+        );
+      } else {
+        await repo.updateAvailability(
+          engagementPreference: engagementPreference,
+          areaIds: areaIds.isNotEmpty ? areaIds : null,
+          timeWindows: resolvedWindows,
+        );
+      }
 
       final updatedProfile = await repo.getProfile();
 
@@ -2336,6 +2409,11 @@ class OnboardingNotifier extends Notifier<OnboardingWizardState> {
           debugPrint('[ONBOARDING] Submitting POLICE_VERIFICATION check...');
           await repo.submitCheck('POLICE_VERIFICATION');
         } catch (e) {
+          final isValidationOrRejected =
+              e is ValidationFailure || (e is Failure && e.statusCode == 422);
+          if (isValidationOrRejected) {
+            rethrow;
+          }
           debugPrint('[ONBOARDING] POLICE_VERIFICATION submitCheck note: $e');
         }
       }

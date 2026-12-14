@@ -154,7 +154,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
           );
         }
 
-        // BUG-44: Registering with an already registered mobile number displays "Worker already exists" message
+        // DEF_007: Registering with an already registered mobile number keeps
+        // the verified session and routes directly to the worker's account
+        // instead of logging out back to the sign-in screen.
         final isExistingWorker =
             !isNewUser &&
             obState.profile != null &&
@@ -164,24 +166,17 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     obState.profile!.name != 'Worker'));
 
         if (widget.isRegistration && isExistingWorker) {
-          final messenger = ScaffoldMessenger.of(context);
-          await ref.read(authStateProvider.notifier).logout();
-          if (!mounted) return;
-          messenger.showSnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               key: Key('workerAlreadyExistsSnackBar'),
               content: Text(
-                'Worker already exists with this mobile number. Please sign in to your account.',
+                'Welcome back! Signing you into your existing account.',
               ),
               backgroundColor: AppColors.info,
               behavior: SnackBarBehavior.floating,
               duration: Duration(seconds: 4),
             ),
           );
-          Navigator.of(
-            context,
-          ).pushNamedAndRemoveUntil(RouteNames.login, (route) => false);
-          return;
         }
 
         if (obState.profile == null) {

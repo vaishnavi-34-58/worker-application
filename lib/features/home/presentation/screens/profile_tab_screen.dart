@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/app/route_names.dart';
+import 'package:sevanest_worker_app/core/config/app_config.dart';
 import 'package:sevanest_worker_app/core/config/support_contact_config.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
 import 'package:sevanest_worker_app/core/constants/category_engagement_config.dart';
@@ -1111,7 +1112,7 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
                       icon: Icons.info_outline_rounded,
                       title: 'About SevaNest',
                       subtitle:
-                          'Version 1.0.0 (Build 1) • Specifications & guidelines',
+                          'Version ${AppConfig.appVersion} (Build ${AppConfig.appBuildNumber}) • Specifications & guidelines',
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(

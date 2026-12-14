@@ -859,6 +859,12 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
         await repo.submitCheck(checkType);
         _submittedChecks.add(checkType);
       } catch (submitErr) {
+        final isValidationOrRejected =
+            submitErr is ValidationFailure ||
+            (submitErr is Failure && submitErr.statusCode == 422);
+        if (isValidationOrRejected) {
+          rethrow;
+        }
         debugPrint('[KYC] submitCheck($checkType) notice: $submitErr');
       }
 
@@ -1058,6 +1064,19 @@ class _KycUploadScreenState extends ConsumerState<KycUploadScreen> {
           await repo.submitCheck('POLICE_VERIFICATION');
           _submittedChecks.add('POLICE_VERIFICATION');
         } catch (e) {
+          final isValidationOrRejected =
+              e is ValidationFailure || (e is Failure && e.statusCode == 422);
+          if (isValidationOrRejected) {
+            final friendly = _friendlyUploadError(e);
+            if (mounted) {
+              setState(() {
+                _failedChecks['POLICE_VERIFICATION'] = friendly;
+              });
+            } else {
+              _failedChecks['POLICE_VERIFICATION'] = friendly;
+            }
+            rethrow;
+          }
           debugPrint('[KYC] POLICE_VERIFICATION submitCheck note: $e');
         }
       }

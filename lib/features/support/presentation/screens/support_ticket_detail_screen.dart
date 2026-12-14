@@ -270,7 +270,9 @@ class _SupportTicketDetailScreenState
                                 color: AppColors.textMuted,
                               ),
                               Text(
-                                ticket.bookingReference!,
+                                DisplayFormatters.formatBookingReference(
+                                  ticket.bookingReference!,
+                                ),
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: AppColors.textMuted,

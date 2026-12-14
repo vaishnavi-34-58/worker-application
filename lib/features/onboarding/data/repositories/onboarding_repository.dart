@@ -77,7 +77,10 @@ abstract interface class OnboardingRepository {
 }
 
 class OnboardingRepositoryImpl
-    implements OnboardingRepository, CategoryPreferencesAvailabilityRepository {
+    implements
+        OnboardingRepository,
+        CategoryPreferencesAvailabilityRepository,
+        AvailabilityDetailsCapable {
   OnboardingRepositoryImpl({
     required this.apiClient,
     required this.draftStorage,
@@ -228,6 +231,21 @@ class OnboardingRepositoryImpl
     List<CategoryEngagementPreference>? categoryPreferences,
     List<String>? areaIds,
     List<Map<String, dynamic>>? timeWindows,
+  }) => updateAvailabilityDetails(
+    engagementPreference: engagementPreference,
+    categoryPreferences: categoryPreferences,
+    areaIds: areaIds,
+    timeWindows: timeWindows,
+  );
+
+  @override
+  Future<void> updateAvailabilityDetails({
+    String? engagementPreference,
+    List<String>? availableDays,
+    String? chargePeriod,
+    List<CategoryEngagementPreference>? categoryPreferences,
+    List<String>? areaIds,
+    List<Map<String, dynamic>>? timeWindows,
   }) async {
     final validCatPrefs =
         (categoryPreferences ?? const <CategoryEngagementPreference>[])
@@ -240,6 +258,12 @@ class OnboardingRepositoryImpl
     final body = <String, dynamic>{};
     if (engagementPreference != null) {
       body['engagementPreference'] = engagementPreference;
+    }
+    if (availableDays != null && availableDays.isNotEmpty) {
+      body['availableDays'] = availableDays;
+    }
+    if (chargePeriod != null && chargePeriod.trim().isNotEmpty) {
+      body['chargePeriod'] = chargePeriod.trim();
     }
     if (validCatPrefs.isNotEmpty) {
       body['categoryPreferences'] = CategoryEngagementPreference.serializeList(

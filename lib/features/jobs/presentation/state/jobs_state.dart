@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/core/errors/failures.dart';
+import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
 import 'package:sevanest_worker_app/features/active_work/presentation/state/work_booking_state.dart';
 import 'package:sevanest_worker_app/features/jobs/data/models/job_opportunity_model.dart';
 import 'package:sevanest_worker_app/features/jobs/data/repositories/jobs_repository_impl.dart';
@@ -40,11 +41,7 @@ class JobsState {
     return s == 'INTERVIEW_SET' ||
         s == 'INTERVIEW_TRIAL_SCHEDULED' ||
         s == 'TRIAL_SCHEDULED' ||
-        s == 'INTERVIEW_SCHEDULED' ||
-        s == 'UPCOMING' ||
-        s == 'PENDING_PAYMENT' ||
-        s == 'IN_PROGRESS' ||
-        (s == 'MATCHED' && j.hasWorkerResponded);
+        s == 'INTERVIEW_SCHEDULED';
   }
 
   bool _isHistoryBucket(JobOpportunityModel j) {
@@ -119,7 +116,11 @@ class JobsNotifier extends Notifier<JobsState> {
       if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Failed to load booking requests: $e',
+        errorMessage: PhoneNumberUtils.sanitizeErrorMessage(
+          e.toString(),
+          defaultMessage:
+              'Unable to load booking requests. Please check your connection and try again.',
+        ),
       );
     }
   }
@@ -160,7 +161,12 @@ class JobsNotifier extends Notifier<JobsState> {
       return latest;
     } catch (e) {
       if (!ref.mounted) return null;
-      final message = e is Failure ? e.message : 'Failed to accept booking: $e';
+      final message = e is Failure
+          ? PhoneNumberUtils.sanitizeErrorMessage(e.message)
+          : PhoneNumberUtils.sanitizeErrorMessage(
+              e.toString(),
+              defaultMessage: 'Unable to accept booking. Please try again.',
+            );
       state = state.copyWith(isProcessingAction: false, errorMessage: message);
       return null;
     }
@@ -186,8 +192,11 @@ class JobsNotifier extends Notifier<JobsState> {
     } catch (e) {
       if (!ref.mounted) return false;
       final message = e is Failure
-          ? e.message
-          : 'Failed to decline booking: $e';
+          ? PhoneNumberUtils.sanitizeErrorMessage(e.message)
+          : PhoneNumberUtils.sanitizeErrorMessage(
+              e.toString(),
+              defaultMessage: 'Unable to decline booking. Please try again.',
+            );
       state = state.copyWith(isProcessingAction: false, errorMessage: message);
       return false;
     }

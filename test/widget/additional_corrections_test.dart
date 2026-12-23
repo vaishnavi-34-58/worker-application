@@ -51,7 +51,11 @@ class _FakeDraftStorage implements LocalDraftStorage {
   Map<String, dynamic>? draft = {
     'step': 9,
     'timeWindows': [
-      {'start': '08:00', 'end': '12:00', 'days': ['Mon', 'Tue']},
+      {
+        'start': '08:00',
+        'end': '12:00',
+        'days': ['Mon', 'Tue'],
+      },
     ],
   };
   bool firstLaunchCompleted = true;
@@ -169,7 +173,8 @@ class _MockOnboardingRepo implements OnboardingRepository {
   ];
 
   @override
-  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async => [];
+  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async =>
+      [];
 
   @override
   Future<Map<String, dynamic>> getDraft() async => {};
@@ -182,10 +187,7 @@ class _MockOnboardingRepo implements OnboardingRepository {
 
   @override
   Future<VerificationStatusModel> getVerificationStatus() async =>
-      const VerificationStatusModel(
-        level: 'UNVERIFIED',
-        checks: [],
-      );
+      const VerificationStatusModel(level: 'UNVERIFIED', checks: []);
 
   @override
   Future<Map<String, dynamic>?> getPricingGuidance({
@@ -198,7 +200,9 @@ class _MockOnboardingRepo implements OnboardingRepository {
   Future<Map<String, dynamic>?> getServiceAreaById(String areaId) async => null;
 
   @override
-  Future<Map<String, dynamic>?> getServiceCategoryById(String categoryId) async => null;
+  Future<Map<String, dynamic>?> getServiceCategoryById(
+    String categoryId,
+  ) async => null;
 
   @override
   Future<Map<String, dynamic>?> resolveServiceArea({
@@ -214,195 +218,244 @@ class _MockOnboardingRepo implements OnboardingRepository {
   }) async => const WorkerProfileModel(name: 'Worker');
 
   @override
-  Future<void> submitProfileForVerification([Map<String, dynamic>? data]) async {}
+  Future<void> submitProfileForVerification([
+    Map<String, dynamic>? data,
+  ]) async {}
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Correction 1: Remove English language selector from Login screen', () {
-    testWidgets('Login screen has NO English language selector or language icon', (tester) async {
-      tester.view.physicalSize = const Size(800, 1400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Login screen has NO English language selector or language icon',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: LoginScreen(),
+        await tester.pumpWidget(
+          const ProviderScope(child: MaterialApp(home: LoginScreen())),
+        );
+        await tester.pumpAndSettle();
+
+        // Verify no English language selector text or icon
+        expect(find.text('English'), findsNothing);
+        expect(find.byIcon(Icons.language_rounded), findsNothing);
+
+        // Verify key Login screen components are rendered
+        expect(find.text('Welcome to SevaNest'), findsOneWidget);
+        expect(
+          find.text(
+            'Sign in or register to find and manage your work opportunities.',
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Verify no English language selector text or icon
-      expect(find.text('English'), findsNothing);
-      expect(find.byIcon(Icons.language_rounded), findsNothing);
-
-      // Verify key Login screen components are rendered
-      expect(find.text('Welcome to SevaNest'), findsOneWidget);
-      expect(find.text('Sign in or register to find and manage your work opportunities.'), findsOneWidget);
-    });
+          findsOneWidget,
+        );
+      },
+    );
   });
 
   group('Correction 2: Step 5 AddressScreen field-level validation', () {
-    testWidgets('Validates each field individually and displays specific errors under fields', (tester) async {
-      tester.view.physicalSize = const Size(800, 2000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Validates each field individually and displays specific errors under fields',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final mockRepo = _MockOnboardingRepo();
+        final mockRepo = _MockOnboardingRepo();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(mockRepo),
-          ],
-          child: const MaterialApp(
-            home: AddressScreen(),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingRepositoryProvider.overrideWithValue(mockRepo),
+            ],
+            child: const MaterialApp(home: AddressScreen()),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Verify Continue button is enabled initially (never disabled)
-      final continueButton = tester.widget<ElevatedButton>(
-        find.ancestor(of: find.text('Continue'), matching: find.byType(ElevatedButton)),
-      );
-      expect(continueButton.enabled, isTrue);
+        // Verify Continue button is enabled initially (never disabled)
+        final continueButton = tester.widget<ElevatedButton>(
+          find.ancestor(
+            of: find.text('Continue'),
+            matching: find.byType(ElevatedButton),
+          ),
+        );
+        expect(continueButton.enabled, isTrue);
 
-      // Verify generic bottom message is NOT shown
-      expect(find.text('Complete all required fields to continue.'), findsNothing);
+        // Verify generic bottom message is NOT shown
+        expect(
+          find.text('Complete all required fields to continue.'),
+          findsNothing,
+        );
 
-      // Tap Continue with empty fields to trigger validation
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
+        // Tap Continue with empty fields to trigger validation
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
 
-      // Verify field-level specific errors appear directly below each field
-      expect(find.text('Please enter flat, house no. and landmark'), findsOneWidget);
-      expect(find.text('Please enter your area or locality'), findsOneWidget);
-      expect(find.text('Please enter your city'), findsOneWidget);
-      expect(find.text('Please enter a 6-digit pincode'), findsOneWidget);
-      expect(find.text('Please enter an emergency contact name'), findsOneWidget);
-      expect(find.text('Please enter emergency contact mobile number'), findsOneWidget);
-      expect(find.text('Please choose a relationship'), findsOneWidget);
+        // Verify field-level specific errors appear directly below each field
+        expect(
+          find.text('Please enter flat, house no. and landmark'),
+          findsOneWidget,
+        );
+        expect(find.text('Please enter your area or locality'), findsOneWidget);
+        expect(find.text('Please enter your city'), findsOneWidget);
+        expect(find.text('Please enter a 6-digit pincode'), findsOneWidget);
+        expect(
+          find.text('Please enter an emergency contact name'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Please enter emergency contact mobile number'),
+          findsOneWidget,
+        );
+        expect(find.text('Please choose a relationship'), findsOneWidget);
 
-      // Generic bottom message must still NOT appear
-      expect(find.text('Complete all required fields to continue.'), findsNothing);
+        // Generic bottom message must still NOT appear
+        expect(
+          find.text('Complete all required fields to continue.'),
+          findsNothing,
+        );
 
-      // Enter address line and verify Line error is cleared in real-time
-      await tester.enterText(
-        find.widgetWithText(TextField, 'e.g. Flat 402, Green Residency, near park'),
-        'Flat 402, Green Residency',
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Please enter flat, house no. and landmark'), findsNothing);
+        // Enter address line and verify Line error is cleared in real-time
+        await tester.enterText(
+          find.widgetWithText(
+            TextField,
+            'e.g. Flat 402, Green Residency, near park',
+          ),
+          'Flat 402, Green Residency',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Please enter flat, house no. and landmark'),
+          findsNothing,
+        );
 
-      // Enter invalid pincode and verify 6-digit validation message
-      await tester.enterText(find.widgetWithText(TextField, '500034'), '123');
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Pincode must be exactly 6 digits starting with 1-9'),
-        findsOneWidget,
-      );
+        // Enter invalid pincode and verify 6-digit validation message
+        await tester.enterText(find.widgetWithText(TextField, '500034'), '123');
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Pincode must be exactly 6 digits starting with 1-9'),
+          findsOneWidget,
+        );
 
-      // Enter valid 6-digit pincode and verify error clears
-      await tester.enterText(find.widgetWithText(TextField, '123'), '560038');
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Pincode must be exactly 6 digits starting with 1-9'),
-        findsNothing,
-      );
+        // Enter valid 6-digit pincode and verify error clears
+        await tester.enterText(find.widgetWithText(TextField, '123'), '560038');
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Pincode must be exactly 6 digits starting with 1-9'),
+          findsNothing,
+        );
 
-      // Select relationship and verify relationship error clears
-      await tester.tap(find.text('Spouse'));
-      await tester.pumpAndSettle();
-      expect(find.text('Please choose a relationship'), findsNothing);
-    });
+        // Select relationship and verify relationship error clears
+        await tester.tap(find.text('Spouse'));
+        await tester.pumpAndSettle();
+        expect(find.text('Please choose a relationship'), findsNothing);
+      },
+    );
   });
 
-  group('Correction 3: Step 10 KycUploadScreen - 6 Categories & No PAN or Voter ID', () {
-    testWidgets('KycUploadScreen displays 6 compliance categories; PAN & Voter ID removed', (tester) async {
-      tester.view.physicalSize = const Size(800, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+  group(
+    'Correction 3: Step 10 KycUploadScreen - 6 Categories & No PAN or Voter ID',
+    () {
+      testWidgets(
+        'KycUploadScreen displays 6 compliance categories; PAN & Voter ID removed',
+        (tester) async {
+          tester.view.physicalSize = const Size(800, 2400);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(() => tester.view.resetPhysicalSize());
 
-      final mockRepo = _MockOnboardingRepo();
+          final mockRepo = _MockOnboardingRepo();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(mockRepo),
-          ],
-          child: const MaterialApp(
-            home: KycUploadScreen(),
-          ),
-        ),
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                onboardingRepositoryProvider.overrideWithValue(mockRepo),
+              ],
+              child: const MaterialApp(home: KycUploadScreen()),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Verify all six categories are present
+          expect(find.text('Aadhaar Identity Card'), findsOneWidget);
+          expect(find.text('Residential Address Proof'), findsOneWidget);
+          expect(
+            find.text('Police Clearance / Criminal Declaration'),
+            findsOneWidget,
+          );
+          expect(find.text('Prior Employment Reference'), findsOneWidget);
+          expect(find.text('Skill Certificate / Diploma'), findsOneWidget);
+          expect(find.text('Emergency Contact Verification'), findsOneWidget);
+
+          // Verify PAN and Voter ID are strictly NOT present
+          expect(find.text('PAN card'), findsNothing);
+          expect(find.text('Voter ID'), findsNothing);
+          expect(find.text('pan'), findsNothing);
+          expect(find.text('voter-id'), findsNothing);
+        },
       );
-      await tester.pumpAndSettle();
-
-      // Verify all six categories are present
-      expect(find.text('Aadhaar Identity Card'), findsOneWidget);
-      expect(find.text('Residential Address Proof'), findsOneWidget);
-      expect(find.text('Police Clearance / Criminal Declaration'), findsOneWidget);
-      expect(find.text('Prior Employment Reference'), findsOneWidget);
-      expect(find.text('Skill Certificate / Diploma'), findsOneWidget);
-      expect(find.text('Emergency Contact Verification'), findsOneWidget);
-
-      // Verify PAN and Voter ID are strictly NOT present
-      expect(find.text('PAN card'), findsNothing);
-      expect(find.text('Voter ID'), findsNothing);
-      expect(find.text('pan'), findsNothing);
-      expect(find.text('voter-id'), findsNothing);
-    });
-  });
+    },
+  );
 
   group('Correction 4: Back navigation reset to Login and restart routing', () {
-    test('exitRegistrationToLogin clears session tokens while preserving local draft', () async {
-      final fakeTokenStorage = _FakeTokenStorage();
-      final fakeDraftStorage = _FakeDraftStorage();
+    test(
+      'exitRegistrationToLogin clears session tokens while preserving local draft',
+      () async {
+        final fakeTokenStorage = _FakeTokenStorage();
+        final fakeDraftStorage = _FakeDraftStorage();
 
-      final container = ProviderContainer(
-        overrides: [
-          tokenStorageProvider.overrideWithValue(fakeTokenStorage),
-          draftStorageProvider.overrideWithValue(fakeDraftStorage),
-        ],
-      );
-      addTearDown(container.dispose);
+        final container = ProviderContainer(
+          overrides: [
+            tokenStorageProvider.overrideWithValue(fakeTokenStorage),
+            draftStorageProvider.overrideWithValue(fakeDraftStorage),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      // Initially user is authenticated with tokens
-      container.read(authStateProvider.notifier).state = const AuthState(
-        status: AuthStatus.authenticated,
-        session: AuthSession(
-          accessToken: 'mock_access_token',
-          refreshToken: 'mock_refresh_token',
-          workerId: 'worker_123',
-          mobile: '9876543210',
-        ),
-      );
+        // Initially user is authenticated with tokens
+        container.read(authStateProvider.notifier).state = const AuthState(
+          status: AuthStatus.authenticated,
+          session: AuthSession(
+            accessToken: 'mock_access_token',
+            refreshToken: 'mock_refresh_token',
+            workerId: 'worker_123',
+            mobile: '9876543210',
+          ),
+        );
 
-      expect(await fakeTokenStorage.getAccessToken(), isNotNull);
-      expect(await fakeDraftStorage.getOnboardingDraft(), isNotNull);
+        expect(await fakeTokenStorage.getAccessToken(), isNotNull);
+        expect(await fakeDraftStorage.getOnboardingDraft(), isNotNull);
 
-      // Backing out of Step 1 to Login calls exitRegistrationToLogin
-      await container.read(authStateProvider.notifier).exitRegistrationToLogin();
+        // Backing out of Step 1 to Login calls exitRegistrationToLogin
+        await container
+            .read(authStateProvider.notifier)
+            .exitRegistrationToLogin();
 
-      // Session tokens must be cleared
-      expect(await fakeTokenStorage.getAccessToken(), isNull);
-      expect(await fakeTokenStorage.getRefreshToken(), isNull);
-      expect(container.read(authStateProvider).status, AuthStatus.unauthenticated);
+        // Session tokens must be cleared
+        expect(await fakeTokenStorage.getAccessToken(), isNull);
+        expect(await fakeTokenStorage.getRefreshToken(), isNull);
+        expect(
+          container.read(authStateProvider).status,
+          AuthStatus.unauthenticated,
+        );
 
-      // Local draft data must NOT be erased
-      final preservedDraft = await fakeDraftStorage.getOnboardingDraft();
-      expect(preservedDraft, isNotNull);
-      expect(preservedDraft!['step'], 9);
-      expect(preservedDraft['timeWindows'], isNotNull);
+        // Local draft data must NOT be erased
+        final preservedDraft = await fakeDraftStorage.getOnboardingDraft();
+        expect(preservedDraft, isNotNull);
+        expect(preservedDraft!['step'], 9);
+        expect(preservedDraft['timeWindows'], isNotNull);
 
-      // Next app launch checkSession will find no tokens -> status is unauthenticated
-      await container.read(authStateProvider.notifier).checkSession();
-      expect(container.read(authStateProvider).status, AuthStatus.unauthenticated);
-      // Unauthenticated user lands on Login screen, NOT Step 10
-    });
+        // Next app launch checkSession will find no tokens -> status is unauthenticated
+        await container.read(authStateProvider.notifier).checkSession();
+        expect(
+          container.read(authStateProvider).status,
+          AuthStatus.unauthenticated,
+        );
+        // Unauthenticated user lands on Login screen, NOT Step 10
+      },
+    );
   });
 }

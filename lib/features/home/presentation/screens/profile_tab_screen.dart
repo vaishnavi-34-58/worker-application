@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/app/route_names.dart';
 import 'package:sevanest_worker_app/core/config/app_config.dart';
@@ -15,15 +16,15 @@ import 'package:sevanest_worker_app/features/auth/presentation/state/auth_state.
 import 'package:sevanest_worker_app/features/notifications/presentation/state/notifications_state.dart';
 import 'package:sevanest_worker_app/features/onboarding/data/models/worker_profile_model.dart';
 import 'package:sevanest_worker_app/features/onboarding/presentation/state/onboarding_state.dart';
+import 'package:sevanest_worker_app/features/profile/data/models/emergency_contact_request_model.dart';
+import 'package:sevanest_worker_app/features/profile/data/repositories/emergency_contact_request_repository.dart';
 import 'package:sevanest_worker_app/features/profile/presentation/screens/about_screen.dart';
 import 'package:sevanest_worker_app/features/profile/presentation/screens/account_deletion_screen.dart';
 import 'package:sevanest_worker_app/features/profile/presentation/screens/documents_verification_screen.dart';
 import 'package:sevanest_worker_app/features/ratings/presentation/screens/ratings_received_screen.dart';
 import 'package:sevanest_worker_app/features/ratings/presentation/state/ratings_state.dart';
 import 'package:sevanest_worker_app/features/safety/presentation/screens/safety_blocked_users_screen.dart';
-import 'package:sevanest_worker_app/features/support/data/models/support_ticket_model.dart';
 import 'package:sevanest_worker_app/features/support/data/repositories/support_repository_impl.dart';
-import 'package:sevanest_worker_app/features/support/presentation/screens/support_ticket_detail_screen.dart';
 import 'package:sevanest_worker_app/features/work_profile/data/models/work_profile_model.dart';
 import 'package:sevanest_worker_app/features/work_profile/presentation/screens/work_profile_screen.dart';
 import 'package:sevanest_worker_app/features/work_profile/presentation/state/work_profile_state.dart';
@@ -36,9 +37,6 @@ class ProfileTabScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
-  String? _pendingEmergencyContactRequest;
-  SupportTicketModel? _activeEmergencyTicket;
-
   bool _isResolvingSos = false;
 
   Future<void> _handleSosHelpPressed() async {
@@ -198,63 +196,8 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
       ref.read(ratingsStateProvider.notifier).loadRatings();
       ref.read(workBookingStateProvider.notifier).loadBookings();
       ref.read(notificationsStateProvider.notifier).refreshUnreadCount();
-      _refreshEmergencyTicketStatus();
+      ref.read(emergencyContactRequestsProvider.notifier).loadRequests();
     });
-  }
-
-  Future<void> _refreshEmergencyTicketStatus({
-    bool showFailureSnack = false,
-  }) async {
-    try {
-      final tickets = await ref.read(supportRepositoryProvider).getTickets();
-      if (!mounted) return;
-      final matching = tickets.where((t) {
-        final subj = (t.subject ?? '').toLowerCase();
-        final desc = t.description.toLowerCase();
-        return subj.contains('emergency contact') ||
-            desc.contains('request type: emergency contact update');
-      }).toList();
-      if (matching.isEmpty) return;
-      matching.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      final latest = matching.first;
-      final String? statusSummary;
-      if (latest.isRejected) {
-        statusSummary = 'Update Rejected (${latest.id})';
-      } else if (latest.isResolved) {
-        statusSummary = 'Update ${latest.displayStatus} (${latest.id})';
-      } else {
-        statusSummary =
-            'Update Pending (${latest.displayStatus} • ${latest.id})';
-      }
-      setState(() {
-        _activeEmergencyTicket = latest;
-        _pendingEmergencyContactRequest = statusSummary;
-      });
-      if (latest.isApproved || latest.isResolved && !latest.isRejected) {
-        await ref
-            .read(onboardingStateProvider.notifier)
-            .loadInitialProgress(silent: true);
-        await ref.read(workProfileStateProvider.notifier).loadData();
-      }
-    } catch (e) {
-      if (showFailureSnack && mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                PhoneNumberUtils.sanitizeErrorMessage(
-                  e.toString(),
-                  defaultMessage:
-                      'Could not refresh emergency contact status right now.',
-                ),
-              ),
-              backgroundColor: AppColors.error,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-      }
-    }
   }
 
   @override
@@ -1069,9 +1012,13 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
                     _MenuItemTile(
                       icon: Icons.contact_phone_rounded,
                       title: 'Emergency Contact & Nominee',
-                      subtitle: _pendingEmergencyContactRequest != null
-                          ? '$emergencyContactStr • $_pendingEmergencyContactRequest'
-                          : emergencyContactStr,
+                      subtitle: () {
+                        final latest = ref
+                            .watch(emergencyContactRequestsProvider)
+                            .latestRequest;
+                        if (latest == null) return emergencyContactStr;
+                        return '$emergencyContactStr • Update ${latest.displayStatus}';
+                      }(),
                       onTap: () {
                         _showEmergencyContactDialog(context);
                       },
@@ -1177,292 +1124,502 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
   }
 
   void _showEmergencyContactDialog(BuildContext context) {
-    final obState = ref.read(onboardingStateProvider);
-    final authMobile = ref.read(authStateProvider).session?.mobile;
-    final registeredMobile = authMobile ?? obState.profile?.mobile;
-    final existingName =
-        obState.profile?.emergencyContact?.name ??
-        obState.draftData['emergencyName']?.toString() ??
-        (obState.draftData['emergencyContact'] is Map
-            ? (obState.draftData['emergencyContact'] as Map)['name']?.toString()
-            : null) ??
-        '';
-    final existingMobile = PhoneNumberUtils.normalize(
-      obState.profile?.emergencyContact?.mobile ??
-          obState.draftData['emergencyMobile']?.toString() ??
-          (obState.draftData['emergencyContact'] is Map
-              ? (obState.draftData['emergencyContact'] as Map)['mobile']
-                    ?.toString()
-              : null),
-    );
-
-    final nameController = TextEditingController(text: existingName);
-    final mobileController = TextEditingController(text: existingMobile);
-    String? validationError;
-    bool isSaving = false;
-    bool showSupportFallback = false;
+    final reqState = ref.read(emergencyContactRequestsProvider);
+    if (!reqState.isLoading) {
+      Future.microtask(
+        () =>
+            ref.read(emergencyContactRequestsProvider.notifier).loadRequests(),
+      );
+    }
 
     showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Emergency Contact & Nominee'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Update your emergency contact person and mobile number directly. Use a trusted contact number other than your own registered number.',
-                  style: TextStyle(fontSize: 12.5, color: AppColors.textBody),
-                ),
-                if (_activeEmergencyTicket != null) ...[
-                  const SizedBox(height: 10),
-                  Builder(
-                    builder: (context) {
-                      final ticket = _activeEmergencyTicket!;
-                      final isRejected = ticket.isRejected;
-                      final isDone = ticket.isResolved && !isRejected;
-                      final bannerBg = isRejected
-                          ? AppColors.errorLight
-                          : (isDone
-                                ? AppColors.successLight
-                                : AppColors.warningLight);
-                      final bannerBorder = isRejected
-                          ? AppColors.error.withAlpha(90)
-                          : (isDone
-                                ? AppColors.success.withAlpha(90)
-                                : AppColors.warning.withAlpha(90));
-                      final headline = isRejected
-                          ? 'Support Request (${ticket.id}): ${ticket.displayStatus}'
-                          : (isDone
-                                ? 'Support Request (${ticket.id}): ${ticket.displayStatus}'
-                                : 'Pending Support Request (${ticket.id}): ${ticket.displayStatus}');
-                      final note = isRejected
-                          ? (ticket.resolutionNotes?.trim().isNotEmpty == true
-                                ? ticket.resolutionNotes!.trim()
-                                : 'Your request was rejected. Saved emergency contact was not modified.')
-                          : (isDone
-                                ? 'Profile synced with latest verified emergency contact.'
-                                : 'Your saved emergency contact will remain unchanged until Operations approves this request.');
-                      return Container(
-                        key: const Key('pendingEmergencyTicketBanner'),
+      builder: (ctx) => Consumer(
+        builder: (ctx, dialogRef, _) {
+          final obState = dialogRef.watch(onboardingStateProvider);
+          final ecReqState = dialogRef.watch(emergencyContactRequestsProvider);
+          final authMobile = dialogRef.read(authStateProvider).session?.mobile;
+          final registeredMobile = authMobile ?? obState.profile?.mobile;
+
+          final savedName =
+              obState.profile?.emergencyContact?.name.trim() ?? '';
+          final savedMobile = PhoneNumberUtils.normalize(
+            obState.profile?.emergencyContact?.mobile,
+          );
+          final savedRelationship =
+              obState.profile?.emergencyContact?.relationship?.trim() ?? '';
+
+          final canRequestUpdate =
+              !ecReqState.hasOpenPendingRequest && !ecReqState.isLoading;
+
+          return AlertDialog(
+            title: const Text('Emergency Contact & Nominee'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      key: const Key('savedEmergencyContactCard'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryBgTint,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.primaryAccentPill),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Saved Emergency Contact',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryDark,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          if (savedName.isEmpty && savedMobile.isEmpty)
+                            const Text(
+                              'Not specified',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textHeadline,
+                              ),
+                            )
+                          else ...[
+                            Text(
+                              savedName.isNotEmpty
+                                  ? savedName
+                                  : 'Not specified',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textHeadline,
+                              ),
+                            ),
+                            if (savedMobile.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                PhoneNumberUtils.formatIndianDisplay(
+                                  savedMobile,
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textBody,
+                                ),
+                              ),
+                            ],
+                            if (savedRelationship.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                'Relationship: $savedRelationship',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Update Requests',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textHeadline,
+                            ),
+                          ),
+                        ),
+                        TextButton.icon(
+                          key: const Key('refreshEmergencyStatusButton'),
+                          onPressed: ecReqState.isLoading
+                              ? null
+                              : () => dialogRef
+                                    .read(
+                                      emergencyContactRequestsProvider.notifier,
+                                    )
+                                    .loadRequests(),
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: const Text('Refresh'),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: const Size(0, 30),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (ecReqState.isLoading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            SizedBox(width: 10),
+                            Text(
+                              'Loading request history...',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (ecReqState.errorMessage != null)
+                      Container(
+                        key: const Key('emergencyRequestsErrorBanner'),
                         width: double.infinity,
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: bannerBg,
+                          color: AppColors.errorLight,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: bannerBorder),
+                          border: Border.all(
+                            color: AppColors.error.withAlpha(80),
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              headline,
+                              ecReqState.errorMessage!,
                               style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textHeadline,
+                                color: AppColors.error,
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              note,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: AppColors.textBody,
+                            const SizedBox(height: 6),
+                            TextButton(
+                              key: const Key(
+                                'retryEmergencyContactRequestsButton',
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Wrap(
-                              spacing: 12,
-                              children: [
-                                TextButton(
-                                  style: TextButton.styleFrom(
-                                    padding: EdgeInsets.zero,
-                                    minimumSize: const Size(0, 28),
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  onPressed: () {
-                                    final ticketId = ticket.id;
-                                    Navigator.of(ctx).pop();
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            SupportTicketDetailScreen(
-                                              ticketId: ticketId,
-                                            ),
-                                      ),
-                                    );
-                                  },
-                                  child: const Text('View Request Status'),
-                                ),
-                                TextButton(
-                                  key: const Key(
-                                    'refreshEmergencyStatusButton',
-                                  ),
-                                  style: TextButton.styleFrom(
-                                    padding: EdgeInsets.zero,
-                                    minimumSize: const Size(0, 28),
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  onPressed: () async {
-                                    await _refreshEmergencyTicketStatus(
-                                      showFailureSnack: true,
-                                    );
-                                    if (ctx.mounted) setDialogState(() {});
-                                  },
-                                  child: const Text('Refresh Status'),
-                                ),
-                              ],
+                              onPressed: () => dialogRef
+                                  .read(
+                                    emergencyContactRequestsProvider.notifier,
+                                  )
+                                  .loadRequests(),
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(0, 28),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text('Retry'),
                             ),
                           ],
                         ),
-                      );
-                    },
-                  ),
-                ],
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('emergencyNameEditField'),
-                  controller: nameController,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Contact Person Name',
-                    border: OutlineInputBorder(),
-                  ),
+                      )
+                    else if (ecReqState.requests.isEmpty)
+                      Container(
+                        key: const Key('emergencyRequestsEmptyState'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.borderLight),
+                        ),
+                        child: const Text(
+                          'No emergency contact update requests yet.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      )
+                    else ...[
+                      if (ecReqState.hasOpenPendingRequest) ...[
+                        Container(
+                          key: const Key('pendingEmergencyRequestNotice'),
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          margin: const EdgeInsets.only(bottom: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.warningLight,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: AppColors.warning.withAlpha(90),
+                            ),
+                          ),
+                          child: const Text(
+                            'An emergency contact update request is already pending review. You can submit a new request once it is processed.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.warningStrong,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                      for (final req in ecReqState.requests) ...[
+                        _EmergencyContactRequestCard(request: req),
+                        const SizedBox(height: 8),
+                      ],
+                    ],
+                  ],
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  key: const Key('emergencyMobileEditField'),
-                  controller: mobileController,
-                  keyboardType: TextInputType.phone,
-                  maxLength: 10,
-                  decoration: const InputDecoration(
-                    labelText: '10-digit Mobile Number',
-                    prefixText: '+91 ',
-                    counterText: '',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                if (validationError != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    validationError!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.error,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: isSaving ? null : () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
-            ),
-            if (showSupportFallback)
+            actions: [
               TextButton(
-                key: const Key('requestEmergencyViaSupportButton'),
-                onPressed: isSaving
-                    ? null
-                    : () {
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
+              ),
+              ElevatedButton(
+                key: const Key('requestContactUpdateButton'),
+                onPressed: canRequestUpdate
+                    ? () {
                         Navigator.of(ctx).pop();
-                        _showEmergencyContactSupportRequestDialog(
+                        _showEmergencyContactUpdateRequestFormDialog(
                           context,
-                          currentName: existingName,
-                          currentMobile: existingMobile,
-                          proposedName: nameController.text.trim(),
-                          proposedMobile: mobileController.text.trim(),
                           registeredMobile: registeredMobile,
                         );
-                      },
-                child: const Text('Request via Support'),
+                      }
+                    : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Request Contact Update'),
               ),
-            ElevatedButton(
-              key: const Key('saveEmergencyContactButton'),
-              onPressed: isSaving
-                  ? null
-                  : () async {
-                      final name = nameController.text.trim();
-                      final mobile = mobileController.text.trim();
-                      if (name.isEmpty ||
-                          !RegExp(r"^[A-Za-z .'-]+$").hasMatch(name)) {
-                        setDialogState(() {
-                          validationError =
-                              "Enter a valid contact name (letters, spaces, . ' - only).";
-                        });
-                        return;
-                      }
-                      if (!PhoneNumberUtils.isValidIndianMobile(mobile)) {
-                        setDialogState(() {
-                          validationError =
-                              'Enter a valid 10-digit Indian mobile number starting with 6-9.';
-                        });
-                        return;
-                      }
-                      if (PhoneNumberUtils.areSame(mobile, registeredMobile)) {
-                        setDialogState(() {
-                          validationError =
-                              'Emergency contact number cannot be the same as your registered mobile number.';
-                        });
-                        return;
-                      }
-                      setDialogState(() {
-                        validationError = null;
-                        isSaving = true;
-                        showSupportFallback = false;
-                      });
-                      final ok = await ref
-                          .read(onboardingStateProvider.notifier)
-                          .updateEmergencyContact(name: name, mobile: mobile);
-                      if (!ctx.mounted) return;
-                      if (ok) {
-                        Navigator.of(ctx).pop();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Emergency contact updated successfully.',
-                                ),
-                                backgroundColor: AppColors.success,
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                        }
-                      } else {
-                        setDialogState(() {
-                          isSaving = false;
-                          showSupportFallback = true;
-                          validationError =
-                              ref.read(onboardingStateProvider).errorMessage ??
-                              'Could not update emergency contact directly. You may submit a support request instead.';
-                        });
-                      }
-                    },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-              ),
-              child: isSaving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _showEmergencyContactUpdateRequestFormDialog(
+    BuildContext context, {
+    String? registeredMobile,
+  }) {
+    final nameController = TextEditingController();
+    final mobileController = TextEditingController();
+    final relationshipController = TextEditingController();
+    final reasonController = TextEditingController();
+    String? validationError;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Consumer(
+          builder: (ctx, dialogRef, _) {
+            final ecReqState = dialogRef.watch(
+              emergencyContactRequestsProvider,
+            );
+            final isSubmitting = ecReqState.isSubmitting;
+            final displayError =
+                validationError ?? ecReqState.submitErrorMessage;
+
+            return AlertDialog(
+              title: const Text('Request Contact Update'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Submit a request to update your emergency contact. Your saved contact will update once the request is approved and completed.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textBody,
                       ),
-                    )
-                  : const Text('Save Contact'),
-            ),
-          ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const Key('emergencyRequestNameField'),
+                      controller: nameController,
+                      textCapitalization: TextCapitalization.words,
+                      maxLength: 200,
+                      decoration: const InputDecoration(
+                        labelText: 'Contact Person Name',
+                        counterText: '',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      key: const Key('emergencyRequestMobileField'),
+                      controller: mobileController,
+                      keyboardType: TextInputType.phone,
+                      maxLength: 10,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(10),
+                      ],
+                      decoration: const InputDecoration(
+                        labelText: '10-digit Mobile Number',
+                        prefixText: '+91 ',
+                        counterText: '',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      key: const Key('emergencyRequestRelationshipField'),
+                      controller: relationshipController,
+                      textCapitalization: TextCapitalization.words,
+                      maxLength: 60,
+                      decoration: const InputDecoration(
+                        labelText: 'Relationship',
+                        hintText: 'e.g. Mother, Spouse, Sibling',
+                        counterText: '',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      key: const Key('emergencyRequestReasonField'),
+                      controller: reasonController,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Reason (optional)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    if (displayError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        displayError,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting
+                      ? null
+                      : () => Navigator.of(ctx).pop(),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  key: const Key('submitEmergencyContactRequestButton'),
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          final cleanName = nameController.text.trim();
+                          final cleanMobile = mobileController.text.trim();
+                          final cleanRelationship = relationshipController.text
+                              .trim();
+                          final cleanReason = reasonController.text.trim();
+
+                          if (cleanName.isEmpty ||
+                              !RegExp(r"^[A-Za-z .'-]+$").hasMatch(cleanName)) {
+                            setDialogState(() {
+                              validationError =
+                                  "Enter a valid contact name (letters, spaces, . ' - only).";
+                            });
+                            return;
+                          }
+                          if (cleanName.length > 200) {
+                            setDialogState(() {
+                              validationError =
+                                  'Contact person name must be 200 characters or fewer.';
+                            });
+                            return;
+                          }
+                          if (!PhoneNumberUtils.isValidIndianMobile(
+                            cleanMobile,
+                          )) {
+                            setDialogState(() {
+                              validationError =
+                                  'Enter a valid 10-digit Indian mobile number starting with 6-9.';
+                            });
+                            return;
+                          }
+                          if (PhoneNumberUtils.areSame(
+                            cleanMobile,
+                            registeredMobile,
+                          )) {
+                            setDialogState(() {
+                              validationError =
+                                  'Emergency contact number cannot be the same as your registered mobile number.';
+                            });
+                            return;
+                          }
+                          if (cleanRelationship.isEmpty) {
+                            setDialogState(() {
+                              validationError = 'Enter your relationship.';
+                            });
+                            return;
+                          }
+                          if (cleanRelationship.length > 60) {
+                            setDialogState(() {
+                              validationError =
+                                  'Relationship must be 60 characters or fewer.';
+                            });
+                            return;
+                          }
+
+                          setDialogState(() => validationError = null);
+                          final created = await dialogRef
+                              .read(emergencyContactRequestsProvider.notifier)
+                              .submitRequest(
+                                name: cleanName,
+                                mobile: cleanMobile,
+                                relationship: cleanRelationship,
+                                reason: cleanReason.isNotEmpty
+                                    ? cleanReason
+                                    : null,
+                              );
+                          if (!ctx.mounted) return;
+                          if (created != null) {
+                            Navigator.of(ctx).pop();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Emergency contact update request submitted.',
+                                    ),
+                                    backgroundColor: AppColors.success,
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                            }
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: isSubmitting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('Submit Request'),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -1733,198 +1890,6 @@ class _ProfileTabScreenState extends ConsumerState<ProfileTabScreen> {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  void _showEmergencyContactSupportRequestDialog(
-    BuildContext context, {
-    required String currentName,
-    required String currentMobile,
-    required String proposedName,
-    required String proposedMobile,
-    String? registeredMobile,
-  }) {
-    final nameController = TextEditingController(
-      text: proposedName.isNotEmpty ? proposedName : currentName,
-    );
-    final mobileController = TextEditingController(text: proposedMobile);
-    final reasonController = TextEditingController();
-    String? validationError;
-    bool isSubmitting = false;
-
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Emergency Contact Update Request'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Current emergency contact: ${currentName.isNotEmpty ? currentName : 'Not specified'}'
-                  '${currentMobile.isNotEmpty ? ' (${PhoneNumberUtils.formatIndianDisplay(currentMobile)})' : ''}\n'
-                  'Submit an official request to Support Operations. Your saved contact will only update after review and approval.',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textBody,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('emergencySupportNameField'),
-                  controller: nameController,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Proposed Contact Person Name',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  key: const Key('emergencySupportMobileField'),
-                  controller: mobileController,
-                  keyboardType: TextInputType.phone,
-                  maxLength: 10,
-                  decoration: const InputDecoration(
-                    labelText: 'Proposed 10-digit Mobile Number',
-                    prefixText: '+91 ',
-                    counterText: '',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  key: const Key('emergencySupportReasonField'),
-                  controller: reasonController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Reason / Verification Note (optional)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                if (validationError != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    validationError!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.error,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              key: const Key('submitEmergencySupportRequestButton'),
-              onPressed: isSubmitting
-                  ? null
-                  : () async {
-                      final cleanName = nameController.text.trim();
-                      final cleanMobile = mobileController.text.trim();
-                      if (cleanName.isEmpty ||
-                          !RegExp(r"^[A-Za-z .'-]+$").hasMatch(cleanName)) {
-                        setDialogState(() {
-                          validationError =
-                              "Enter a valid contact name (letters, spaces, . ' - only).";
-                        });
-                        return;
-                      }
-                      if (!PhoneNumberUtils.isValidIndianMobile(cleanMobile)) {
-                        setDialogState(() {
-                          validationError =
-                              'Enter a valid 10-digit Indian mobile number starting with 6-9.';
-                        });
-                        return;
-                      }
-                      if (PhoneNumberUtils.areSame(
-                        cleanMobile,
-                        registeredMobile,
-                      )) {
-                        setDialogState(() {
-                          validationError =
-                              'Emergency contact number cannot be the same as your registered mobile number.';
-                        });
-                        return;
-                      }
-                      setDialogState(() {
-                        validationError = null;
-                        isSubmitting = true;
-                      });
-                      try {
-                        final desc = <String>[
-                          'Request Type: Emergency Contact Update',
-                          if (currentName.isNotEmpty ||
-                              currentMobile.isNotEmpty)
-                            'Current Emergency Contact: $currentName (${PhoneNumberUtils.formatIndianDisplay(currentMobile)})',
-                          'Proposed Emergency Contact: $cleanName (${PhoneNumberUtils.formatIndianDisplay(cleanMobile)})',
-                          if (reasonController.text.trim().isNotEmpty)
-                            'Reason: ${reasonController.text.trim()}',
-                        ].join('\n');
-                        final ticket = await ref
-                            .read(supportRepositoryProvider)
-                            .createTicket(
-                              category: 'OTHER',
-                              subject: 'Emergency Contact Update Request',
-                              description: desc,
-                            );
-                        if (ctx.mounted) Navigator.of(ctx).pop();
-                        if (mounted) {
-                          setState(() {
-                            _activeEmergencyTicket = ticket;
-                            _pendingEmergencyContactRequest =
-                                'Update Pending (${ticket.displayStatus} • ${ticket.id})';
-                          });
-                        }
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Emergency contact update request submitted (Ticket ${ticket.id}). Awaiting staff review.',
-                                ),
-                                backgroundColor: AppColors.tealInk,
-                              ),
-                            );
-                        }
-                      } catch (e) {
-                        setDialogState(() {
-                          isSubmitting = false;
-                          validationError = PhoneNumberUtils.sanitizeErrorMessage(
-                            e.toString(),
-                            defaultMessage:
-                                'Could not submit emergency contact update request. Please try again.',
-                          );
-                        });
-                      }
-                    },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.tealInk,
-                foregroundColor: Colors.white,
-              ),
-              child: isSubmitting
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('Submit Request'),
-            ),
-          ],
         ),
       ),
     );
@@ -2303,6 +2268,133 @@ class _PersonalDetailRow extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmergencyContactRequestCard extends StatelessWidget {
+  const _EmergencyContactRequestCard({required this.request});
+
+  final EmergencyContactRequestModel request;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (request.status) {
+      EmergencyContactRequestStatus.submitted => (
+        AppColors.infoLight,
+        AppColors.info,
+      ),
+      EmergencyContactRequestStatus.inReview => (
+        AppColors.warningLight,
+        AppColors.warningStrong,
+      ),
+      EmergencyContactRequestStatus.approved => (
+        AppColors.primaryBgTint,
+        AppColors.primaryDark,
+      ),
+      EmergencyContactRequestStatus.completed => (
+        AppColors.successLight,
+        AppColors.successStrong,
+      ),
+      EmergencyContactRequestStatus.rejected => (
+        AppColors.errorLight,
+        AppColors.error,
+      ),
+      EmergencyContactRequestStatus.unknown => (
+        AppColors.background,
+        AppColors.textSecondary,
+      ),
+    };
+
+    return Container(
+      key: Key('emergencyRequestCard_${request.id}'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.borderLight),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  request.name.isNotEmpty ? request.name : 'Contact Update',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textHeadline,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  request.displayStatus,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: fg,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (request.mobile.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              PhoneNumberUtils.formatIndianDisplay(request.mobile),
+              style: const TextStyle(fontSize: 12.5, color: AppColors.textBody),
+            ),
+          ],
+          if (request.relationship != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              'Relationship: ${request.relationship}',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          if (request.reason != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Reason: ${request.reason}',
+              style: const TextStyle(fontSize: 11.5, color: AppColors.textBody),
+            ),
+          ],
+          if (request.adminRemarks != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Admin remarks: ${request.adminRemarks}',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppColors.textBody,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+          if (request.rejectionReason != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Rejection reason: ${request.rejectionReason}',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppColors.error,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
         ],
       ),
     );

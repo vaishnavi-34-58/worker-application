@@ -46,12 +46,16 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
   void _handleGoToReview(double available) {
     final val = double.tryParse(_amountController.text.trim()) ?? 0.0;
     if (val < 100.0) {
-      setState(() => _error = 'Minimum withdrawal amount is ₹100.00 (10,000 paise)');
+      setState(
+        () => _error = 'Minimum withdrawal amount is ₹100.00 (10,000 paise)',
+      );
       return;
     }
     if (val > available) {
-      setState(() => _error =
-          'Amount exceeds available balance (₹${available.toStringAsFixed(2)})');
+      setState(
+        () => _error =
+            'Amount exceeds available balance (₹${available.toStringAsFixed(2)})',
+      );
       return;
     }
 
@@ -88,7 +92,9 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
     final uniqueKey =
         'req-wd-${DateTime.now().millisecondsSinceEpoch}-${bankId.length > 8 ? bankId.substring(0, 8) : bankId}';
 
-    final result = await ref.read(walletStateProvider.notifier).requestWithdrawal(
+    final result = await ref
+        .read(walletStateProvider.notifier)
+        .requestWithdrawal(
           amountMinor: amountMinor,
           bankAccountId: bankId,
           idempotencyKey: uniqueKey,
@@ -142,8 +148,8 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
           _step == 'review'
               ? 'Review Withdrawal'
               : (_step == 'success'
-                  ? 'Withdrawal Submitted'
-                  : 'Withdraw Funds'),
+                    ? 'Withdrawal Submitted'
+                    : 'Withdraw Funds'),
           style: const TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.bold,
@@ -178,7 +184,17 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
     final primaryBank = wallet.primaryBankAccount;
     final selectedBank = bankAccounts.firstWhere(
       (a) => a.id == (_selectedBankAccountId ?? primaryBank?.id),
-      orElse: () => primaryBank ?? (bankAccounts.isNotEmpty ? bankAccounts.first : const WorkerBankAccountModel(id: '', accountHolderName: '', bankName: '', accountNumberMasked: '', ifscCode: '')),
+      orElse: () =>
+          primaryBank ??
+          (bankAccounts.isNotEmpty
+              ? bankAccounts.first
+              : const WorkerBankAccountModel(
+                  id: '',
+                  accountHolderName: '',
+                  bankName: '',
+                  accountNumberMasked: '',
+                  ifscCode: '',
+                )),
     );
 
     return Column(
@@ -234,14 +250,19 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.error_outline,
-                    color: Color(0xFFDC2626), size: 18),
+                const Icon(
+                  Icons.error_outline,
+                  color: Color(0xFFDC2626),
+                  size: 18,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     _error!,
                     style: const TextStyle(
-                        fontSize: 12.5, color: Color(0xFFB91C1C)),
+                      fontSize: 12.5,
+                      color: Color(0xFFB91C1C),
+                    ),
                   ),
                 ),
               ],
@@ -281,8 +302,10 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
             hintStyle: const TextStyle(color: Color(0xFFCBD5E1)),
             filled: true,
             fillColor: Colors.white,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
@@ -293,7 +316,10 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: Color(0xFF0F766E), width: 1.5),
+              borderSide: const BorderSide(
+                color: Color(0xFF0F766E),
+                width: 1.5,
+              ),
             ),
           ),
         ),
@@ -313,8 +339,11 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
             _buildQuickChip(500, available),
             _buildQuickChip(1000, available),
             _buildQuickChip(2000, available),
-            _buildQuickChip(available.toInt().toDouble(), available,
-                label: 'All (₹${available.toInt()})'),
+            _buildQuickChip(
+              available.toInt().toDouble(),
+              available,
+              label: 'All (₹${available.toInt()})',
+            ),
           ],
         ),
 
@@ -342,13 +371,18 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
             ),
             child: Column(
               children: [
-                const Icon(Icons.account_balance_outlined,
-                    size: 36, color: Color(0xFF94A3B8)),
+                const Icon(
+                  Icons.account_balance_outlined,
+                  size: 36,
+                  color: Color(0xFF94A3B8),
+                ),
                 const SizedBox(height: 8),
                 const Text(
                   'No Bank Account Linked',
                   style: TextStyle(
-                      fontWeight: FontWeight.bold, color: Color(0xFF1B3354)),
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1B3354),
+                  ),
                 ),
                 const SizedBox(height: 4),
                 const Text(
@@ -380,7 +414,10 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
                   onTap: () => setState(() => _selectedBankAccountId = acc.id),
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 4,
+                    ),
                     child: Row(
                       children: [
                         Icon(
@@ -411,7 +448,9 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
                                     const SizedBox(width: 6),
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 6, vertical: 1),
+                                        horizontal: 6,
+                                        vertical: 1,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: const Color(0xFFDCFCE7),
                                         borderRadius: BorderRadius.circular(4),
@@ -484,8 +523,9 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
         fontWeight: FontWeight.bold,
         color: isAvailable ? const Color(0xFF1B3354) : const Color(0xFF94A3B8),
       ),
-      backgroundColor:
-          isAvailable ? const Color(0xFFF1F5F9) : const Color(0xFFF8FAFC),
+      backgroundColor: isAvailable
+          ? const Color(0xFFF1F5F9)
+          : const Color(0xFFF8FAFC),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
         side: BorderSide(
@@ -494,9 +534,7 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
               : const Color(0xFFE2E8F0),
         ),
       ),
-      onPressed: isAvailable
-          ? () => _handleQuickChip(amount, available)
-          : null,
+      onPressed: isAvailable ? () => _handleQuickChip(amount, available) : null,
     );
   }
 
@@ -506,7 +544,17 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
     final primaryBank = wallet.primaryBankAccount;
     final selectedBank = bankAccounts.firstWhere(
       (a) => a.id == (_selectedBankAccountId ?? primaryBank?.id),
-      orElse: () => primaryBank ?? (bankAccounts.isNotEmpty ? bankAccounts.first : const WorkerBankAccountModel(id: '', accountHolderName: '', bankName: '', accountNumberMasked: '', ifscCode: '')),
+      orElse: () =>
+          primaryBank ??
+          (bankAccounts.isNotEmpty
+              ? bankAccounts.first
+              : const WorkerBankAccountModel(
+                  id: '',
+                  accountHolderName: '',
+                  bankName: '',
+                  accountNumberMasked: '',
+                  ifscCode: '',
+                )),
     );
 
     return Column(
@@ -542,13 +590,19 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
               const SizedBox(height: 10),
               _buildReviewRow('Account Holder', selectedBank.accountHolderName),
               const SizedBox(height: 10),
-              _buildReviewRow('Account Number', selectedBank.accountNumberMasked),
+              _buildReviewRow(
+                'Account Number',
+                selectedBank.accountNumberMasked,
+              ),
               const SizedBox(height: 10),
               _buildReviewRow('IFSC Code', selectedBank.ifscCode),
               const SizedBox(height: 10),
               _buildReviewRow('Transfer Fee', '₹0.00 (Free)'),
               const SizedBox(height: 10),
-              _buildReviewRow('Estimated Processing', 'Within 24 business hours'),
+              _buildReviewRow(
+                'Estimated Processing',
+                'Within 24 business hours',
+              ),
             ],
           ),
         ),
@@ -702,7 +756,11 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
           child: Text(
             'Your withdrawal request has been submitted and funds have been reserved. The payout is now processing with the bank.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: Color(0xFF64748B), height: 1.4),
+            style: TextStyle(
+              fontSize: 13,
+              color: Color(0xFF64748B),
+              height: 1.4,
+            ),
           ),
         ),
         const SizedBox(height: 24),
@@ -717,10 +775,14 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
           child: Column(
             children: [
               _buildReviewRow(
-                  'Amount', '₹${payout?.amountRupees.toStringAsFixed(2) ?? '0.00'}'),
+                'Amount',
+                '₹${payout?.amountRupees.toStringAsFixed(2) ?? '0.00'}',
+              ),
               const SizedBox(height: 10),
-              _buildReviewRow('Reference ID',
-                  '#${payout?.id.length != null && payout!.id.length > 8 ? payout.id.substring(0, 8) : (payout?.id ?? '')}'),
+              _buildReviewRow(
+                'Reference ID',
+                '#${payout?.id.length != null && payout!.id.length > 8 ? payout.id.substring(0, 8) : (payout?.id ?? '')}',
+              ),
               const SizedBox(height: 10),
               _buildReviewRow('Account', payout?.bankAccountMasked ?? ''),
               const SizedBox(height: 10),
@@ -750,7 +812,9 @@ class _WithdrawalFlowScreenState extends ConsumerState<WithdrawalFlowScreen> {
         const SizedBox(height: 10),
         TextButton(
           onPressed: () {
-            Navigator.of(context).pushReplacementNamed(RouteNames.walletPayouts);
+            Navigator.of(
+              context,
+            ).pushReplacementNamed(RouteNames.walletPayouts);
           },
           child: const Text('View All Payouts →'),
         ),

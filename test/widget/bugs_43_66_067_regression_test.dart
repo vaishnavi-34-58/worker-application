@@ -17,6 +17,7 @@ import 'package:sevanest_worker_app/core/utils/document_validation_utils.dart';
 import 'package:sevanest_worker_app/features/onboarding/presentation/screens/kyc_success_screen.dart';
 import 'package:sevanest_worker_app/features/onboarding/presentation/screens/kyc_upload_screen.dart';
 import 'package:sevanest_worker_app/features/onboarding/presentation/state/onboarding_state.dart';
+import 'package:sevanest_worker_app/features/verification/data/models/verification_status_model.dart';
 import 'package:sevanest_worker_app/features/verification/presentation/screens/resubmit_document_screen.dart';
 import 'package:sevanest_worker_app/features/verification/presentation/screens/verification_status_screen.dart';
 
@@ -619,6 +620,33 @@ void main() {
         expect(uploadUrlRequests, 1);
       },
     );
+
+    test(
+      'DocumentViewModel parses backend sha256/contentHash/checksum digests for cross-session validation',
+      () {
+        final fromSha = DocumentViewModel.fromJson({
+          'id': 'doc_1',
+          'status': 'UPLOADED',
+          'sha256': 'abc123digest',
+        });
+        expect(fromSha.contentDigest, 'abc123digest');
+        expect(fromSha.toJson()['contentDigest'], 'abc123digest');
+
+        final fromContentHash = DocumentViewModel.fromJson({
+          'id': 'doc_2',
+          'status': 'UPLOADED',
+          'contentHash': '  def456digest  ',
+        });
+        expect(fromContentHash.contentDigest, 'def456digest');
+
+        final fromEmpty = DocumentViewModel.fromJson({
+          'id': 'doc_3',
+          'status': 'UPLOADED',
+          'checksum': '   ',
+        });
+        expect(fromEmpty.contentDigest, isNull);
+      },
+    );
   });
 
   group('BUG-067: Role-based Driving Licence visibility & submission gating', () {
@@ -883,6 +911,40 @@ void main() {
         );
 
         expect(find.text('Driving Licence'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '7. House Maid only hides Driving Licence, and subsequently selecting Driver makes Driving Licence visible',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        late ProviderContainer container;
+        await mountStep10(
+          tester,
+          draftStorage: _MemDraftStorage({
+            'roles': ['House Maid'],
+            'roleCategoryIds': ['house-maid'],
+          }),
+          client: buildClient(),
+          onContainer: (c) => container = c,
+        );
+
+        expect(find.text('Driving Licence'), findsNothing);
+
+        final ok = await container
+            .read(onboardingStateProvider.notifier)
+            .saveServiceRoles(
+              roleCategoryIds: ['house-maid', 'driver'],
+              roleNames: ['House Maid', 'Driver'],
+            );
+        expect(ok, isTrue);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Driving Licence'), findsOneWidget);
+        expect(find.text('Mandatory for Driver Role'), findsOneWidget);
       },
     );
   });

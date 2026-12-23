@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sevanest_worker_app/features/active_work/data/models/work_booking_model.dart';
+import 'package:sevanest_worker_app/features/active_work/domain/repositories/work_booking_repository.dart';
+import 'package:sevanest_worker_app/features/active_work/presentation/state/work_booking_state.dart';
 import 'package:sevanest_worker_app/features/attendance/data/models/attendance_model.dart';
 import 'package:sevanest_worker_app/features/attendance/data/models/attendance_summary_model.dart';
 import 'package:sevanest_worker_app/features/attendance/domain/repositories/attendance_repository.dart';
@@ -13,7 +16,9 @@ class MockAttendanceRepositoryForWidget implements AttendanceRepository {
   bool shouldFailCheckOut = false;
 
   @override
-  Future<List<AttendanceRecordModel>> getAttendanceHistory(String bookingId) async {
+  Future<List<AttendanceRecordModel>> getAttendanceHistory(
+    String bookingId,
+  ) async {
     return List.unmodifiable(history);
   }
 
@@ -27,8 +32,7 @@ class MockAttendanceRepositoryForWidget implements AttendanceRepository {
   Future<AttendanceSummaryModel?> getAttendanceSummary(
     String bookingId, {
     String? month,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<AttendanceRecordModel?> checkIn(String bookingId) async {
@@ -54,7 +58,9 @@ class MockAttendanceRepositoryForWidget implements AttendanceRepository {
   @override
   Future<AttendanceRecordModel?> checkOut(String bookingId) async {
     if (shouldFailCheckOut) throw Exception('Check-out error');
-    final checkInTime = history.isNotEmpty ? history.first.checkInAt : DateTime.now().subtract(const Duration(hours: 4));
+    final checkInTime = history.isNotEmpty
+        ? history.first.checkInAt
+        : DateTime.now().subtract(const Duration(hours: 4));
     final rec = AttendanceRecordModel(
       id: 'att_checkout_1',
       bookingId: bookingId,
@@ -75,11 +81,59 @@ class MockAttendanceRepositoryForWidget implements AttendanceRepository {
   }
 }
 
+class _StubWorkBookingRepoForWidget implements WorkBookingRepository {
+  static const _booking = WorkBookingModel(
+    id: 'bk-7821',
+    referenceId: '#BK-7821',
+    title: 'All-Round Cook',
+    customerName: 'Sita Devi',
+    area: 'Madhapur, Hyderabad',
+    scheduleTime: '08:00 AM – 12:00 PM',
+    dateDescription: 'Active Assignment',
+    monthlyRetainer: 500,
+    status: 'ACTIVE',
+  );
+
+  @override
+  Future<WorkBookingModel?> getBookingById(String id) async => _booking;
+
+  @override
+  Future<List<WorkBookingModel>> getBookings() async => const [_booking];
+
+  @override
+  Future<bool> checkIn(String bookingId) async => true;
+
+  @override
+  Future<bool> checkOut(String bookingId) async => true;
+
+  @override
+  Future<WorkBookingModel> cancelBooking(
+    String bookingId, {
+    required String reason,
+  }) async => _booking;
+
+  @override
+  Future<WorkBookingModel> completeBooking(String bookingId) async => _booking;
+
+  @override
+  Future<WorkBookingModel> proposeSlot(
+    String bookingId, {
+    required String proposedAt,
+    String? note,
+  }) async => _booking;
+
+  @override
+  void clearCache() {}
+}
+
 void main() {
   Widget createTestWidget(MockAttendanceRepositoryForWidget mockRepo) {
     return ProviderScope(
       overrides: [
         attendanceRepositoryProvider.overrideWithValue(mockRepo),
+        workBookingRepositoryProvider.overrideWithValue(
+          _StubWorkBookingRepoForWidget(),
+        ),
       ],
       child: const MaterialApp(
         home: AttendanceStatusScreen(
@@ -94,7 +148,9 @@ void main() {
     );
   }
 
-  testWidgets('State 1: Renders Check-In CTA and Map when not checked in', (tester) async {
+  testWidgets('State 1: Renders Check-In CTA and Map when not checked in', (
+    tester,
+  ) async {
     final mockRepo = MockAttendanceRepositoryForWidget();
 
     await tester.pumpWidget(createTestWidget(mockRepo));
@@ -110,113 +166,125 @@ void main() {
     expect(find.text('Attendance Status'), findsOneWidget);
   });
 
-  testWidgets('State 2: Renders Shift In Progress and Check-Out CTA when checked in', (tester) async {
-    final mockRepo = MockAttendanceRepositoryForWidget();
-    mockRepo.history = [
-      AttendanceRecordModel(
-        id: 'att_active',
-        bookingId: 'bk-7821',
-        bookingReference: '#BK-7821',
-        date: DateTime.now(),
-        status: 'PRESENT',
-        checkInAt: DateTime.now().subtract(const Duration(minutes: 30)),
-        idempotencyKey: 'idem_active',
-      ),
-    ];
+  testWidgets(
+    'State 2: Renders Shift In Progress and Check-Out CTA when checked in',
+    (tester) async {
+      final mockRepo = MockAttendanceRepositoryForWidget();
+      mockRepo.history = [
+        AttendanceRecordModel(
+          id: 'att_active',
+          bookingId: 'bk-7821',
+          bookingReference: '#BK-7821',
+          date: DateTime.now(),
+          status: 'PRESENT',
+          checkInAt: DateTime.now().subtract(const Duration(minutes: 30)),
+          idempotencyKey: 'idem_active',
+        ),
+      ];
 
-    await tester.pumpWidget(createTestWidget(mockRepo));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(createTestWidget(mockRepo));
+      await tester.pumpAndSettle();
 
-    // Shift in progress banner is visible
-    expect(find.text('SHIFT IN PROGRESS'), findsOneWidget);
-    // Check-Out CTA is visible
-    expect(find.text('Complete Shift & Check Out'), findsOneWidget);
-    // Check-In button is NOT visible
-    expect(find.text('Verify Location & Check-In'), findsNothing);
-  });
+      // Shift in progress banner is visible
+      expect(find.text('SHIFT IN PROGRESS'), findsOneWidget);
+      // Check-Out CTA is visible
+      expect(find.text('Complete Shift & Check Out'), findsOneWidget);
+      // Check-In button is NOT visible
+      expect(find.text('Verify Location & Check-In'), findsNothing);
+    },
+  );
 
-  testWidgets('State 3: Renders Shift Completed summary and disabled button when checked out', (tester) async {
-    final mockRepo = MockAttendanceRepositoryForWidget();
-    mockRepo.history = [
-      AttendanceRecordModel(
-        id: 'att_done',
-        bookingId: 'bk-7821',
-        bookingReference: '#BK-7821',
-        date: DateTime.now(),
-        status: 'PRESENT',
-        checkInAt: DateTime.now().subtract(const Duration(hours: 4)),
-        checkOutAt: DateTime.now(),
-        idempotencyKey: 'idem_done',
-      ),
-    ];
+  testWidgets(
+    'State 3: Renders Shift Completed summary and disabled button when checked out',
+    (tester) async {
+      final mockRepo = MockAttendanceRepositoryForWidget();
+      mockRepo.history = [
+        AttendanceRecordModel(
+          id: 'att_done',
+          bookingId: 'bk-7821',
+          bookingReference: '#BK-7821',
+          date: DateTime.now(),
+          status: 'PRESENT',
+          checkInAt: DateTime.now().subtract(const Duration(hours: 4)),
+          checkOutAt: DateTime.now(),
+          idempotencyKey: 'idem_done',
+        ),
+      ];
 
-    await tester.pumpWidget(createTestWidget(mockRepo));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(createTestWidget(mockRepo));
+      await tester.pumpAndSettle();
 
-    // Completed banner is visible
-    expect(find.text('SHIFT COMPLETED TODAY'), findsOneWidget);
-    // Disabled completion button is visible
-    expect(find.text('Shift Attendance Completed for Today'), findsOneWidget);
-    // Check-in and check-out headers
-    expect(find.text('Check-In'), findsOneWidget);
-    expect(find.text('Check-Out'), findsOneWidget);
-    // Live in-progress or check-in buttons are NOT visible
-    expect(find.text('Complete Shift & Check Out'), findsNothing);
-    expect(find.text('Verify Location & Check-In'), findsNothing);
-  });
+      // Completed banner is visible
+      expect(find.text('SHIFT COMPLETED TODAY'), findsOneWidget);
+      // Disabled completion button is visible
+      expect(find.text('Shift Attendance Completed for Today'), findsOneWidget);
+      // Check-in and check-out headers
+      expect(find.text('Check-In'), findsOneWidget);
+      expect(find.text('Check-Out'), findsOneWidget);
+      // Live in-progress or check-in buttons are NOT visible
+      expect(find.text('Complete Shift & Check Out'), findsNothing);
+      expect(find.text('Verify Location & Check-In'), findsNothing);
+    },
+  );
 
-  testWidgets('Workflow: Tapping Check-In invokes backend check-in and transitions to in-progress', (tester) async {
-    tester.view.physicalSize = const Size(800, 1200);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+  testWidgets(
+    'Workflow: Tapping Check-In invokes backend check-in and transitions to in-progress',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    final mockRepo = MockAttendanceRepositoryForWidget();
+      final mockRepo = MockAttendanceRepositoryForWidget();
 
-    await tester.pumpWidget(createTestWidget(mockRepo));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(createTestWidget(mockRepo));
+      await tester.pumpAndSettle();
 
-    final checkInButton = find.text('Verify Location & Check-In');
-    expect(checkInButton, findsOneWidget);
+      final checkInButton = find.text('Verify Location & Check-In');
+      expect(checkInButton, findsOneWidget);
 
-    await tester.ensureVisible(checkInButton);
-    await tester.tap(checkInButton);
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(checkInButton);
+      await tester.tap(checkInButton);
+      await tester.pumpAndSettle();
 
-    // Transitions to in-progress
-    expect(find.text('SHIFT IN PROGRESS'), findsOneWidget);
-    expect(find.text('Complete Shift & Check Out'), findsOneWidget);
-    expect(find.byType(SnackBar), findsOneWidget);
-  });
+      // Transitions to in-progress
+      expect(find.text('SHIFT IN PROGRESS'), findsOneWidget);
+      expect(find.text('Complete Shift & Check Out'), findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
+    },
+  );
 
-  testWidgets('Workflow: Tapping Complete Shift invokes backend check-out and transitions to completed', (tester) async {
-    final mockRepo = MockAttendanceRepositoryForWidget();
-    mockRepo.history = [
-      AttendanceRecordModel(
-        id: 'att_active',
-        bookingId: 'bk-7821',
-        bookingReference: '#BK-7821',
-        date: DateTime.now(),
-        status: 'PRESENT',
-        checkInAt: DateTime.now().subtract(const Duration(hours: 1)),
-        idempotencyKey: 'idem_active',
-      ),
-    ];
+  testWidgets(
+    'Workflow: Tapping Complete Shift invokes backend check-out and transitions to completed',
+    (tester) async {
+      final mockRepo = MockAttendanceRepositoryForWidget();
+      mockRepo.history = [
+        AttendanceRecordModel(
+          id: 'att_active',
+          bookingId: 'bk-7821',
+          bookingReference: '#BK-7821',
+          date: DateTime.now(),
+          status: 'PRESENT',
+          checkInAt: DateTime.now().subtract(const Duration(hours: 1)),
+          idempotencyKey: 'idem_active',
+        ),
+      ];
 
-    await tester.pumpWidget(createTestWidget(mockRepo));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(createTestWidget(mockRepo));
+      await tester.pumpAndSettle();
 
-    final checkOutButton = find.text('Complete Shift & Check Out');
-    expect(checkOutButton, findsOneWidget);
+      final checkOutButton = find.text('Complete Shift & Check Out');
+      expect(checkOutButton, findsOneWidget);
 
-    await tester.tap(checkOutButton);
-    await tester.pumpAndSettle();
+      await tester.tap(checkOutButton);
+      await tester.pumpAndSettle();
 
-    // Transitions to completed
-    expect(find.text('SHIFT COMPLETED TODAY'), findsOneWidget);
-    expect(find.text('Shift Attendance Completed for Today'), findsOneWidget);
-    expect(find.byType(SnackBar), findsOneWidget);
-  });
+      // Transitions to completed
+      expect(find.text('SHIFT COMPLETED TODAY'), findsOneWidget);
+      expect(find.text('Shift Attendance Completed for Today'), findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
+    },
+  );
 }

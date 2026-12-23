@@ -96,7 +96,14 @@ class _SafetyBlockedUsersScreenState
                     color: AppColors.error,
                   ),
                   const SizedBox(height: 12),
-                  Text('Failed to load safety blocks: $err'),
+                  Text(
+                    PhoneNumberUtils.sanitizeErrorMessage(
+                      err.toString(),
+                      defaultMessage:
+                          'Unable to load safety settings. Please try again.',
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => ref.refresh(blockedUsersProvider),

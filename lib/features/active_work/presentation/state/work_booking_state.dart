@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/core/config/core_providers.dart';
+import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
 import 'package:sevanest_worker_app/features/active_work/data/models/work_booking_model.dart';
 import 'package:sevanest_worker_app/features/active_work/data/repositories/work_booking_repository_impl.dart';
 import 'package:sevanest_worker_app/features/active_work/domain/repositories/work_booking_repository.dart';
@@ -108,7 +109,10 @@ class WorkBookingNotifier extends Notifier<WorkBookingState> {
       if (!ref.mounted) return false;
       state = state.copyWith(
         isCheckingIn: false,
-        actionError: 'Check-in failed. Please retry: $e',
+        actionError: PhoneNumberUtils.sanitizeErrorMessage(
+          e.toString(),
+          defaultMessage: 'Check-in failed. Please try again.',
+        ),
       );
     }
     if (!ref.mounted) return false;
@@ -138,7 +142,10 @@ class WorkBookingNotifier extends Notifier<WorkBookingState> {
       if (!ref.mounted) return false;
       state = state.copyWith(
         isProcessingAction: false,
-        actionError: 'Check-out failed: $e',
+        actionError: PhoneNumberUtils.sanitizeErrorMessage(
+          e.toString(),
+          defaultMessage: 'Check-out failed. Please try again.',
+        ),
       );
     }
     if (!ref.mounted) return false;
@@ -166,7 +173,10 @@ class WorkBookingNotifier extends Notifier<WorkBookingState> {
     } catch (e) {
       state = state.copyWith(
         isProcessingAction: false,
-        actionError: 'Failed to complete booking: $e',
+        actionError: PhoneNumberUtils.sanitizeErrorMessage(
+          e.toString(),
+          defaultMessage: 'Unable to complete booking. Please try again.',
+        ),
       );
       return false;
     }
@@ -201,7 +211,10 @@ class WorkBookingNotifier extends Notifier<WorkBookingState> {
     } catch (e) {
       state = state.copyWith(
         isProcessingAction: false,
-        actionError: 'Failed to cancel booking: $e',
+        actionError: PhoneNumberUtils.sanitizeErrorMessage(
+          e.toString(),
+          defaultMessage: 'Unable to cancel booking. Please try again.',
+        ),
       );
       return false;
     }
@@ -233,7 +246,10 @@ class WorkBookingNotifier extends Notifier<WorkBookingState> {
     } catch (e) {
       state = state.copyWith(
         isProcessingAction: false,
-        actionError: 'Failed to propose schedule slot: $e',
+        actionError: PhoneNumberUtils.sanitizeErrorMessage(
+          e.toString(),
+          defaultMessage: 'Unable to propose schedule slot. Please try again.',
+        ),
       );
       return false;
     }

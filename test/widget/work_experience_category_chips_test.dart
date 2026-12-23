@@ -53,8 +53,7 @@ class _TestOnboardingRepository implements OnboardingRepository {
   Future<Map<String, dynamic>?> resolveServiceArea({
     required double latitude,
     required double longitude,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async =>
@@ -85,9 +84,7 @@ Future<Widget> _buildScreen(
   _TestOnboardingRepository repo,
 ) async {
   final container = ProviderContainer(
-    overrides: [
-      onboardingRepositoryProvider.overrideWithValue(repo),
-    ],
+    overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
   );
   addTearDown(container.dispose);
   await container.read(onboardingStateProvider.notifier).loadInitialProgress();
@@ -97,7 +94,8 @@ Future<Widget> _buildScreen(
     child: MaterialApp(
       theme: AppTheme.light,
       routes: {
-        RouteNames.workProfile: (_) => const Scaffold(body: Text('Work Profile')),
+        RouteNames.workProfile: (_) =>
+            const Scaffold(body: Text('Work Profile')),
         RouteNames.workPreferences: (_) =>
             const Scaffold(body: Text('Work Preferences')),
       },
@@ -126,10 +124,12 @@ void main() {
         await tester.pumpWidget(await _buildScreen(tester, repo));
         await tester.pumpAndSettle();
 
-        final maidChipFinder =
-            find.byKey(const ValueKey('experienceRoleChip_House Maid'));
-        final babysitterChipFinder =
-            find.byKey(const ValueKey('experienceRoleChip_Babysitter'));
+        final maidChipFinder = find.byKey(
+          const ValueKey('experienceRoleChip_House Maid'),
+        );
+        final babysitterChipFinder = find.byKey(
+          const ValueKey('experienceRoleChip_Babysitter'),
+        );
 
         expect(maidChipFinder, findsOneWidget);
         expect(babysitterChipFinder, findsOneWidget);
@@ -225,7 +225,10 @@ void main() {
         await tester.tap(find.byKey(const Key('onboardingHeaderBackButton')));
         await tester.pumpAndSettle();
 
-        expect(repo.draft?['roleExperiences'], {'House Maid': 2, 'Babysitter': 4});
+        expect(repo.draft?['roleExperiences'], {
+          'House Maid': 2,
+          'Babysitter': 4,
+        });
         expect(repo.draft?['languages'], contains('hi'));
         expect(find.text('Work Profile'), findsOneWidget);
 

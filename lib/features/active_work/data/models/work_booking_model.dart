@@ -132,19 +132,37 @@ class WorkBookingModel {
         (json['monthlyRetainer'] != null ? ChargeBasis.monthly.apiValue : null);
 
     String scheduleTime = 'Regular Shift';
-    if (json['scheduleTime'] != null) {
-      scheduleTime = json['scheduleTime'].toString();
-    } else if (json['availableFrom'] != null && json['availableTo'] != null) {
-      scheduleTime = '${json['availableFrom']} – ${json['availableTo']}';
+    if (json['scheduleTime'] != null &&
+        json['scheduleTime'].toString().trim().isNotEmpty) {
+      scheduleTime = json['scheduleTime'].toString().trim();
+    } else {
+      final rawStart = json['startTime'] ?? json['availableFrom'];
+      final rawEnd = json['endTime'] ?? json['availableTo'];
+      final startFormatted = _formatTimeValue(rawStart);
+      final endFormatted = _formatTimeValue(rawEnd);
+      if (startFormatted.isNotEmpty && endFormatted.isNotEmpty) {
+        scheduleTime = '$startFormatted – $endFormatted';
+      } else if (startFormatted.isNotEmpty) {
+        scheduleTime = startFormatted;
+      }
     }
 
     String dateDesc = 'Active Assignment';
-    if (json['dateDescription'] != null) {
-      dateDesc = json['dateDescription'].toString();
-    } else if (json['startDate'] != null) {
-      dateDesc = 'Starts: ${json['startDate']}';
-    } else if (json['scheduledAt'] != null) {
-      dateDesc = json['scheduledAt'].toString();
+    if (json['dateDescription'] != null &&
+        json['dateDescription'].toString().trim().isNotEmpty) {
+      dateDesc = json['dateDescription'].toString().trim();
+    } else if (json['startDate'] != null &&
+        json['startDate'].toString().trim().isNotEmpty) {
+      final formattedDate = _formatDateValue(json['startDate']);
+      if (formattedDate.isNotEmpty) {
+        dateDesc = 'Starts: $formattedDate';
+      }
+    } else if (json['scheduledAt'] != null &&
+        json['scheduledAt'].toString().trim().isNotEmpty) {
+      final formattedDate = _formatDateValue(json['scheduledAt']);
+      if (formattedDate.isNotEmpty) {
+        dateDesc = formattedDate;
+      }
     }
 
     String? customerAddress =
@@ -218,6 +236,75 @@ class WorkBookingModel {
       'latitude': latitude,
       'longitude': longitude,
     };
+  }
+
+  static const List<String> _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  static final RegExp _isoDateTimePattern = RegExp(
+    r'^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}',
+  );
+
+  static final RegExp _isoDateOnlyPattern = RegExp(
+    r'^(\d{4})-(\d{2})-(\d{2})$',
+  );
+
+  static String _formatTimeValue(dynamic raw) {
+    if (raw == null) return '';
+    final text = raw.toString().trim();
+    if (text.isEmpty) return '';
+    if (_isoDateTimePattern.hasMatch(text)) {
+      final parsed = DateTime.tryParse(text);
+      if (parsed != null) {
+        final local = parsed.toLocal();
+        final hour = local.hour > 12
+            ? local.hour - 12
+            : (local.hour == 0 ? 12 : local.hour);
+        final minute = local.minute.toString().padLeft(2, '0');
+        final ampm = local.hour >= 12 ? 'PM' : 'AM';
+        return '$hour:$minute $ampm';
+      }
+    }
+    return text;
+  }
+
+  static String _formatDateValue(dynamic raw) {
+    if (raw == null) return '';
+    final text = raw.toString().trim();
+    if (text.isEmpty) return '';
+    final dateOnlyMatch = _isoDateOnlyPattern.firstMatch(text);
+    if (dateOnlyMatch != null) {
+      final year = int.tryParse(dateOnlyMatch.group(1)!);
+      final month = int.tryParse(dateOnlyMatch.group(2)!);
+      final day = int.tryParse(dateOnlyMatch.group(3)!);
+      if (year != null &&
+          month != null &&
+          day != null &&
+          month >= 1 &&
+          month <= 12) {
+        return '$day ${_months[month - 1]} $year';
+      }
+    }
+    if (_isoDateTimePattern.hasMatch(text)) {
+      final parsed = DateTime.tryParse(text);
+      if (parsed != null) {
+        final local = parsed.toLocal();
+        return '${local.day} ${_months[local.month - 1]} ${local.year}';
+      }
+    }
+    return text;
   }
 
   WorkBookingModel copyWith({

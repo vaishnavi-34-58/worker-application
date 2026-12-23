@@ -78,8 +78,7 @@ class _StubOnboardingRepo implements OnboardingRepository {
   Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async =>
       const [];
   @override
-  Future<Map<String, dynamic>?> getServiceAreaById(String areaId) async =>
-      null;
+  Future<Map<String, dynamic>?> getServiceAreaById(String areaId) async => null;
   @override
   Future<List<Map<String, dynamic>>> getServiceCategories() async => const [];
   @override
@@ -357,7 +356,10 @@ void main() {
         final BuildContext stackContext = tester.element(
           find.byType(IndexedStack),
         );
-        expect(MediaQuery.paddingOf(stackContext).bottom, greaterThanOrEqualTo(80));
+        expect(
+          MediaQuery.paddingOf(stackContext).bottom,
+          greaterThanOrEqualTo(80),
+        );
 
         await tester.pumpWidget(
           _wrapWithOverrides(const WorkerHomeScreen(initialTabIndex: 2)),
@@ -370,4 +372,3 @@ void main() {
     );
   });
 }
-

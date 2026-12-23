@@ -16,10 +16,17 @@ class _MockAddressOnboardingRepo implements OnboardingRepository {
   Future<WorkerProfileModel?> getProfile() async => null;
 
   @override
-  Future<void> createProfile({required String name, String? dateOfBirth, String? gender}) async {}
+  Future<void> createProfile({
+    required String name,
+    String? dateOfBirth,
+    String? gender,
+  }) async {}
 
   @override
-  Future<void> updateProfileStep(Map<String, dynamic> stepData, {String? defaultName}) async {}
+  Future<void> updateProfileStep(
+    Map<String, dynamic> stepData, {
+    String? defaultName,
+  }) async {}
 
   @override
   Future<Map<String, dynamic>?> getDraft() async => draft;
@@ -47,7 +54,8 @@ class _MockAddressOnboardingRepo implements OnboardingRepository {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async => [];
+  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async =>
+      [];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -62,96 +70,102 @@ class _MockLocationService extends LocationService {
     if (mockException != null) {
       throw mockException!;
     }
-    return mockCoords ?? const LocationCoordinates(latitude: 12.9352, longitude: 77.6245);
+    return mockCoords ??
+        const LocationCoordinates(latitude: 12.9352, longitude: 77.6245);
   }
 }
 
 void main() {
-  testWidgets('Tapping GPS button on AddressScreen retrieves location and updates address fields',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+  testWidgets(
+    'Tapping GPS button on AddressScreen retrieves location and updates address fields',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    final mockRepo = _MockAddressOnboardingRepo();
-    mockRepo.resolveResponse = {
-      'id': 'area_indiranagar',
-      'name': 'Indiranagar',
-      'city': 'Bengaluru',
-      'pincode': '560038',
-      'line': 'Near Metro Station',
-    };
+      final mockRepo = _MockAddressOnboardingRepo();
+      mockRepo.resolveResponse = {
+        'id': 'area_indiranagar',
+        'name': 'Indiranagar',
+        'city': 'Bengaluru',
+        'pincode': '560038',
+        'line': 'Near Metro Station',
+      };
 
-    final mockLocService = _MockLocationService();
+      final mockLocService = _MockLocationService();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          onboardingRepositoryProvider.overrideWithValue(mockRepo),
-          locationServiceProvider.overrideWithValue(mockLocService),
-        ],
-        child: const MaterialApp(
-          home: AddressScreen(),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            onboardingRepositoryProvider.overrideWithValue(mockRepo),
+            locationServiceProvider.overrideWithValue(mockLocService),
+          ],
+          child: const MaterialApp(home: AddressScreen()),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Verify GPS button exists
-    final gpsButton = find.byTooltip('Use current location');
-    expect(gpsButton, findsOneWidget);
+      // Verify GPS button exists
+      final gpsButton = find.byTooltip('Use current location');
+      expect(gpsButton, findsOneWidget);
 
-    // Tap GPS button
-    await tester.tap(gpsButton);
-    await tester.pumpAndSettle();
+      // Tap GPS button
+      await tester.tap(gpsButton);
+      await tester.pumpAndSettle();
 
-    // Verify fields populated
-    expect(find.text('Indiranagar'), findsWidgets);
-    expect(find.text('Bengaluru'), findsWidgets);
-    expect(find.text('560038'), findsWidgets);
-    expect(find.text('Near Metro Station'), findsWidgets);
-    expect(find.text('Current location detected: Indiranagar, Bengaluru'), findsOneWidget);
-  });
+      // Verify fields populated
+      expect(find.text('Indiranagar'), findsWidgets);
+      expect(find.text('Bengaluru'), findsWidgets);
+      expect(find.text('560038'), findsWidgets);
+      expect(find.text('Near Metro Station'), findsWidgets);
+      expect(
+        find.text('Current location detected: Indiranagar, Bengaluru'),
+        findsOneWidget,
+      );
+    },
+  );
 
-  testWidgets('Tapping GPS button shows error SnackBar when location permission is denied',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+  testWidgets(
+    'Tapping GPS button shows error SnackBar when location permission is denied',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    final mockRepo = _MockAddressOnboardingRepo();
-    final mockLocService = _MockLocationService();
-    mockLocService.mockException = const LocationException(
-      LocationFailureReason.permissionDenied,
-      'Location permission was denied. Please allow location access in your device settings.',
-    );
+      final mockRepo = _MockAddressOnboardingRepo();
+      final mockLocService = _MockLocationService();
+      mockLocService.mockException = const LocationException(
+        LocationFailureReason.permissionDenied,
+        'Location permission was denied. Please allow location access in your device settings.',
+      );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          onboardingRepositoryProvider.overrideWithValue(mockRepo),
-          locationServiceProvider.overrideWithValue(mockLocService),
-        ],
-        child: const MaterialApp(
-          home: AddressScreen(),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            onboardingRepositoryProvider.overrideWithValue(mockRepo),
+            locationServiceProvider.overrideWithValue(mockLocService),
+          ],
+          child: const MaterialApp(home: AddressScreen()),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    final gpsButton = find.byTooltip('Use current location');
-    await tester.tap(gpsButton);
-    await tester.pumpAndSettle();
+      final gpsButton = find.byTooltip('Use current location');
+      await tester.tap(gpsButton);
+      await tester.pumpAndSettle();
 
-    expect(
-      find.text('Location permission was denied. Please allow location access in your device settings.'),
-      findsOneWidget,
-    );
-  });
+      expect(
+        find.text(
+          'Location permission was denied. Please allow location access in your device settings.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 }

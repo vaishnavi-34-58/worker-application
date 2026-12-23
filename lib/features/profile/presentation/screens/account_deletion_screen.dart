@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
+import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
 import 'package:sevanest_worker_app/features/auth/data/models/deletion_request_model.dart';
 import 'package:sevanest_worker_app/features/auth/presentation/state/auth_state.dart';
 import 'package:sevanest_worker_app/shared/widgets/in_app_back_guard.dart';
@@ -72,7 +73,15 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to request deletion: $e')),
+            SnackBar(
+              content: Text(
+                PhoneNumberUtils.sanitizeErrorMessage(
+                  e.toString(),
+                  defaultMessage:
+                      'Unable to request account deletion. Please try again.',
+                ),
+              ),
+            ),
           );
         }
       } finally {
@@ -99,7 +108,15 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to cancel deletion: $e')),
+          SnackBar(
+            content: Text(
+              PhoneNumberUtils.sanitizeErrorMessage(
+                e.toString(),
+                defaultMessage:
+                    'Unable to cancel account deletion. Please try again.',
+              ),
+            ),
+          ),
         );
       }
     } finally {
@@ -138,7 +155,13 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
                       color: AppColors.error,
                     ),
                     const SizedBox(height: 12),
-                    Text('Failed to load status: $err'),
+                    Text(
+                      PhoneNumberUtils.sanitizeErrorMessage(
+                        err.toString(),
+                        defaultMessage:
+                            'Unable to load deletion status. Please try again.',
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: () => ref.refresh(deletionStatusProvider),

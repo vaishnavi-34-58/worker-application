@@ -265,7 +265,8 @@ void main() {
         final state = container.read(ratingsStateProvider);
         expect(state.isLoading, isFalse);
         expect(state.errorMessage, isNotNull);
-        expect(state.errorMessage, contains('Unable to load ratings'));
+        expect(state.errorMessage, contains('Server error loading summary'));
+        expect(state.errorMessage, isNot(contains('Exception:')));
       },
     );
   });

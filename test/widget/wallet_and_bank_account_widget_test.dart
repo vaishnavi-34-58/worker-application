@@ -85,8 +85,10 @@ class _MockEarningsRepository implements EarningsRepository {
   );
 
   @override
-  Future<WorkerEarningsViewModel> getEarnings({int page = 1, int limit = 20}) async =>
-      const WorkerEarningsViewModel();
+  Future<WorkerEarningsViewModel> getEarnings({
+    int page = 1,
+    int limit = 20,
+  }) async => const WorkerEarningsViewModel();
 
   @override
   Future<WalletSummaryModel> getWalletSummary() async => mockSummary;
@@ -97,12 +99,14 @@ class _MockEarningsRepository implements EarningsRepository {
 
   @override
   Future<WorkerBankAccountModel> createBankAccount(
-      CreateWorkerBankAccountDto dto) async {
+    CreateWorkerBankAccountDto dto,
+  ) async {
     final newAcc = WorkerBankAccountModel(
       id: 'acc-${mockBankAccounts.length + 1}',
       accountHolderName: dto.accountHolderName,
       bankName: dto.bankName,
-      accountNumberMasked: '••••••••${dto.accountNumber.substring(dto.accountNumber.length - 4)}',
+      accountNumberMasked:
+          '••••••••${dto.accountNumber.substring(dto.accountNumber.length - 4)}',
       ifscCode: dto.ifscCode,
       verificationStatus: 'PENDING',
       isPrimary: dto.isPrimary,
@@ -113,7 +117,9 @@ class _MockEarningsRepository implements EarningsRepository {
 
   @override
   Future<WorkerBankAccountModel> updateBankAccount(
-      String accountId, UpdateWorkerBankAccountDto dto) async {
+    String accountId,
+    UpdateWorkerBankAccountDto dto,
+  ) async {
     final idx = mockBankAccounts.indexWhere((a) => a.id == accountId);
     if (idx != -1) {
       final updated = mockBankAccounts[idx].copyWith(
@@ -138,8 +144,7 @@ class _MockEarningsRepository implements EarningsRepository {
     String period = 'THIS_MONTH',
     String? from,
     String? to,
-  }) async =>
-      mockAnalytics;
+  }) async => mockAnalytics;
 
   @override
   Future<WalletTransactionPageResponse> getWalletTransactions({
@@ -147,11 +152,12 @@ class _MockEarningsRepository implements EarningsRepository {
     int limit = 20,
     String? type,
     String? status,
-  }) async =>
-      const WalletTransactionPageResponse(data: []);
+  }) async => const WalletTransactionPageResponse(data: []);
 
   @override
-  Future<WithdrawalRecordModel> requestWithdrawal(CreateWithdrawalDto dto) async {
+  Future<WithdrawalRecordModel> requestWithdrawal(
+    CreateWithdrawalDto dto,
+  ) async {
     return WithdrawalRecordModel(
       id: 'wd-created-123',
       amountMinor: dto.amountMinor,
@@ -169,8 +175,7 @@ class _MockEarningsRepository implements EarningsRepository {
     int page = 1,
     int limit = 20,
     String? status,
-  }) async =>
-      const PayoutPageResponse(data: []);
+  }) async => const PayoutPageResponse(data: []);
 
   @override
   Future<WithdrawalRecordModel> getPayout(String payoutId) async =>
@@ -187,190 +192,197 @@ class _MockEarningsRepository implements EarningsRepository {
 }
 
 void main() {
-  testWidgets('1. WalletHomeScreen displays live available balance, pending earnings, and category breakdown', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(tester.view.resetPhysicalSize);
+  testWidgets(
+    '1. WalletHomeScreen displays live available balance, pending earnings, and category breakdown',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
 
-    final mockRepo = _MockEarningsRepository();
+      final mockRepo = _MockEarningsRepository();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          earningsRepositoryProvider.overrideWithValue(mockRepo),
-        ],
-        child: const MaterialApp(
-          home: WalletHomeScreen(),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [earningsRepositoryProvider.overrideWithValue(mockRepo)],
+          child: const MaterialApp(home: WalletHomeScreen()),
         ),
-      ),
-    );
+      );
 
-    // Initial load
-    await tester.pumpAndSettle();
+      // Initial load
+      await tester.pumpAndSettle();
 
-    // Verify converted rupee amounts from paise (Available balance & Period earnings)
-    expect(find.text('₹4500.00'), findsNWidgets(2));
-    expect(find.text('₹500.00'), findsOneWidget); // Pending earnings
-    expect(find.text('₹5000.00'), findsOneWidget); // Total earned
+      // Verify converted rupee amounts from paise (Available balance & Period earnings)
+      expect(find.text('₹4500.00'), findsNWidgets(2));
+      expect(find.text('₹500.00'), findsOneWidget); // Pending earnings
+      expect(find.text('₹5000.00'), findsOneWidget); // Total earned
 
-    // Verify primary bank card
-    expect(find.text('State Bank of India'), findsOneWidget);
-    expect(find.text('••••••••9012 • IFSC: SBIN0001234'), findsOneWidget);
-    expect(find.text('VERIFIED'), findsOneWidget);
+      // Verify primary bank card
+      expect(find.text('State Bank of India'), findsOneWidget);
+      expect(find.text('••••••••9012 • IFSC: SBIN0001234'), findsOneWidget);
+      expect(find.text('VERIFIED'), findsOneWidget);
 
-    // Verify category breakdown UI label mapping
-    expect(find.text('Cooking & Meal Prep'), findsOneWidget);
-    expect(find.text('₹3000.00 (66.7%)'), findsOneWidget);
-  });
+      // Verify category breakdown UI label mapping
+      expect(find.text('Cooking & Meal Prep'), findsOneWidget);
+      expect(find.text('₹3000.00 (66.7%)'), findsOneWidget);
+    },
+  );
 
-  testWidgets('2. BankAccountScreen lists bank accounts and displays Add Bank Account sheet with validation', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(tester.view.resetPhysicalSize);
+  testWidgets(
+    '2. BankAccountScreen lists bank accounts and displays Add Bank Account sheet with validation',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
 
-    final mockRepo = _MockEarningsRepository();
+      final mockRepo = _MockEarningsRepository();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          earningsRepositoryProvider.overrideWithValue(mockRepo),
-        ],
-        child: const MaterialApp(
-          home: BankAccountScreen(),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [earningsRepositoryProvider.overrideWithValue(mockRepo)],
+          child: const MaterialApp(home: BankAccountScreen()),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    // Verify listed account
-    expect(find.text('Saved Bank Accounts'), findsOneWidget);
-    expect(find.text('State Bank of India'), findsOneWidget);
-    expect(find.text('••••••••9012'), findsOneWidget);
-    expect(find.text('Primary'), findsOneWidget);
+      // Verify listed account
+      expect(find.text('Saved Bank Accounts'), findsOneWidget);
+      expect(find.text('State Bank of India'), findsOneWidget);
+      expect(find.text('••••••••9012'), findsOneWidget);
+      expect(find.text('Primary'), findsOneWidget);
 
-    // Tap Add Account FAB
-    final addFab = find.byType(FloatingActionButton);
-    expect(addFab, findsOneWidget);
-    await tester.tap(addFab);
-    await tester.pumpAndSettle();
+      // Tap Add Account FAB
+      final addFab = find.byType(FloatingActionButton);
+      expect(addFab, findsOneWidget);
+      await tester.tap(addFab);
+      await tester.pumpAndSettle();
 
-    // Verify Add Bank Account modal opened
-    expect(find.text('Add Bank Account'), findsOneWidget);
-    expect(find.text('Account Holder Name'), findsOneWidget);
-    expect(find.text('IFSC Code'), findsOneWidget);
+      // Verify Add Bank Account modal opened
+      expect(find.text('Add Bank Account'), findsOneWidget);
+      expect(find.text('Account Holder Name'), findsOneWidget);
+      expect(find.text('IFSC Code'), findsOneWidget);
 
-    // Tap Link Account without entering data to trigger field validators
-    final linkButton = find.widgetWithText(ElevatedButton, 'Link Account');
-    expect(linkButton, findsOneWidget);
-    await tester.ensureVisible(linkButton);
-    await tester.tap(linkButton);
-    await tester.pumpAndSettle();
+      // Tap Link Account without entering data to trigger field validators
+      final linkButton = find.widgetWithText(ElevatedButton, 'Link Account');
+      expect(linkButton, findsOneWidget);
+      await tester.ensureVisible(linkButton);
+      await tester.tap(linkButton);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Account holder name is required'), findsOneWidget);
-    expect(find.text('Bank name is required'), findsOneWidget);
-    expect(find.text('Account number is required'), findsOneWidget);
-    expect(find.text('IFSC code is required'), findsOneWidget);
-  });
+      expect(find.text('Account holder name is required'), findsOneWidget);
+      expect(find.text('Bank name is required'), findsOneWidget);
+      expect(find.text('Account number is required'), findsOneWidget);
+      expect(find.text('IFSC code is required'), findsOneWidget);
+    },
+  );
 
-  testWidgets('3. WithdrawalFlowScreen enforces minimum ₹100 and confirms withdrawal with REQUESTED status', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(tester.view.resetPhysicalSize);
+  testWidgets(
+    '3. WithdrawalFlowScreen enforces minimum ₹100 and confirms withdrawal with REQUESTED status',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
 
-    final mockRepo = _MockEarningsRepository();
+      final mockRepo = _MockEarningsRepository();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          earningsRepositoryProvider.overrideWithValue(mockRepo),
-        ],
-        child: const MaterialApp(
-          home: WithdrawalFlowScreen(),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [earningsRepositoryProvider.overrideWithValue(mockRepo)],
+          child: const MaterialApp(home: WithdrawalFlowScreen()),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    // Verify balance display
-    expect(find.text('₹4500.00'), findsOneWidget);
-    expect(find.text('State Bank of India'), findsOneWidget);
+      // Verify balance display
+      expect(find.text('₹4500.00'), findsOneWidget);
+      expect(find.text('State Bank of India'), findsOneWidget);
 
-    // Enter less than ₹100
-    final amountField = find.byType(TextField);
-    await tester.enterText(amountField, '50');
-    final continueButton = find.widgetWithText(ElevatedButton, 'Continue to Review →');
-    await tester.ensureVisible(continueButton);
-    await tester.tap(continueButton);
-    await tester.pumpAndSettle();
+      // Enter less than ₹100
+      final amountField = find.byType(TextField);
+      await tester.enterText(amountField, '50');
+      final continueButton = find.widgetWithText(
+        ElevatedButton,
+        'Continue to Review →',
+      );
+      await tester.ensureVisible(continueButton);
+      await tester.tap(continueButton);
+      await tester.pumpAndSettle();
 
-    // Verify minimum validation error
-    expect(find.text('Minimum withdrawal amount is ₹100.00 (10,000 paise)'), findsOneWidget);
+      // Verify minimum validation error
+      expect(
+        find.text('Minimum withdrawal amount is ₹100.00 (10,000 paise)'),
+        findsOneWidget,
+      );
 
-    // Enter valid ₹250
-    await tester.enterText(amountField, '250');
-    await tester.ensureVisible(continueButton);
-    await tester.tap(continueButton);
-    await tester.pumpAndSettle();
+      // Enter valid ₹250
+      await tester.enterText(amountField, '250');
+      await tester.ensureVisible(continueButton);
+      await tester.tap(continueButton);
+      await tester.pumpAndSettle();
 
-    // Review Step
-    expect(find.text('Review Withdrawal'), findsOneWidget);
-    expect(find.text('₹250.00'), findsOneWidget);
-    expect(find.text('Confirm & Submit Request'), findsOneWidget);
+      // Review Step
+      expect(find.text('Review Withdrawal'), findsOneWidget);
+      expect(find.text('₹250.00'), findsOneWidget);
+      expect(find.text('Confirm & Submit Request'), findsOneWidget);
 
-    // Submit Request
-    final confirmButton = find.widgetWithText(ElevatedButton, 'Confirm & Submit Request');
-    await tester.ensureVisible(confirmButton);
-    await tester.tap(confirmButton);
-    await tester.pumpAndSettle();
+      // Submit Request
+      final confirmButton = find.widgetWithText(
+        ElevatedButton,
+        'Confirm & Submit Request',
+      );
+      await tester.ensureVisible(confirmButton);
+      await tester.tap(confirmButton);
+      await tester.pumpAndSettle();
 
-    // Success Step (Truthful status, not "Paid")
-    expect(find.text('Withdrawal Requested'), findsNWidgets(2));
-    expect(find.text('Withdrawal Submitted'), findsOneWidget);
-    expect(find.text('Back to Wallet'), findsOneWidget);
-  });
+      // Success Step (Truthful status, not "Paid")
+      expect(find.text('Withdrawal Requested'), findsNWidgets(2));
+      expect(find.text('Withdrawal Submitted'), findsOneWidget);
+      expect(find.text('Back to Wallet'), findsOneWidget);
+    },
+  );
 
-  testWidgets('4. PersonalDetailsScreen restores Date of Birth and Gender and displays options', (tester) async {
-    const testProfile = WorkerProfileModel(
-      name: 'Pooja Verma',
-      dateOfBirth: '1998-05-20',
-      gender: 'FEMALE',
-    );
+  testWidgets(
+    '4. PersonalDetailsScreen restores Date of Birth and Gender and displays options',
+    (tester) async {
+      const testProfile = WorkerProfileModel(
+        name: 'Pooja Verma',
+        dateOfBirth: '1998-05-20',
+        gender: 'FEMALE',
+      );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          onboardingStateProvider.overrideWith(
-            () => _TestOnboardingNotifier(testProfile),
-          ),
-          authStateProvider.overrideWith(
-            () => _TestAuthNotifier(
-              const AuthSession(
-                workerId: 'w-1',
-                mobile: '9876543210',
-                accessToken: 'tok',
-                refreshToken: 'ref',
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            onboardingStateProvider.overrideWith(
+              () => _TestOnboardingNotifier(testProfile),
+            ),
+            authStateProvider.overrideWith(
+              () => _TestAuthNotifier(
+                const AuthSession(
+                  workerId: 'w-1',
+                  mobile: '9876543210',
+                  accessToken: 'tok',
+                  refreshToken: 'ref',
+                ),
               ),
             ),
-          ),
-        ],
-        child: const MaterialApp(
-          home: PersonalDetailsScreen(),
+          ],
+          child: const MaterialApp(home: PersonalDetailsScreen()),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    // Verify name restored
-    expect(find.text('Pooja Verma'), findsOneWidget);
-    // Verify date of birth restored and formatted
-    expect(find.text('20/05/1998'), findsOneWidget);
-    // Verify gender options exist
-    expect(find.text('Female'), findsOneWidget);
-    expect(find.text('Male'), findsOneWidget);
-    expect(find.text('Other'), findsOneWidget);
-    expect(find.text('Prefer not to say'), findsOneWidget);
-  });
+      // Verify name restored
+      expect(find.text('Pooja Verma'), findsOneWidget);
+      // Verify date of birth restored and formatted
+      expect(find.text('20/05/1998'), findsOneWidget);
+      // Verify gender options exist
+      expect(find.text('Female'), findsOneWidget);
+      expect(find.text('Male'), findsOneWidget);
+      expect(find.text('Other'), findsOneWidget);
+      expect(find.text('Prefer not to say'), findsOneWidget);
+    },
+  );
 }

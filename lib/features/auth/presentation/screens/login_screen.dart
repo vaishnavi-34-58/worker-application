@@ -19,6 +19,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _mobileFocusNode = FocusNode();
   final _formKey = GlobalKey<FormState>();
   String? _mobileError;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -36,6 +37,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _handleContinue() async {
+    if (_isSubmitting) return;
     final raw = _mobileController.text.trim();
     if (raw.isEmpty) {
       setState(() => _mobileError = 'Please enter your mobile number');
@@ -47,38 +49,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       );
       return;
     }
-    setState(() => _mobileError = null);
+    setState(() {
+      _mobileError = null;
+      _isSubmitting = true;
+    });
 
-    final success = await ref.read(authStateProvider.notifier).sendOtp(raw);
+    try {
+      final success = await ref.read(authStateProvider.notifier).sendOtp(raw);
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    if (success) {
-      Navigator.of(context).pushNamed(
-        RouteNames.otpVerification,
-        arguments: {'mobile': raw, 'isRegistration': false},
-      );
-    } else {
-      final rawError = ref.read(authStateProvider).errorMessage;
-      final error = PhoneNumberUtils.sanitizeErrorMessage(
-        rawError,
-        defaultMessage: 'Failed to send OTP. Please try again.',
-      );
-      if (rawError != null &&
-          (rawError.toLowerCase().contains('mobile') ||
-              rawError.toLowerCase().contains('phone') ||
-              rawError.toLowerCase().contains('invalid mobile'))) {
-        setState(
-          () => _mobileError = 'Please enter a valid Indian mobile number.',
+      if (success) {
+        await Navigator.of(context).pushNamed(
+          RouteNames.otpVerification,
+          arguments: {'mobile': raw, 'isRegistration': false},
+        );
+      } else {
+        final rawError = ref.read(authStateProvider).errorMessage;
+        final error = PhoneNumberUtils.sanitizeErrorMessage(
+          rawError,
+          defaultMessage: 'Failed to send OTP. Please try again.',
+        );
+        if (rawError != null &&
+            (rawError.toLowerCase().contains('mobile') ||
+                rawError.toLowerCase().contains('phone') ||
+                rawError.toLowerCase().contains('invalid mobile'))) {
+          setState(
+            () => _mobileError = 'Please enter a valid Indian mobile number.',
+          );
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
         );
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
@@ -374,7 +385,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     minHeight: 50,
                     child: ElevatedButton(
                       key: const Key('continueButton'),
-                      onPressed: isLoading ? null : _handleContinue,
+                      onPressed: (isLoading || _isSubmitting)
+                          ? null
+                          : _handleContinue,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
@@ -388,7 +401,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: isLoading
+                      child: (isLoading || _isSubmitting)
                           ? const SizedBox(
                               width: 20,
                               height: 20,

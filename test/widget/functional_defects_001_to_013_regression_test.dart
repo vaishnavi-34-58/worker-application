@@ -1050,7 +1050,19 @@ void main() {
                 ),
               ),
               workBookingRepositoryProvider.overrideWithValue(
-                _FakeWorkBookingRepo(const []),
+                _FakeWorkBookingRepo(const [
+                  WorkBookingModel(
+                    id: 'bk_err',
+                    referenceId: '#BK-ERR',
+                    title: 'Cook',
+                    customerName: 'Verified Household',
+                    area: 'Hyderabad',
+                    scheduleTime: '08:00 AM – 12:00 PM',
+                    dateDescription: 'Active Assignment',
+                    monthlyRetainer: 500,
+                    status: 'CONFIRMED',
+                  ),
+                ]),
               ),
               ratingsRepositoryProvider.overrideWithValue(_FakeRatingsRepo()),
               supportRepositoryProvider.overrideWithValue(_FakeSupportRepo()),
@@ -1083,7 +1095,19 @@ void main() {
             overrides: [
               attendanceRepositoryProvider.overrideWithValue(attRepo),
               workBookingRepositoryProvider.overrideWithValue(
-                _FakeWorkBookingRepo(const []),
+                _FakeWorkBookingRepo(const [
+                  WorkBookingModel(
+                    id: 'bk_err',
+                    referenceId: '#BK-ERR',
+                    title: 'Cook',
+                    customerName: 'Verified Household',
+                    area: 'Hyderabad',
+                    scheduleTime: '08:00 AM – 12:00 PM',
+                    dateDescription: 'Active Assignment',
+                    monthlyRetainer: 500,
+                    status: 'CONFIRMED',
+                  ),
+                ]),
               ),
             ],
             child: MaterialApp(

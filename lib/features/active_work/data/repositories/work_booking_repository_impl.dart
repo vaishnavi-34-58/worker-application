@@ -41,11 +41,20 @@ class WorkBookingRepositoryImpl implements WorkBookingRepository {
       if (data is Map<String, dynamic>) {
         return WorkBookingModel.fromJson(data);
       }
-    } catch (_) {}
-    try {
-      return _cache.firstWhere((b) => b.id == id);
-    } catch (_) {
       return null;
+    } on NotFoundFailure {
+      return null;
+    } on UnauthorizedFailure {
+      rethrow;
+    } on AccountRestrictedFailure {
+      rethrow;
+    } catch (_) {
+      for (final booking in _cache) {
+        if (booking.id == id) {
+          return booking;
+        }
+      }
+      rethrow;
     }
   }
 

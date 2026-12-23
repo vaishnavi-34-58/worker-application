@@ -500,7 +500,17 @@ class ApiClient {
       return bodyJson;
     }
 
-    String message = 'An error occurred ($status)';
+    String message = switch (status) {
+      400 || 422 =>
+        'Some of the information provided is invalid. Please review your details.',
+      401 => 'Your session has expired. Please sign in again.',
+      403 => 'You do not have permission to perform this action.',
+      404 => 'The requested information could not be found.',
+      409 =>
+        'This action conflicts with your current status. Please refresh and try again.',
+      >= 500 => 'Something went wrong on our side. Please try again shortly.',
+      _ => 'Something went wrong. Please try again.',
+    };
     String? code;
     final Map<String, String> fieldErrors = {};
 
@@ -544,8 +554,29 @@ class ApiClient {
         for (final m in bodyJson['missing'] as List) {
           fieldErrors[m.toString()] = '$m is required';
         }
-      } else if (bodyJson['details'] != null) {
-        message = '$message: ${bodyJson['details']}';
+      } else if (bodyJson['details'] is List) {
+        final detailMsgs = <String>[];
+        for (final item in bodyJson['details'] as List) {
+          if (item is Map) {
+            final field = item['field']?.toString();
+            final msgs = item['messages'];
+            if (msgs is List && msgs.isNotEmpty) {
+              final joined = msgs.map((m) => m.toString()).join(', ');
+              detailMsgs.add(joined);
+              if (field != null && field.isNotEmpty) {
+                fieldErrors[field] = joined;
+              }
+            }
+          } else if (item != null && item is! Map) {
+            detailMsgs.add(item.toString());
+          }
+        }
+        if (detailMsgs.isNotEmpty) {
+          message = detailMsgs.join(', ');
+        }
+      } else if (bodyJson['details'] is String &&
+          (bodyJson['details'] as String).trim().isNotEmpty) {
+        message = (bodyJson['details'] as String).trim();
       }
     }
 

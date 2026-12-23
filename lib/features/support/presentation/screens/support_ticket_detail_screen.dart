@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
 import 'package:sevanest_worker_app/core/utils/display_formatters.dart';
+import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
 import 'package:sevanest_worker_app/features/support/data/models/support_ticket_message_model.dart';
 import 'package:sevanest_worker_app/features/support/data/models/support_ticket_model.dart';
 import 'package:sevanest_worker_app/features/support/data/repositories/support_repository_impl.dart';
@@ -83,7 +84,12 @@ class _SupportTicketDetailScreenState
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _messageError = 'Failed to send message: $e');
+        setState(
+          () => _messageError = PhoneNumberUtils.sanitizeErrorMessage(
+            e.toString(),
+            defaultMessage: 'Unable to send message. Please try again.',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _isSending = false);

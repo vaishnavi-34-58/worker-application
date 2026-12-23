@@ -26,14 +26,17 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
 
   void _showAddAccountSheet([WorkerBankAccountModel? accountToEdit]) {
     final isEditing = accountToEdit != null;
-    final holderController =
-        TextEditingController(text: accountToEdit?.accountHolderName ?? '');
-    final bankController =
-        TextEditingController(text: accountToEdit?.bankName ?? '');
+    final holderController = TextEditingController(
+      text: accountToEdit?.accountHolderName ?? '',
+    );
+    final bankController = TextEditingController(
+      text: accountToEdit?.bankName ?? '',
+    );
     final accountNumController = TextEditingController();
     final confirmNumController = TextEditingController();
-    final ifscController =
-        TextEditingController(text: accountToEdit?.ifscCode ?? '');
+    final ifscController = TextEditingController(
+      text: accountToEdit?.ifscCode ?? '',
+    );
     bool isPrimary = accountToEdit?.isPrimary ?? false;
 
     final formKey = GlobalKey<FormState>();
@@ -102,14 +105,19 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.error_outline,
-                              color: Color(0xFFDC2626), size: 18),
+                          const Icon(
+                            Icons.error_outline,
+                            color: Color(0xFFDC2626),
+                            size: 18,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               formError!,
                               style: const TextStyle(
-                                  fontSize: 12, color: Color(0xFFB91C1C)),
+                                fontSize: 12,
+                                color: Color(0xFFB91C1C),
+                              ),
                             ),
                           ),
                         ],
@@ -187,7 +195,8 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
                       ),
                       validator: (val) {
                         if (accountNumController.text.isNotEmpty) {
-                          if (val == null || val.trim() != accountNumController.text.trim()) {
+                          if (val == null ||
+                              val.trim() != accountNumController.text.trim()) {
                             return 'Account numbers do not match';
                           }
                         }
@@ -237,7 +246,9 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
                     ),
                     value: isPrimary,
                     activeThumbColor: const Color(0xFF0F766E),
-                    activeTrackColor: const Color(0xFF0F766E).withValues(alpha: 0.5),
+                    activeTrackColor: const Color(
+                      0xFF0F766E,
+                    ).withValues(alpha: 0.5),
                     onChanged: (val) => setSheetState(() => isPrimary = val),
                   ),
                   const SizedBox(height: 20),
@@ -256,18 +267,25 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
                                 formError = null;
                               });
 
-                              final notifier =
-                                  ref.read(walletStateProvider.notifier);
+                              final notifier = ref.read(
+                                walletStateProvider.notifier,
+                              );
                               bool success = false;
 
                               if (isEditing) {
                                 final updateDto = UpdateWorkerBankAccountDto(
-                                  accountHolderName: holderController.text.trim(),
+                                  accountHolderName: holderController.text
+                                      .trim(),
                                   bankName: bankController.text.trim(),
-                                  accountNumber: accountNumController.text.trim().isNotEmpty
+                                  accountNumber:
+                                      accountNumController.text
+                                          .trim()
+                                          .isNotEmpty
                                       ? accountNumController.text.trim()
                                       : null,
-                                  ifscCode: ifscController.text.trim().toUpperCase(),
+                                  ifscCode: ifscController.text
+                                      .trim()
+                                      .toUpperCase(),
                                   isPrimary: isPrimary,
                                 );
                                 success = await notifier.updateBankAccount(
@@ -276,22 +294,30 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
                                 );
                               } else {
                                 final createDto = CreateWorkerBankAccountDto(
-                                  accountHolderName: holderController.text.trim(),
+                                  accountHolderName: holderController.text
+                                      .trim(),
                                   bankName: bankController.text.trim(),
-                                  accountNumber: accountNumController.text.trim(),
-                                  ifscCode: ifscController.text.trim().toUpperCase(),
+                                  accountNumber: accountNumController.text
+                                      .trim(),
+                                  ifscCode: ifscController.text
+                                      .trim()
+                                      .toUpperCase(),
                                   isPrimary: isPrimary,
                                 );
-                                success = await notifier.addBankAccount(createDto);
+                                success = await notifier.addBankAccount(
+                                  createDto,
+                                );
                               }
 
                               if (success) {
                                 navigator.pop();
                                 messenger.showSnackBar(
                                   SnackBar(
-                                    content: Text(isEditing
-                                        ? 'Bank account updated successfully!'
-                                        : 'Bank account added successfully!'),
+                                    content: Text(
+                                      isEditing
+                                          ? 'Bank account updated successfully!'
+                                          : 'Bank account added successfully!',
+                                    ),
                                     backgroundColor: const Color(0xFF16A34A),
                                   ),
                                 );
@@ -301,7 +327,8 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
                                     .bankErrorMessage;
                                 setSheetState(() {
                                   isSubmitting = false;
-                                  formError = err ??
+                                  formError =
+                                      err ??
                                       'Failed to save bank account. Please verify details.';
                                 });
                               }
@@ -319,14 +346,17 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
                               width: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(Colors.white),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
                               ),
                             )
                           : Text(
                               isEditing ? 'Update Account' : 'Link Account',
                               style: const TextStyle(
-                                  fontSize: 14, fontWeight: FontWeight.bold),
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                     ),
                   ),
@@ -389,7 +419,8 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
               backgroundColor: const Color(0xFFDC2626),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             child: const Text('Delete'),
           ),
@@ -433,7 +464,10 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
         backgroundColor: const Color(0xFF1B3354),
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Add Account', style: TextStyle(fontWeight: FontWeight.bold)),
+        label: const Text(
+          'Add Account',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
       ),
       body: SafeArea(
         child: RefreshIndicator(
@@ -443,88 +477,97 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
           child: isLoading
               ? const Center(child: CircularProgressIndicator())
               : error != null && accounts.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24.0),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.error_outline_rounded,
-                                size: 48, color: Color(0xFFDC2626)),
-                            const SizedBox(height: 12),
-                            Text(
-                              error,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                  fontSize: 14, color: Color(0xFF64748B)),
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton(
-                              onPressed: () => ref
-                                  .read(walletStateProvider.notifier)
-                                  .fetchBankAccounts(),
-                              child: const Text('Retry'),
-                            ),
-                          ],
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.error_outline_rounded,
+                          size: 48,
+                          color: Color(0xFFDC2626),
                         ),
-                      ),
-                    )
-                  : accounts.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24.0),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.account_balance_outlined,
-                                    size: 56, color: Color(0xFFCBD5E1)),
-                                const SizedBox(height: 14),
-                                const Text(
-                                  'No Bank Accounts Linked',
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF1B3354),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                const Text(
-                                  'Add your bank account to receive wage earnings and payouts safely.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF64748B),
-                                      height: 1.4),
-                                ),
-                                const SizedBox(height: 20),
-                                ElevatedButton.icon(
-                                  onPressed: () => _showAddAccountSheet(),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF1B3354),
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  icon: const Icon(Icons.add_rounded),
-                                  label: const Text('Link Bank Account',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.bold)),
-                                ),
-                              ],
+                        const SizedBox(height: 12),
+                        Text(
+                          error,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: () => ref
+                              .read(walletStateProvider.notifier)
+                              .fetchBankAccounts(),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : accounts.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.account_balance_outlined,
+                          size: 56,
+                          color: Color(0xFFCBD5E1),
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'No Bank Accounts Linked',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1B3354),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Add your bank account to receive wage earnings and payouts safely.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF64748B),
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        ElevatedButton.icon(
+                          onPressed: () => _showAddAccountSheet(),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF1B3354),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
-                          itemCount: accounts.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (ctx, idx) {
-                            final acc = accounts[idx];
-                            return _buildAccountCard(acc);
-                          },
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text(
+                            'Link Bank Account',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+                  itemCount: accounts.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (ctx, idx) {
+                    final acc = accounts[idx];
+                    return _buildAccountCard(acc);
+                  },
+                ),
         ),
       ),
     );
@@ -610,17 +653,23 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
                 ],
               ),
               PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert_rounded,
-                    color: Color(0xFF64748B)),
+                icon: const Icon(
+                  Icons.more_vert_rounded,
+                  color: Color(0xFF64748B),
+                ),
                 onSelected: (action) {
                   if (action == 'edit') {
                     _showAddAccountSheet(account);
                   } else if (action == 'delete') {
                     _confirmDeleteAccount(account);
                   } else if (action == 'make_primary') {
-                    ref.read(walletStateProvider.notifier).updateBankAccount(
+                    ref
+                        .read(walletStateProvider.notifier)
+                        .updateBankAccount(
                           accountId: account.id,
-                          dto: const UpdateWorkerBankAccountDto(isPrimary: true),
+                          dto: const UpdateWorkerBankAccountDto(
+                            isPrimary: true,
+                          ),
                         );
                   }
                 },
@@ -630,8 +679,11 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
                       value: 'make_primary',
                       child: Row(
                         children: [
-                          Icon(Icons.star_outline_rounded,
-                              size: 18, color: Color(0xFF0F766E)),
+                          Icon(
+                            Icons.star_outline_rounded,
+                            size: 18,
+                            color: Color(0xFF0F766E),
+                          ),
                           SizedBox(width: 8),
                           Text('Set as Primary'),
                         ],
@@ -641,8 +693,11 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
                     value: 'edit',
                     child: Row(
                       children: [
-                        Icon(Icons.edit_outlined,
-                            size: 18, color: Color(0xFF1B3354)),
+                        Icon(
+                          Icons.edit_outlined,
+                          size: 18,
+                          color: Color(0xFF1B3354),
+                        ),
                         SizedBox(width: 8),
                         Text('Edit Details'),
                       ],
@@ -652,11 +707,16 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
                     value: 'delete',
                     child: Row(
                       children: [
-                        Icon(Icons.delete_outline_rounded,
-                            size: 18, color: Color(0xFFDC2626)),
+                        Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                          color: Color(0xFFDC2626),
+                        ),
                         SizedBox(width: 8),
-                        Text('Delete Account',
-                            style: TextStyle(color: Color(0xFFDC2626))),
+                        Text(
+                          'Delete Account',
+                          style: TextStyle(color: Color(0xFFDC2626)),
+                        ),
                       ],
                     ),
                   ),
@@ -726,8 +786,10 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: statusBg,
                   borderRadius: BorderRadius.circular(20),
@@ -757,8 +819,10 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
               ),
               if (account.isPrimary)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF0F766E).withAlpha(20),
                     borderRadius: BorderRadius.circular(20),
@@ -766,8 +830,11 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.check_circle_rounded,
-                          size: 14, color: Color(0xFF0F766E)),
+                      Icon(
+                        Icons.check_circle_rounded,
+                        size: 14,
+                        color: Color(0xFF0F766E),
+                      ),
                       SizedBox(width: 4),
                       Text(
                         'Primary',

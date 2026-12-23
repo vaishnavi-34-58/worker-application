@@ -100,7 +100,9 @@ class _InMemoryDraftStorage implements LocalDraftStorage {
 }
 
 void main() {
-  testWidgets('ProfilePhotoScreen requires photo selection before continuing', (tester) async {
+  testWidgets('ProfilePhotoScreen requires photo selection before continuing', (
+    tester,
+  ) async {
     final mockClient = _MockApiClient();
     final draftStorage = _InMemoryDraftStorage();
     final repo = OnboardingRepositoryImpl(
@@ -112,9 +114,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          onboardingRepositoryProvider.overrideWithValue(repo),
-        ],
+        overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
         child: MaterialApp(
           routes: {
             RouteNames.personalDetails: (_) {
@@ -147,44 +147,47 @@ void main() {
     expect(pushedRoute, isNull);
   });
 
-  testWidgets('WorkPreferencesScreen displays all four work types including Live-in', (tester) async {
-    final mockClient = _MockApiClient();
-    final draftStorage = _InMemoryDraftStorage();
-    await draftStorage.saveOnboardingDraft({
-      'roles': ['House Maid', 'Driver'],
-    });
-    final repo = OnboardingRepositoryImpl(
-      apiClient: mockClient,
-      draftStorage: draftStorage,
-    );
+  testWidgets(
+    'WorkPreferencesScreen displays all four work types including Live-in',
+    (tester) async {
+      final mockClient = _MockApiClient();
+      final draftStorage = _InMemoryDraftStorage();
+      await draftStorage.saveOnboardingDraft({
+        'roles': ['House Maid', 'Driver'],
+      });
+      final repo = OnboardingRepositoryImpl(
+        apiClient: mockClient,
+        draftStorage: draftStorage,
+      );
 
-    final container = ProviderContainer(
-      overrides: [
-        onboardingRepositoryProvider.overrideWithValue(repo),
-      ],
-    );
-    addTearDown(container.dispose);
-    await container.read(onboardingStateProvider.notifier).loadInitialProgress();
+      final container = ProviderContainer(
+        overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
+      );
+      addTearDown(container.dispose);
+      await container
+          .read(onboardingStateProvider.notifier)
+          .loadInitialProgress();
 
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(
-          home: WorkPreferencesScreen(),
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: WorkPreferencesScreen()),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    // Verify all four engagement types exist
-    expect(find.text('Full-time'), findsOneWidget);
-    expect(find.text('Part-time'), findsOneWidget);
-    expect(find.text('Hourly'), findsOneWidget);
-    expect(find.text('Live-in'), findsOneWidget);
-  });
+      // Verify all four engagement types exist
+      expect(find.text('Full-time'), findsOneWidget);
+      expect(find.text('Part-time'), findsOneWidget);
+      expect(find.text('Hourly'), findsOneWidget);
+      expect(find.text('Live-in'), findsOneWidget);
+    },
+  );
 
-  testWidgets('WorkPreferencesScreen routes Full-time to Availability screen', (tester) async {
+  testWidgets('WorkPreferencesScreen routes Full-time to Availability screen', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -203,9 +206,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          onboardingRepositoryProvider.overrideWithValue(repo),
-        ],
+        overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
         child: MaterialApp(
           routes: {
             RouteNames.kycUpload: (_) {
@@ -239,7 +240,9 @@ void main() {
     expect(pushedRoute, RouteNames.availability);
   });
 
-  testWidgets('WorkPreferencesScreen routes Live-in to Availability screen', (tester) async {
+  testWidgets('WorkPreferencesScreen routes Live-in to Availability screen', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -258,9 +261,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          onboardingRepositoryProvider.overrideWithValue(repo),
-        ],
+        overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
         child: MaterialApp(
           routes: {
             RouteNames.kycUpload: (_) {
@@ -294,7 +295,9 @@ void main() {
     expect(pushedRoute, RouteNames.availability);
   });
 
-  testWidgets('WorkPreferencesScreen routes Part-time to Availability screen', (tester) async {
+  testWidgets('WorkPreferencesScreen routes Part-time to Availability screen', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -313,9 +316,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          onboardingRepositoryProvider.overrideWithValue(repo),
-        ],
+        overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
         child: MaterialApp(
           routes: {
             RouteNames.kycUpload: (_) {

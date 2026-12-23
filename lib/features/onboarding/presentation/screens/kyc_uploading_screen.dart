@@ -68,7 +68,10 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
       if (!mounted) return;
       setState(() {
         if (_percent < 92) _percent += 6;
-        _checklistIndex = (_percent / 26).floor().clamp(0, _checklist.length - 1);
+        _checklistIndex = (_percent / 26).floor().clamp(
+          0,
+          _checklist.length - 1,
+        );
       });
     });
     _runUpload();
@@ -76,13 +79,19 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
 
   static String _detectContentType(String path, List<int> bytes) {
     if (bytes.length >= 4) {
-      if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) {
+      if (bytes[0] == 0x89 &&
+          bytes[1] == 0x50 &&
+          bytes[2] == 0x4E &&
+          bytes[3] == 0x47) {
         return 'image/png';
       }
       if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
         return 'image/jpeg';
       }
-      if (bytes[0] == 0x25 && bytes[1] == 0x50 && bytes[2] == 0x44 && bytes[3] == 0x46) {
+      if (bytes[0] == 0x25 &&
+          bytes[1] == 0x50 &&
+          bytes[2] == 0x44 &&
+          bytes[3] == 0x46) {
         return 'application/pdf';
       }
     }
@@ -92,7 +101,11 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
     return 'image/jpeg';
   }
 
-  Future<String> _uploadSide(String path, String checkType, String docType) async {
+  Future<String> _uploadSide(
+    String path,
+    String checkType,
+    String docType,
+  ) async {
     final sw = Stopwatch()..start();
     final file = File(path);
     final exists = await file.exists();
@@ -104,7 +117,9 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
         fileExistsLocally: false,
         message: 'File not found at $path',
       );
-      throw Exception('Document photo not found on this device. Please select it again.');
+      throw Exception(
+        'Document photo not found on this device. Please select it again.',
+      );
     }
 
     final bytes = await file.readAsBytes();
@@ -112,7 +127,9 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
       throw Exception('Selected document photo is empty (0 bytes).');
     }
     if (bytes.length > 10 * 1024 * 1024) {
-      throw Exception('Document exceeds 10MB limit. Please choose a smaller photo.');
+      throw Exception(
+        'Document exceeds 10MB limit. Please choose a smaller photo.',
+      );
     }
 
     final contentType = _detectContentType(path, bytes);
@@ -150,7 +167,9 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
 
   Future<void> _runUpload() async {
     final docType = (_args['documentType'] ?? 'aadhaar').toString();
-    final checkType = (_args['checkType'] ?? 'IDENTITY').toString().toUpperCase();
+    final checkType = (_args['checkType'] ?? 'IDENTITY')
+        .toString()
+        .toUpperCase();
     final frontPath = (_args['frontPath'] ?? '').toString();
     final backPath = (_args['backPath'] ?? '').toString();
 
@@ -183,7 +202,9 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
 
       final status = profile?.onboardingStatus?.toUpperCase();
       if (status != 'SUBMITTED') {
-        debugPrint('[KYC] Profile status is $status (needs SUBMITTED). Ensuring profile is submitted to backend...');
+        debugPrint(
+          '[KYC] Profile status is $status (needs SUBMITTED). Ensuring profile is submitted to backend...',
+        );
         final submitted = await obNotifier.ensureProfileSubmitted();
         if (!submitted) {
           final obState = ref.read(onboardingStateProvider);
@@ -198,7 +219,9 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
             extra: {'missing': missing},
           );
           throw ValidationFailure(
-            message: err ?? 'Please complete required profile information before uploading documents.',
+            message:
+                err ??
+                'Please complete required profile information before uploading documents.',
             code: 'PROFILE_INCOMPLETE',
           );
         }
@@ -210,10 +233,12 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
             UploadDiagnosticStage.PROFILE_STATUS_VERIFICATION_FAILED,
             checkType: checkType,
             documentType: docType,
-            message: 'Profile status did not transition to SUBMITTED after submission call.',
+            message:
+                'Profile status did not transition to SUBMITTED after submission call.',
           );
           throw ValidationFailure(
-            message: 'Profile submission could not be verified by backend. Status: ${refreshed?.onboardingStatus}',
+            message:
+                'Profile submission could not be verified by backend. Status: ${refreshed?.onboardingStatus}',
             code: 'PROFILE_SUBMISSION_UNVERIFIED',
           );
         }
@@ -248,20 +273,23 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
         lastDocId ??= backDocId;
       }
 
-      final docId = lastDocId ?? 'uploaded_${DateTime.now().millisecondsSinceEpoch}';
+      final docId =
+          lastDocId ?? 'uploaded_${DateTime.now().millisecondsSinceEpoch}';
 
       // 2. Persist independent document state
-      await ref.read(onboardingStateProvider.notifier).recordDocumentUpload(
-        checkType: checkType,
-        documentId: docId,
-        documentType: docType,
-        localFilePath: frontPath,
-        localBackPath: backPath,
-        fileName: '${docType}_identity.jpg',
-        contentType: 'image/jpeg',
-        status: 'UPLOADED',
-        isUploaded: true,
-      );
+      await ref
+          .read(onboardingStateProvider.notifier)
+          .recordDocumentUpload(
+            checkType: checkType,
+            documentId: docId,
+            documentType: docType,
+            localFilePath: frontPath,
+            localBackPath: backPath,
+            fileName: '${docType}_identity.jpg',
+            contentType: 'image/jpeg',
+            status: 'UPLOADED',
+            isUploaded: true,
+          );
 
       // 3. Submit check to backend
       try {
@@ -306,7 +334,8 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
       _timer?.cancel();
       if (!mounted) return;
 
-      String displayMessage = 'We could not upload your documents right now. Check your connection and try again.';
+      String displayMessage =
+          'We could not upload your documents right now. Check your connection and try again.';
       String? code;
 
       if (e is ValidationFailure) {
@@ -317,7 +346,8 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
         displayMessage = e.message;
       } else if (e is NetworkFailure) {
         code = 'NETWORK_ERROR';
-        displayMessage = 'Network connection issue. Please check your internet and tap Retry upload.';
+        displayMessage =
+            'Network connection issue. Please check your internet and tap Retry upload.';
       } else if (e is Exception) {
         displayMessage = e.toString().replaceFirst('Exception: ', '');
       }
@@ -339,7 +369,8 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
   Widget build(BuildContext context) {
     return OnboardingShell(
       stepId: 'kyc',
-      onBack: () => Navigator.of(context).pushReplacementNamed(RouteNames.kycUpload),
+      onBack: () =>
+          Navigator.of(context).pushReplacementNamed(RouteNames.kycUpload),
       title: _failed ? 'Upload could not be completed' : 'Uploading documents',
       subtitle: _failed
           ? 'Your selected documents are still saved on this device.'
@@ -367,8 +398,9 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
                 ),
                 const SizedBox(height: 4),
                 TextButton(
-                  onPressed: () => Navigator.of(context)
-                      .pushReplacementNamed(RouteNames.kycUpload),
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).pushReplacementNamed(RouteNames.kycUpload),
                   child: const Text('Review or replace documents'),
                 ),
               ],
@@ -387,9 +419,7 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
                 border: Border.all(color: AppColors.borderLight),
               ),
               child: Icon(
-                _failed
-                    ? Icons.cloud_off_rounded
-                    : Icons.cloud_upload_outlined,
+                _failed ? Icons.cloud_off_rounded : Icons.cloud_upload_outlined,
                 size: 58,
                 color: _failed ? AppColors.danger : AppColors.navy,
               ),
@@ -411,7 +441,10 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
               const SizedBox(height: 8),
               Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.borderLight.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(6),
@@ -493,20 +526,20 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
                               color: Colors.white,
                             )
                           : (current
-                              ? const Center(
-                                  child: SizedBox(
-                                    width: 10,
-                                    height: 10,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      valueColor:
-                                          AlwaysStoppedAnimation<Color>(
-                                            AppColors.tealInk,
-                                          ),
+                                ? const Center(
+                                    child: SizedBox(
+                                      width: 10,
+                                      height: 10,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                              AppColors.tealInk,
+                                            ),
+                                      ),
                                     ),
-                                  ),
-                                )
-                              : null),
+                                  )
+                                : null),
                     ),
                     const SizedBox(width: 12),
                     Text(
@@ -517,9 +550,7 @@ class _KycUploadingScreenState extends ConsumerState<KycUploadingScreen>
                         fontWeight: current ? FontWeight.w700 : FontWeight.w500,
                         color: current
                             ? AppColors.navy
-                            : (done
-                                ? AppColors.navy
-                                : AppColors.textMuted),
+                            : (done ? AppColors.navy : AppColors.textMuted),
                       ),
                     ),
                   ],

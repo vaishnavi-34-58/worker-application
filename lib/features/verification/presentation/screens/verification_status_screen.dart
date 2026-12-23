@@ -103,7 +103,9 @@ class _VerificationStatusScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Refresh failed: $e. Showing last saved data.'),
+            content: Text(
+              '${PhoneNumberUtils.sanitizeErrorMessage(e.toString(), defaultMessage: 'Unable to refresh status.')} Showing last saved data.',
+            ),
             backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
           ),

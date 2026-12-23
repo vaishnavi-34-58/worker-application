@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
 import 'package:sevanest_worker_app/core/utils/document_validation_utils.dart';
+import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
 import 'package:sevanest_worker_app/features/onboarding/presentation/state/onboarding_state.dart';
 import 'package:sevanest_worker_app/features/onboarding/presentation/widgets/profile_photo_adjust_screen.dart';
 import 'package:sevanest_worker_app/shared/widgets/responsive_layout.dart';
@@ -148,7 +149,13 @@ class _OnboardingStep1ProfilePhotoScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Could not access image: $e'),
+          content: Text(
+            PhoneNumberUtils.sanitizeErrorMessage(
+              e.toString(),
+              defaultMessage:
+                  'Could not access the selected image. Please try again.',
+            ),
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -483,7 +490,12 @@ class _OnboardingStep1ProfilePhotoScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error saving photo: $e'),
+            content: Text(
+              PhoneNumberUtils.sanitizeErrorMessage(
+                e.toString(),
+                defaultMessage: 'Unable to save your photo. Please try again.',
+              ),
+            ),
             backgroundColor: AppColors.error,
           ),
         );

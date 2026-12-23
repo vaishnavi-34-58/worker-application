@@ -102,7 +102,8 @@ class _FakeSupportRepo implements SupportRepository {
   ];
 
   @override
-  Future<List<SupportTicketModel>> getTickets({String? statusFilter}) async => [];
+  Future<List<SupportTicketModel>> getTickets({String? statusFilter}) async =>
+      [];
 }
 
 class _FakeNotificationsRepo implements NotificationsRepository {
@@ -242,9 +243,8 @@ void main() {
               initialRoute: '/',
               routes: {
                 '/': (context) => const MyWorkScreen(),
-                RouteNames.ratings: (context) => const Scaffold(
-                  body: Text('Ratings Screen Target'),
-                ),
+                RouteNames.ratings: (context) =>
+                    const Scaffold(body: Text('Ratings Screen Target')),
               },
             ),
           ),

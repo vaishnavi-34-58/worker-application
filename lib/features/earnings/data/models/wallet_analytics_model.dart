@@ -75,7 +75,8 @@ class CategoryEarningsItem {
       categoryCode: code,
       categoryName: name.isNotEmpty ? name : resolveCategoryLabel(code),
       earningsMinor: (json['earningsMinor'] as num?)?.toInt() ?? 0,
-      completedShiftsCount: (json['completedShiftsCount'] as num?)?.toInt() ?? 0,
+      completedShiftsCount:
+          (json['completedShiftsCount'] as num?)?.toInt() ?? 0,
       percentage: (json['percentage'] as num?)?.toDouble() ?? 0.0,
     );
   }
@@ -120,13 +121,20 @@ class WalletAnalyticsResponse {
       to: json['to'] as String? ?? '',
       currency: json['currency'] as String? ?? 'INR',
       totalEarningsMinor: (json['totalEarningsMinor'] as num?)?.toInt() ?? 0,
-      completedShiftsCount: (json['completedShiftsCount'] as num?)?.toInt() ?? 0,
-      dailyEarnings: (json['dailyEarnings'] as List<dynamic>?)
-              ?.map((e) => DailyEarningsItem.fromJson(e as Map<String, dynamic>))
+      completedShiftsCount:
+          (json['completedShiftsCount'] as num?)?.toInt() ?? 0,
+      dailyEarnings:
+          (json['dailyEarnings'] as List<dynamic>?)
+              ?.map(
+                (e) => DailyEarningsItem.fromJson(e as Map<String, dynamic>),
+              )
               .toList() ??
           const [],
-      categoryBreakdown: (json['categoryBreakdown'] as List<dynamic>?)
-              ?.map((e) => CategoryEarningsItem.fromJson(e as Map<String, dynamic>))
+      categoryBreakdown:
+          (json['categoryBreakdown'] as List<dynamic>?)
+              ?.map(
+                (e) => CategoryEarningsItem.fromJson(e as Map<String, dynamic>),
+              )
               .toList() ??
           const [],
     );
@@ -143,4 +151,3 @@ class WalletAnalyticsResponse {
     'categoryBreakdown': categoryBreakdown.map((e) => e.toJson()).toList(),
   };
 }
-

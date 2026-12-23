@@ -49,19 +49,22 @@ class _ProfilePhotoAdjustScreenState extends State<ProfilePhotoAdjustScreen> {
 
     try {
       final isTest = Platform.environment.containsKey('FLUTTER_TEST');
-      final boundary = _cropBoundaryKey.currentContext?.findRenderObject()
-          as RenderRepaintBoundary?;
+      final boundary =
+          _cropBoundaryKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
 
       if (boundary != null && !isTest) {
         try {
           final ui.Image image = await boundary.toImage(pixelRatio: 2.0);
-          final byteData =
-              await image.toByteData(format: ui.ImageByteFormat.png);
+          final byteData = await image.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
           if (byteData != null) {
             final tempDir = Directory.systemTemp;
             final timestamp = DateTime.now().millisecondsSinceEpoch;
-            final adjustedFile =
-                File('${tempDir.path}/profile_adjusted_$timestamp.png');
+            final adjustedFile = File(
+              '${tempDir.path}/profile_adjusted_$timestamp.png',
+            );
             await adjustedFile.writeAsBytes(byteData.buffer.asUint8List());
 
             if (!mounted) return;
@@ -91,7 +94,9 @@ class _ProfilePhotoAdjustScreenState extends State<ProfilePhotoAdjustScreen> {
   @override
   Widget build(BuildContext context) {
     final screenSize = MediaQuery.of(context).size;
-    final cropBoxSize = (screenSize.width * 0.85).clamp(240.0, 320.0).toDouble();
+    final cropBoxSize = (screenSize.width * 0.85)
+        .clamp(240.0, 320.0)
+        .toDouble();
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -148,19 +153,22 @@ class _ProfilePhotoAdjustScreenState extends State<ProfilePhotoAdjustScreen> {
                             color: Colors.black,
                             child: InteractiveViewer(
                               transformationController: _transformController,
-                              boundaryMargin: const EdgeInsets.all(double.infinity),
+                              boundaryMargin: const EdgeInsets.all(
+                                double.infinity,
+                              ),
                               minScale: 1.0,
                               maxScale: 4.0,
                               child: Image.file(
                                 File(widget.imageFile.path),
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, error, stackTrace) => const Center(
-                                  child: Icon(
-                                    Icons.broken_image_rounded,
-                                    color: Colors.white38,
-                                    size: 48,
-                                  ),
-                                ),
+                                errorBuilder: (_, error, stackTrace) =>
+                                    const Center(
+                                      child: Icon(
+                                        Icons.broken_image_rounded,
+                                        color: Colors.white38,
+                                        size: 48,
+                                      ),
+                                    ),
                               ),
                             ),
                           ),
@@ -245,8 +253,9 @@ class _ProfilePhotoAdjustScreenState extends State<ProfilePhotoAdjustScreen> {
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            valueColor:
-                                AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Colors.white,
+                            ),
                           ),
                         )
                       : const Text(
@@ -306,10 +315,16 @@ class _CircleCropGuidePainter extends CustomPainter {
     canvas.clipPath(Path()..addOval(circleRect));
     canvas.drawLine(Offset(thirdW, 0), Offset(thirdW, size.height), gridPaint);
     canvas.drawLine(
-        Offset(thirdW * 2, 0), Offset(thirdW * 2, size.height), gridPaint);
+      Offset(thirdW * 2, 0),
+      Offset(thirdW * 2, size.height),
+      gridPaint,
+    );
     canvas.drawLine(Offset(0, thirdH), Offset(size.width, thirdH), gridPaint);
     canvas.drawLine(
-        Offset(0, thirdH * 2), Offset(size.width, thirdH * 2), gridPaint);
+      Offset(0, thirdH * 2),
+      Offset(size.width, thirdH * 2),
+      gridPaint,
+    );
     canvas.restore();
   }
 

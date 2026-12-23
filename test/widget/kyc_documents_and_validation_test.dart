@@ -42,15 +42,14 @@ class _MockOnboardingRepo implements OnboardingRepository {
   Future<DocumentUploadInstructionModel> requestPhotoUpload({
     required String contentType,
     required int sizeBytes,
-  }) async =>
-      const DocumentUploadInstructionModel(
-        documentId: 'photo_doc_1',
-        checkType: 'PHOTO',
-        uploadUrl: 'https://storage.example.com/photo',
-        httpMethod: 'PUT',
-        contentType: 'image/jpeg',
-        maxBytes: 1048576,
-      );
+  }) async => const DocumentUploadInstructionModel(
+    documentId: 'photo_doc_1',
+    checkType: 'PHOTO',
+    uploadUrl: 'https://storage.example.com/photo',
+    httpMethod: 'PUT',
+    contentType: 'image/jpeg',
+    maxBytes: 1048576,
+  );
 
   @override
   Future<void> confirmPhotoUpload(String photoId) async {}
@@ -63,15 +62,14 @@ class _MockOnboardingRepo implements OnboardingRepository {
     required String checkType,
     required String contentType,
     required int sizeBytes,
-  }) async =>
-      DocumentUploadInstructionModel(
-        documentId: 'doc_123',
-        checkType: checkType,
-        uploadUrl: 'https://storage.example.com/doc',
-        httpMethod: 'PUT',
-        contentType: contentType,
-        maxBytes: sizeBytes,
-      );
+  }) async => DocumentUploadInstructionModel(
+    documentId: 'doc_123',
+    checkType: checkType,
+    uploadUrl: 'https://storage.example.com/doc',
+    httpMethod: 'PUT',
+    contentType: contentType,
+    maxBytes: sizeBytes,
+  );
 
   @override
   Future<void> uploadDocumentFile({
@@ -101,7 +99,8 @@ class _MockOnboardingRepo implements OnboardingRepository {
   Future<List<Map<String, dynamic>>> getServiceCategories() async => [];
 
   @override
-  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async => [];
+  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async =>
+      [];
 
   @override
   Future<Map<String, dynamic>> getDraft() async => {};
@@ -114,43 +113,40 @@ class _MockOnboardingRepo implements OnboardingRepository {
 
   @override
   Future<VerificationStatusModel> getVerificationStatus() async =>
-      const VerificationStatusModel(
-        level: 'UNVERIFIED',
-        checks: [],
-      );
+      const VerificationStatusModel(level: 'UNVERIFIED', checks: []);
 
   @override
   Future<Map<String, dynamic>?> getPricingGuidance({
     required String category,
     String? areaId,
     String? engagement,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<Map<String, dynamic>?> getServiceAreaById(String areaId) async => null;
 
   @override
-  Future<Map<String, dynamic>?> getServiceCategoryById(String categoryId) async =>
-      null;
+  Future<Map<String, dynamic>?> getServiceCategoryById(
+    String categoryId,
+  ) async => null;
 
   @override
   Future<Map<String, dynamic>?> resolveServiceArea({
     required double latitude,
     required double longitude,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<WorkerProfileModel> setCriminalDeclaration({
     required bool hasCriminalRecord,
     String? details,
     required bool accepted,
-  }) async =>
-      const WorkerProfileModel(name: 'Worker');
+  }) async => const WorkerProfileModel(name: 'Worker');
 
   @override
-  Future<void> submitProfileForVerification([Map<String, dynamic>? data]) async {}
+  Future<void> submitProfileForVerification([
+    Map<String, dynamic>? data,
+  ]) async {}
 }
 
 void main() {
@@ -198,157 +194,181 @@ void main() {
       expect(categories[5].isFileBased, isFalse);
     });
 
-    test('Emergency Contact Verification automatically resolves as Submitted when contact exists', () {
-      final emergencyCategory = KycCategoryConfig.all.firstWhere(
-        (c) => c.type == KycCategoryType.emergency,
-      );
+    test(
+      'Emergency Contact Verification automatically resolves as Submitted when contact exists',
+      () {
+        final emergencyCategory = KycCategoryConfig.all.firstWhere(
+          (c) => c.type == KycCategoryType.emergency,
+        );
 
-      final status = emergencyCategory.evaluateStatus(
-        profile: const WorkerProfileModel(
-          name: 'Ananya Sharma',
-          emergencyContact: EmergencyContactModel(
-            name: 'Lakshmi Devi',
-            mobile: '9876543210',
+        final status = emergencyCategory.evaluateStatus(
+          profile: const WorkerProfileModel(
+            name: 'Ananya Sharma',
+            emergencyContact: EmergencyContactModel(
+              name: 'Lakshmi Devi',
+              mobile: '9876543210',
+            ),
           ),
-        ),
-      );
+        );
 
-      expect(status.rawStatus, 'SUBMITTED');
-      expect(status.statusLabel, 'Submitted');
-      expect(status.descriptionText, 'Submitted — Pending review');
-      expect(status.isSubmitted, isTrue);
-    });
+        expect(status.rawStatus, 'SUBMITTED');
+        expect(status.statusLabel, 'Submitted');
+        expect(status.descriptionText, 'Submitted — Pending review');
+        expect(status.isSubmitted, isTrue);
+      },
+    );
   });
 
   group('2. Registration Screen (KycUploadScreen)', () {
-    testWidgets('Displays all six document categories with correct titles and hierarchy', (tester) async {
-      tester.view.physicalSize = const Size(800, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Displays all six document categories with correct titles and hierarchy',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final mockRepo = _MockOnboardingRepo();
+        final mockRepo = _MockOnboardingRepo();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(mockRepo),
-          ],
-          child: const MaterialApp(
-            home: KycUploadScreen(),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingRepositoryProvider.overrideWithValue(mockRepo),
+            ],
+            child: const MaterialApp(home: KycUploadScreen()),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // All 6 categories present
-      expect(find.text('Aadhaar Identity Card'), findsOneWidget);
-      expect(find.text('Residential Address Proof'), findsOneWidget);
-      expect(find.text('Police Clearance / Criminal Declaration'), findsOneWidget);
-      expect(find.text('Prior Employment Reference'), findsOneWidget);
-      expect(find.text('Skill Certificate / Diploma'), findsOneWidget);
-      expect(find.text('Emergency Contact Verification'), findsOneWidget);
+        // All 6 categories present
+        expect(find.text('Aadhaar Identity Card'), findsOneWidget);
+        expect(find.text('Residential Address Proof'), findsOneWidget);
+        expect(
+          find.text('Police Clearance / Criminal Declaration'),
+          findsOneWidget,
+        );
+        expect(find.text('Prior Employment Reference'), findsOneWidget);
+        expect(find.text('Skill Certificate / Diploma'), findsOneWidget);
+        expect(find.text('Emergency Contact Verification'), findsOneWidget);
 
-      // Verify PAN and Voter ID are strictly absent
-      expect(find.text('PAN card'), findsNothing);
-      expect(find.text('Voter ID'), findsNothing);
+        // Verify PAN and Voter ID are strictly absent
+        expect(find.text('PAN card'), findsNothing);
+        expect(find.text('Voter ID'), findsNothing);
 
-      // Primary submit button exists
-      expect(find.text('Submit for Verification'), findsOneWidget);
-    });
+        // Primary submit button exists
+        expect(find.text('Submit for Verification'), findsOneWidget);
+      },
+    );
 
-    testWidgets('Validates mandatory documents on Submit and displays inline errors', (tester) async {
-      tester.view.physicalSize = const Size(800, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Validates mandatory documents on Submit and displays inline errors',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final mockRepo = _MockOnboardingRepo();
+        final mockRepo = _MockOnboardingRepo();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(mockRepo),
-          ],
-          child: const MaterialApp(
-            home: KycUploadScreen(),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingRepositoryProvider.overrideWithValue(mockRepo),
+            ],
+            child: const MaterialApp(home: KycUploadScreen()),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Tap Submit for Verification without files
-      await tester.tap(find.text('Submit for Verification'));
-      await tester.pumpAndSettle();
+        // Tap Submit for Verification without files
+        await tester.tap(find.text('Submit for Verification'));
+        await tester.pumpAndSettle();
 
-      // Mandatory errors appear
-      expect(find.text('Please upload front and back of your Aadhaar Card'), findsOneWidget);
-      expect(find.text('Please upload residential address proof document'), findsOneWidget);
-    });
+        // Mandatory errors appear
+        expect(
+          find.text('Please upload front and back of your Aadhaar Card'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Please upload residential address proof document'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 
   group('3. Documents & Verification Screen (DocumentsVerificationScreen)', () {
-    testWidgets('Renders all six categories and dynamically computes counts and statuses', (tester) async {
-      tester.view.physicalSize = const Size(800, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Renders all six categories and dynamically computes counts and statuses',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: DocumentsVerificationScreen(),
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(home: DocumentsVerificationScreen()),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Header lockup
-      expect(find.text('Documents & Verification'), findsOneWidget);
-      expect(find.text('KYC Compliance & Security ID Status'), findsOneWidget);
-      expect(find.text('Submitted Documents Checklist'), findsOneWidget);
+        // Header lockup
+        expect(find.text('Documents & Verification'), findsOneWidget);
+        expect(
+          find.text('KYC Compliance & Security ID Status'),
+          findsOneWidget,
+        );
+        expect(find.text('Submitted Documents Checklist'), findsOneWidget);
 
-      // 6 categories
-      expect(find.text('Aadhaar Identity Card'), findsOneWidget);
-      expect(find.text('Residential Address Proof'), findsOneWidget);
-      expect(find.text('Police Clearance / Criminal Declaration'), findsOneWidget);
-      expect(find.text('Prior Employee Reference'), findsOneWidget);
-      expect(find.text('Skill Certificate / License'), findsOneWidget);
-      expect(find.text('Emergency Contact Verification'), findsOneWidget);
+        // 6 categories
+        expect(find.text('Aadhaar Identity Card'), findsOneWidget);
+        expect(find.text('Residential Address Proof'), findsOneWidget);
+        expect(
+          find.text('Police Clearance / Criminal Declaration'),
+          findsOneWidget,
+        );
+        expect(find.text('Prior Employee Reference'), findsOneWidget);
+        expect(find.text('Skill Certificate / License'), findsOneWidget);
+        expect(find.text('Emergency Contact Verification'), findsOneWidget);
 
-      // Progress bar text
-      expect(find.textContaining('of 6 Documents Verified'), findsOneWidget);
-    });
+        // Progress bar text
+        expect(find.textContaining('of 6 Documents Verified'), findsOneWidget);
+      },
+    );
   });
 
   group('4. Profile Photo Upload Screen', () {
-    testWidgets('Skip for now button is completely removed from ProfilePhotoScreen', (tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Skip for now button is completely removed from ProfilePhotoScreen',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final mockRepo = _MockOnboardingRepo();
+        final mockRepo = _MockOnboardingRepo();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(mockRepo),
-          ],
-          child: const MaterialApp(
-            home: ProfilePhotoScreen(),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingRepositoryProvider.overrideWithValue(mockRepo),
+            ],
+            child: const MaterialApp(home: ProfilePhotoScreen()),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Assert "Skip for now" is completely gone
-      expect(find.text('Skip for now'), findsNothing);
-      expect(find.text('Skip'), findsNothing);
+        // Assert "Skip for now" is completely gone
+        expect(find.text('Skip for now'), findsNothing);
+        expect(find.text('Skip'), findsNothing);
 
-      // Primary Continue button is present
-      expect(find.text('Continue'), findsOneWidget);
-    });
+        // Primary Continue button is present
+        expect(find.text('Continue'), findsOneWidget);
+      },
+    );
   });
 
   group('5. Emergency Contact Validation (AddressScreen)', () {
-    testWidgets('Rejects fewer than 10 digits and numbers in contact name', (tester) async {
+    testWidgets('Rejects fewer than 10 digits and numbers in contact name', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -357,55 +377,94 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(mockRepo),
-          ],
-          child: const MaterialApp(
-            home: AddressScreen(),
-          ),
+          overrides: [onboardingRepositoryProvider.overrideWithValue(mockRepo)],
+          child: const MaterialApp(home: AddressScreen()),
         ),
       );
       await tester.pumpAndSettle();
 
       // Enter address fields so they pass
       await tester.enterText(
-        find.widgetWithText(TextField, 'e.g. Flat 402, Green Residency, near park'),
+        find.widgetWithText(
+          TextField,
+          'e.g. Flat 402, Green Residency, near park',
+        ),
         'Flat 402, Green Residency',
       );
       await tester.enterText(
         find.widgetWithText(TextField, 'e.g. Banjara Hills'),
         'Banjara Hills',
       );
-      await tester.enterText(find.widgetWithText(TextField, 'Hyderabad'), 'Hyderabad');
-      await tester.enterText(find.widgetWithText(TextField, '500034'), '560038');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Hyderabad'),
+        'Hyderabad',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, '500034'),
+        '560038',
+      );
       await tester.tap(find.text('Spouse'));
       await tester.pumpAndSettle();
 
       // Test 1: Emergency contact number with fewer than 10 digits
-      await tester.enterText(find.widgetWithText(TextField, 'Full name'), 'Ramesh Kumar');
-      await tester.enterText(find.widgetWithText(TextField, '9876543210'), '98765');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Full name'),
+        'Ramesh Kumar',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, '9876543210'),
+        '98765',
+      );
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Emergency contact number must be exactly 10 digits'), findsOneWidget);
+      expect(
+        find.text('Emergency contact number must be exactly 10 digits'),
+        findsOneWidget,
+      );
 
       // Test 2: Emergency contact name containing numbers
-      await tester.enterText(find.widgetWithText(TextField, 'Full name'), 'Ramesh123');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Full name'),
+        'Ramesh123',
+      );
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
       // Formatter or validator rejects numbers
-      final nameFieldText = tester.widget<TextField>(find.widgetWithText(TextField, 'Full name')).controller?.text;
+      final nameFieldText = tester
+          .widget<TextField>(find.widgetWithText(TextField, 'Full name'))
+          .controller
+          ?.text;
       // Either formatted out or rejected with validator error
-      expect(nameFieldText == 'Ramesh' || find.text('Emergency contact name cannot contain numbers').evaluate().isNotEmpty, isTrue);
+      expect(
+        nameFieldText == 'Ramesh' ||
+            find
+                .text('Emergency contact name cannot contain numbers')
+                .evaluate()
+                .isNotEmpty,
+        isTrue,
+      );
 
       // Test 3: Valid name and valid 10-digit number clears errors
-      await tester.enterText(find.widgetWithText(TextField, 'Full name'), 'Ramesh Kumar');
-      await tester.enterText(find.widgetWithText(TextField, '98765'), '9876543210');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Full name'),
+        'Ramesh Kumar',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, '98765'),
+        '9876543210',
+      );
       await tester.pumpAndSettle();
 
-      expect(find.text('Emergency contact number must be exactly 10 digits'), findsNothing);
-      expect(find.text('Emergency contact name cannot contain numbers'), findsNothing);
+      expect(
+        find.text('Emergency contact number must be exactly 10 digits'),
+        findsNothing,
+      );
+      expect(
+        find.text('Emergency contact name cannot contain numbers'),
+        findsNothing,
+      );
     });
   });
 }

@@ -81,7 +81,8 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
 
   String? get _mobile {
     final auth = ref.read(authStateProvider);
-    final mobile = auth.session?.mobile ??
+    final mobile =
+        auth.session?.mobile ??
         auth.pendingMobile ??
         ref.read(onboardingStateProvider).draftData['phone']?.toString() ??
         ref.read(onboardingStateProvider).profile?.mobile;
@@ -227,9 +228,9 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                             onPressed: () {
                               final validationError =
                                   AgeValidationUtils.validateDateOfBirth(
-                                temp,
-                                referenceDate: now,
-                              );
+                                    temp,
+                                    referenceDate: now,
+                                  );
                               if (validationError != null) {
                                 setSheetState(() {
                                   sheetError = validationError;
@@ -330,13 +331,18 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
       },
     );
     if (picked != null) {
-      final dobErr = AgeValidationUtils.validateDateOfBirth(picked, referenceDate: now);
+      final dobErr = AgeValidationUtils.validateDateOfBirth(
+        picked,
+        referenceDate: now,
+      );
       setState(() {
         _dateOfBirth = picked;
         _dobError = dobErr;
       });
       if (dobErr == null) {
-        ref.read(onboardingStateProvider.notifier).clearFieldError('dateOfBirth');
+        ref
+            .read(onboardingStateProvider.notifier)
+            .clearFieldError('dateOfBirth');
       }
     }
   }
@@ -374,10 +380,7 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
         defaultMessage: 'Could not save your details. Please retry.',
       );
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error),
-          backgroundColor: AppColors.danger,
-        ),
+        SnackBar(content: Text(error), backgroundColor: AppColors.danger),
       );
     }
   }

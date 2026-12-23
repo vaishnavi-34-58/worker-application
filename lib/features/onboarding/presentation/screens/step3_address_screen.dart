@@ -89,13 +89,16 @@ class _OnboardingStep3AddressScreenState
     });
 
     // BUG-006: Compare emergency contact number with registered number
-    final registeredMobile = ref.read(authStateProvider).session?.mobile ??
+    final registeredMobile =
+        ref.read(authStateProvider).session?.mobile ??
         ref.read(authStateProvider).pendingMobile ??
         ref.read(onboardingStateProvider).profile?.mobile;
     final emergencyPhone = _emergencyPhoneController.text.trim();
     if (PhoneNumberUtils.areSame(emergencyPhone, registeredMobile)) {
-      setState(() => _emergencyPhoneError =
-          'Emergency contact number cannot be the same as your registered mobile number.');
+      setState(
+        () => _emergencyPhoneError =
+            'Emergency contact number cannot be the same as your registered mobile number.',
+      );
       return;
     }
 
@@ -124,7 +127,9 @@ class _OnboardingStep3AddressScreenState
           for (final entry in obState.fieldErrors.entries) {
             final key = entry.key.toLowerCase();
             final msg = entry.value;
-            if (key == 'name' || key.contains('fullname') || key == 'legalname') {
+            if (key == 'name' ||
+                key.contains('fullname') ||
+                key == 'legalname') {
               _fullNameError = msg;
             } else if (key.contains('emergency') && key.contains('name')) {
               _emergencyNameError = msg;
@@ -361,7 +366,9 @@ class _OnboardingStep3AddressScreenState
                               if (v.trim().length < 2) {
                                 return 'City must be at least 2 characters';
                               }
-                              if (!RegExp(r"^[a-zA-Z\s\.\'\-]+$").hasMatch(v.trim())) {
+                              if (!RegExp(
+                                r"^[a-zA-Z\s\.\'\-]+$",
+                              ).hasMatch(v.trim())) {
                                 return 'City must contain only letters';
                               }
                               return null;
@@ -465,7 +472,9 @@ class _OnboardingStep3AddressScreenState
                         }
                       },
                       validator: (v) {
-                        if (v == null || v.trim().isEmpty || v.trim().length != 10) {
+                        if (v == null ||
+                            v.trim().isEmpty ||
+                            v.trim().length != 10) {
                           return 'Enter valid 10-digit emergency number';
                         }
                         final digits = v.replaceAll(RegExp(r'\D'), '');
@@ -475,10 +484,14 @@ class _OnboardingStep3AddressScreenState
                         if (!PhoneNumberUtils.isValidIndianMobile(digits)) {
                           return 'Mobile number must start with 6, 7, 8, or 9';
                         }
-                        final registeredMobile = ref.read(authStateProvider).session?.mobile ??
+                        final registeredMobile =
+                            ref.read(authStateProvider).session?.mobile ??
                             ref.read(authStateProvider).pendingMobile ??
                             ref.read(onboardingStateProvider).profile?.mobile;
-                        if (PhoneNumberUtils.areSame(digits, registeredMobile)) {
+                        if (PhoneNumberUtils.areSame(
+                          digits,
+                          registeredMobile,
+                        )) {
                           return 'Emergency contact number cannot be the same as your registered mobile number.';
                         }
                         return null;
@@ -539,8 +552,9 @@ class _OnboardingStep3AddressScreenState
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
-                          disabledBackgroundColor:
-                              AppColors.primary.withAlpha(128),
+                          disabledBackgroundColor: AppColors.primary.withAlpha(
+                            128,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),

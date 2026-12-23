@@ -5,6 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
 import 'package:sevanest_worker_app/core/services/location_service.dart';
 import 'package:sevanest_worker_app/core/utils/display_formatters.dart';
+import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
+import 'package:sevanest_worker_app/features/active_work/data/models/work_booking_model.dart';
 import 'package:sevanest_worker_app/features/active_work/presentation/state/work_booking_state.dart';
 import 'package:sevanest_worker_app/features/attendance/presentation/state/attendance_state.dart';
 import 'package:sevanest_worker_app/features/attendance/presentation/widgets/attendance_map_template.dart';
@@ -58,13 +60,105 @@ class _AttendanceStatusScreenState
   bool _isGeofenceVerified = false;
   double? _distanceFromHouseholdMeters;
   String? _actionErrorMessage;
+  WorkBookingModel? _latestBooking;
+  bool _isInitialRefreshPending = true;
+  bool _bookingRefreshFailed = false;
+  bool _isRefreshingBooking = false;
+  bool _isCheckInInProgress = false;
 
-  bool get _isCancelledBooking {
+  WorkBookingModel? get _currentBooking {
+    if (_latestBooking != null) return _latestBooking;
     try {
       final bookings = ref.read(workBookingStateProvider).bookings;
-      final match = bookings.where((b) => b.id == widget.bookingId).firstOrNull;
-      return match?.isCancelledOrClosed ?? false;
+      return bookings.where((b) => b.id == widget.bookingId).firstOrNull;
     } catch (_) {
+      return null;
+    }
+  }
+
+  bool get _isCancelledBooking => _currentBooking?.isCancelledOrClosed ?? false;
+
+  double? get _effectiveLatitude => _latestBooking?.latitude ?? widget.latitude;
+
+  double? get _effectiveLongitude =>
+      _latestBooking?.longitude ?? widget.longitude;
+
+  String? _ineligibleBookingMessage(WorkBookingModel? booking) {
+    if (_isInitialRefreshPending) {
+      return 'Refreshing latest booking details. Please wait a moment.';
+    }
+    if (_bookingRefreshFailed || _latestBooking == null) {
+      return 'Unable to verify booking details. Please tap Retry to refresh.';
+    }
+    final resolved = booking ?? _latestBooking;
+    if (resolved == null) {
+      return 'Unable to verify booking details. Please tap Retry to refresh.';
+    }
+    if (resolved.isCancelledOrClosed) {
+      return 'Attendance check-in is disabled for cancelled bookings.';
+    }
+    if (resolved.isCompleted) {
+      return 'This booking is already completed.';
+    }
+    if (resolved.status.toUpperCase() == 'PENDING_PAYMENT') {
+      return 'Check-in is not available while payment is pending.';
+    }
+    return null;
+  }
+
+  Future<bool> _refreshBookingDetails({
+    bool showErrorOnFailure = false,
+    bool showLoadingIndicator = false,
+  }) async {
+    if (_isRefreshingBooking) return false;
+    if (showLoadingIndicator && mounted) {
+      setState(() => _isRefreshingBooking = true);
+    }
+    try {
+      final detail = await ref
+          .read(workBookingRepositoryProvider)
+          .getBookingById(widget.bookingId);
+      if (!mounted) return false;
+      if (detail == null) {
+        setState(() {
+          _latestBooking = null;
+          _bookingRefreshFailed = true;
+          _isInitialRefreshPending = false;
+          _isRefreshingBooking = false;
+          if (showErrorOnFailure) {
+            _actionErrorMessage =
+                'Unable to retrieve the latest booking details. Please tap Retry.';
+          }
+        });
+        return false;
+      }
+      setState(() {
+        _latestBooking = detail;
+        _bookingRefreshFailed = false;
+        _isInitialRefreshPending = false;
+        _isRefreshingBooking = false;
+        if (_actionErrorMessage != null &&
+            (_actionErrorMessage!.contains('Unable to retrieve') ||
+                _actionErrorMessage!.contains('Unable to verify') ||
+                _actionErrorMessage!.contains('Unable to refresh'))) {
+          _actionErrorMessage = null;
+        }
+      });
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
+      setState(() {
+        _bookingRefreshFailed = true;
+        _isInitialRefreshPending = false;
+        _isRefreshingBooking = false;
+        if (showErrorOnFailure) {
+          _actionErrorMessage = PhoneNumberUtils.sanitizeErrorMessage(
+            e.toString(),
+            defaultMessage:
+                'Unable to retrieve the latest booking details. Please check your connection and try again.',
+          );
+        }
+      });
       return false;
     }
   }
@@ -74,9 +168,12 @@ class _AttendanceStatusScreenState
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await ref
-          .read(attendanceStateProvider.notifier)
-          .setBookingId(widget.bookingId);
+      await Future.wait([
+        ref
+            .read(attendanceStateProvider.notifier)
+            .setBookingId(widget.bookingId),
+        _refreshBookingDetails(showErrorOnFailure: true),
+      ]);
       if (!mounted) return;
       final state = ref.read(attendanceStateProvider);
       if (state.isCheckedIn && !state.isCheckedOut) {
@@ -136,82 +233,113 @@ class _AttendanceStatusScreenState
     return '${m}m';
   }
 
-  Future<void> _handleCheckIn() async {
-    if (_isCancelledBooking) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Check-in is disabled for cancelled bookings.'),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+  Future<void> _handleRetryCheckIn() async {
+    if (_isRefreshingBooking ||
+        _isCheckInInProgress ||
+        ref.read(attendanceStateProvider).isCheckingIn) {
       return;
     }
 
+    final refreshed = await _refreshBookingDetails(
+      showErrorOnFailure: true,
+      showLoadingIndicator: true,
+    );
+    if (!refreshed || !mounted) return;
+
+    final eligibilityError = _ineligibleBookingMessage(_currentBooking);
+    if (eligibilityError != null) {
+      setState(() => _actionErrorMessage = eligibilityError);
+      return;
+    }
+
+    await _handleCheckIn();
+  }
+
+  Future<void> _handleCheckIn() async {
+    if (_isCheckInInProgress ||
+        _isRefreshingBooking ||
+        _isInitialRefreshPending ||
+        ref.read(attendanceStateProvider).isCheckingIn) {
+      return;
+    }
+
+    final eligibilityError = _ineligibleBookingMessage(_currentBooking);
+    if (eligibilityError != null) {
+      setState(() => _actionErrorMessage = eligibilityError);
+      return;
+    }
+
+    setState(() => _isCheckInInProgress = true);
     try {
-      final coords = await ref
-          .read(locationServiceProvider)
-          .tryGetCurrentPositionIfSupported();
-      if (!mounted) return;
-      if (coords != null &&
-          widget.latitude != null &&
-          widget.longitude != null) {
-        final dist = LocationService.distanceMeters(
-          coords.latitude,
-          coords.longitude,
-          widget.latitude!,
-          widget.longitude!,
+      try {
+        final coords = await ref
+            .read(locationServiceProvider)
+            .tryGetCurrentPositionIfSupported();
+        if (!mounted) return;
+        final targetLat = _effectiveLatitude;
+        final targetLng = _effectiveLongitude;
+        if (coords != null && targetLat != null && targetLng != null) {
+          final dist = LocationService.distanceMeters(
+            coords.latitude,
+            coords.longitude,
+            targetLat,
+            targetLng,
+          );
+          setState(() {
+            _distanceFromHouseholdMeters = dist;
+            _isGeofenceVerified = dist <= 150.0;
+          });
+        } else if (coords != null) {
+          setState(() {
+            _distanceFromHouseholdMeters = null;
+            _isGeofenceVerified = false;
+          });
+        }
+      } on LocationException catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.message),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
         );
+        return;
+      }
+
+      if (_actionErrorMessage != null) {
+        setState(() => _actionErrorMessage = null);
+      }
+      ScaffoldMessenger.of(context).clearSnackBars();
+
+      final notifier = ref.read(attendanceStateProvider.notifier);
+      final ok = await notifier.checkIn(bookingId: widget.bookingId);
+      if (!mounted) return;
+      final currentState = ref.read(attendanceStateProvider);
+      if (ok) {
+        setState(() => _actionErrorMessage = null);
+        _syncShiftTimer();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              currentState.actionSuccess ??
+                  '✓ Checked in successfully at ${currentState.formattedCheckInTime ?? 'now'}.',
+            ),
+            backgroundColor: AppColors.success,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      } else {
+        final err = currentState.errorMessage;
         setState(() {
-          _distanceFromHouseholdMeters = dist;
-          _isGeofenceVerified = dist <= 150.0;
-        });
-      } else if (coords != null) {
-        setState(() {
-          _distanceFromHouseholdMeters = null;
-          _isGeofenceVerified = false;
+          _actionErrorMessage = err ?? 'Could not check in. Please retry.';
         });
       }
-    } on LocationException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
-    if (_actionErrorMessage != null) {
-      setState(() => _actionErrorMessage = null);
-    }
-    ScaffoldMessenger.of(context).clearSnackBars();
-
-    final notifier = ref.read(attendanceStateProvider.notifier);
-    final ok = await notifier.checkIn(bookingId: widget.bookingId);
-    if (!mounted) return;
-    final currentState = ref.read(attendanceStateProvider);
-    if (ok) {
-      setState(() => _actionErrorMessage = null);
-      _syncShiftTimer();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            currentState.actionSuccess ??
-                '✓ Checked in successfully at ${currentState.formattedCheckInTime ?? 'now'}.',
-          ),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 4),
-        ),
-      );
-    } else {
-      final err = currentState.errorMessage;
-      setState(() {
-        _actionErrorMessage = err ?? 'Could not check in. Please retry.';
-      });
+    } finally {
+      if (mounted) {
+        setState(() => _isCheckInInProgress = false);
+      }
     }
   }
 
@@ -339,9 +467,39 @@ class _AttendanceStatusScreenState
       _syncShiftTimer();
     }
 
+    final WorkBookingModel? booking = _currentBooking;
+    final String effectiveTitle =
+        (booking != null && booking.title.trim().isNotEmpty)
+        ? booking.title
+        : widget.categoryTitle;
+    final String effectiveCustomerName =
+        (booking != null && booking.customerName.trim().isNotEmpty)
+        ? booking.customerName
+        : widget.customerName;
+    final String effectiveLocality =
+        (booking != null && booking.area.trim().isNotEmpty)
+        ? booking.area
+        : widget.locality;
+    final String? effectiveCustomerAddress =
+        booking?.customerAddress ?? widget.customerAddress;
+    final String effectiveShiftTiming =
+        (booking != null &&
+            booking.scheduleTime.trim().isNotEmpty &&
+            booking.scheduleTime != 'Regular Shift')
+        ? booking.scheduleTime
+        : widget.shiftTiming;
+    final String? effectiveDateDescription =
+        (booking != null &&
+            booking.dateDescription.trim().isNotEmpty &&
+            booking.dateDescription != 'Active Assignment')
+        ? booking.dateDescription
+        : null;
+    final String effectiveStatusLabel =
+        booking?.displayStatusLabel ?? 'Active Roster';
+
     final String refDisplay = DisplayFormatters.formatBookingReference(
       widget.bookingId,
-      backendRef: widget.bookingReference,
+      backendRef: booking?.referenceId ?? widget.bookingReference,
     );
 
     return PopScope(
@@ -418,7 +576,7 @@ class _AttendanceStatusScreenState
                         children: [
                           Expanded(
                             child: Text(
-                              widget.categoryTitle,
+                              effectiveTitle,
                               style: const TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.bold,
@@ -434,19 +592,23 @@ class _AttendanceStatusScreenState
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.tealTint,
+                                color: _isCancelledBooking
+                                    ? AppColors.dangerTint
+                                    : AppColors.tealTint,
                                 borderRadius: BorderRadius.circular(9999),
                               ),
-                              child: const FittedBox(
+                              child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  'Active Roster',
+                                  effectiveStatusLabel,
                                   maxLines: 1,
                                   softWrap: false,
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.tealInk,
+                                    color: _isCancelledBooking
+                                        ? AppColors.dangerStrong
+                                        : AppColors.tealInk,
                                   ),
                                 ),
                               ),
@@ -456,7 +618,7 @@ class _AttendanceStatusScreenState
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        widget.customerName,
+                        effectiveCustomerName,
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
@@ -480,7 +642,7 @@ class _AttendanceStatusScreenState
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
-                                  widget.locality,
+                                  effectiveLocality,
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: AppColors.textMuted,
@@ -489,6 +651,28 @@ class _AttendanceStatusScreenState
                               ),
                             ],
                           ),
+                          if (effectiveDateDescription != null)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 14,
+                                  color: AppColors.textMuted,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    effectiveDateDescription,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.navy,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -500,7 +684,7 @@ class _AttendanceStatusScreenState
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
-                                  widget.shiftTiming,
+                                  effectiveShiftTiming,
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
@@ -719,11 +903,11 @@ class _AttendanceStatusScreenState
                 ] else ...[
                   // CASE: NOT CHECKED IN YET
                   AttendanceMapTemplate(
-                    customerName: widget.customerName,
-                    locality: widget.locality,
-                    customerAddress: widget.customerAddress,
-                    latitude: widget.latitude,
-                    longitude: widget.longitude,
+                    customerName: effectiveCustomerName,
+                    locality: effectiveLocality,
+                    customerAddress: effectiveCustomerAddress,
+                    latitude: _effectiveLatitude,
+                    longitude: _effectiveLongitude,
                     isVerified: _isGeofenceVerified,
                     isGeofenceVerified: _isGeofenceVerified,
                     isCancelled: _isCancelledBooking,
@@ -863,9 +1047,14 @@ class _AttendanceStatusScreenState
                           ),
                         ),
                         TextButton(
-                          onPressed: isCheckedIn && !isCheckedOut
-                              ? _handleCheckOut
-                              : _handleCheckIn,
+                          onPressed:
+                              (_isRefreshingBooking ||
+                                  state.isCheckingIn ||
+                                  _isCheckInInProgress)
+                              ? null
+                              : (isCheckedIn && !isCheckedOut
+                                    ? _handleCheckOut
+                                    : _handleRetryCheckIn),
                           style: TextButton.styleFrom(
                             foregroundColor: AppColors.dangerStrong,
                             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1004,7 +1193,10 @@ class _AttendanceStatusScreenState
                     width: double.infinity,
                     height: 52,
                     child: ElevatedButton.icon(
-                      icon: state.isCheckingIn
+                      icon:
+                          (state.isCheckingIn ||
+                              _isCheckInInProgress ||
+                              _isRefreshingBooking)
                           ? const SizedBox(
                               width: 18,
                               height: 18,
@@ -1020,9 +1212,11 @@ class _AttendanceStatusScreenState
                               size: 20,
                             ),
                       label: Text(
-                        state.isCheckingIn
+                        (state.isCheckingIn || _isCheckInInProgress)
                             ? 'Checking in...'
-                            : 'Verify Location & Check-In',
+                            : (_isRefreshingBooking
+                                  ? 'Refreshing status...'
+                                  : 'Verify Location & Check-In'),
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
@@ -1036,7 +1230,14 @@ class _AttendanceStatusScreenState
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      onPressed: state.isCheckingIn ? null : _handleCheckIn,
+                      onPressed:
+                          (state.isCheckingIn ||
+                              _isCheckInInProgress ||
+                              _isRefreshingBooking ||
+                              _isInitialRefreshPending ||
+                              _bookingRefreshFailed)
+                          ? null
+                          : _handleCheckIn,
                     ),
                   ),
                 ],

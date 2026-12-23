@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
 import 'package:sevanest_worker_app/features/ratings/data/models/rating_model.dart';
 import 'package:sevanest_worker_app/features/ratings/data/repositories/ratings_repository_impl.dart';
 
@@ -66,7 +67,10 @@ class RatingsNotifier extends Notifier<RatingsState> {
       if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Unable to load ratings: ${e.toString()}',
+        errorMessage: PhoneNumberUtils.sanitizeErrorMessage(
+          e.toString(),
+          defaultMessage: 'Unable to load ratings. Please try again.',
+        ),
       );
     }
   }

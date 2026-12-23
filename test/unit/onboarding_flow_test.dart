@@ -93,18 +93,15 @@ void main() {
       );
     });
 
-    test(
-      'resumes at availability for PART_TIME after preferences saved',
-      () {
-        expect(
-          OnboardingFlow.resumeRoute(const {
-            'engagementPreference': 'PART_TIME',
-            'areaIds': ['area_1'],
-          }, null),
-          RouteNames.availability,
-        );
-      },
-    );
+    test('resumes at availability for PART_TIME after preferences saved', () {
+      expect(
+        OnboardingFlow.resumeRoute(const {
+          'engagementPreference': 'PART_TIME',
+          'areaIds': ['area_1'],
+        }, null),
+        RouteNames.availability,
+      );
+    });
 
     test('resumes at KYC success after upload completes', () {
       expect(

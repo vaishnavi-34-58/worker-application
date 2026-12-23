@@ -561,7 +561,7 @@ class CategoryEngagementConfig {
 
   /// User-friendly message shown whenever two availability windows overlap.
   static const String overlappingTimeWindowsMessage =
-      'These time slots overlap. Please change the timings so each slot has a different time.';
+      'Your selected shifts overlap. Please choose different time slots.';
 
   /// Returns true when `[startA, endA)` and `[startB, endB)` overlap in time
   /// (`startA < endB && startB < endA`). Adjacent windows such as `06:00-12:00`

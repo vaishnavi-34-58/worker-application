@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/app/route_names.dart';
+import 'package:sevanest_worker_app/core/config/support_contact_config.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
 import 'package:sevanest_worker_app/features/notifications/presentation/state/notifications_state.dart';
 import 'package:sevanest_worker_app/features/support/data/models/support_ticket_model.dart';
@@ -21,6 +22,49 @@ class SupportScreen extends ConsumerStatefulWidget {
 }
 
 class _SupportScreenState extends ConsumerState<SupportScreen> {
+  Future<void> _callSupportHelpline(String phone) async {
+    try {
+      final launcher = ref.read(phoneCallLauncherProvider);
+      final launched = await launcher(Uri(scheme: 'tel', path: phone));
+      if (!mounted) return;
+      if (!launched) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Unable to open phone dialer. Please dial $phone manually.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Unable to open phone dialer. Please dial $phone manually.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Widget _buildHelplineCard(BuildContext context) {
+    final contactAsync = ref.watch(supportContactProvider);
+    return contactAsync.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => _SupportHelplineCard(phone: null, onCall: null),
+      data: (contact) {
+        final phone = contact.sanitizedPhone;
+        return _SupportHelplineCard(
+          phone: phone,
+          onCall: phone != null ? () => _callSupportHelpline(phone) : null,
+        );
+      },
+    );
+  }
+
   Future<void> _refreshSupport() async {
     final notifier = ref.read(supportStateProvider.notifier);
     await Future.wait<void>([
@@ -338,6 +382,10 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 16),
+
+                  // Support Helpline Card (from backend app-config)
+                  _buildHelplineCard(context),
                   const SizedBox(height: 24),
 
                   // Active Support Requests Section Header
@@ -583,6 +631,101 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SupportHelplineCard extends StatelessWidget {
+  const _SupportHelplineCard({required this.phone, required this.onCall});
+
+  final String? phone;
+  final VoidCallback? onCall;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPhone = phone != null && phone!.isNotEmpty;
+    return Container(
+      key: const Key('supportHelplineCard'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.lineWarm),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08000000),
+            blurRadius: 4,
+            offset: Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: hasPhone ? AppColors.tealTint : AppColors.background,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              hasPhone ? Icons.call_rounded : Icons.phone_disabled_rounded,
+              size: 20,
+              color: hasPhone ? AppColors.tealInk : AppColors.textMuted,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Support Helpline',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.navy,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  hasPhone
+                      ? phone!
+                      : 'Helpline number currently unavailable. Please create a support request above.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (hasPhone && onCall != null) ...[
+            const SizedBox(width: 8),
+            ElevatedButton.icon(
+              key: const Key('supportHelplineCallButton'),
+              onPressed: onCall,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.navy,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                minimumSize: const Size(0, 36),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(Icons.call_rounded, size: 15),
+              label: const Text(
+                'Call',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

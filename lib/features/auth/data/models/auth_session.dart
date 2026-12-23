@@ -23,7 +23,8 @@ class AuthSession {
           json['userId'] as String? ??
           user?['id'] as String?,
       mobile: mobile,
-      isNewUser: (user?['isNewUser'] as bool?) ??
+      isNewUser:
+          (user?['isNewUser'] as bool?) ??
           (json['isNewUser'] as bool?) ??
           false,
     );

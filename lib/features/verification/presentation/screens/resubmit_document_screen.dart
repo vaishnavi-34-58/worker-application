@@ -114,7 +114,10 @@ class _ResubmitDocumentScreenState
           _initialRejectedSizeBytes ??
           (serverDocIsDifferent ? null : latestDoc?.sizeBytes) ??
           storedDoc?.fileSizeBytes,
-      rejectedContentDigest: _initialRejectedFileDigest,
+      rejectedContentDigest:
+          _initialRejectedFileDigest ??
+          (serverDocIsDifferent ? null : latestDoc?.contentDigest) ??
+          storedDoc?.fileDigest,
       rejectedLocalFilePath: _initialRejectedLocalPath,
     );
   }
@@ -156,7 +159,8 @@ class _ResubmitDocumentScreenState
     _initialRejectedFileName = initialDoc?.fileName ?? initialStored?.fileName;
     _initialRejectedSizeBytes =
         initialDoc?.sizeBytes ?? initialStored?.fileSizeBytes;
-    _initialRejectedFileDigest = initialStored?.fileDigest;
+    _initialRejectedFileDigest =
+        initialDoc?.contentDigest ?? initialStored?.fileDigest;
     _initialRejectedLocalPath = initialStored?.localFilePath;
     final profEmp = obState.profile?.previousEmployer;
     final draftEmp =

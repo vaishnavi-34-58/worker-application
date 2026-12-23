@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
 import 'package:sevanest_worker_app/core/utils/display_formatters.dart';
+import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
 import 'package:sevanest_worker_app/features/jobs/data/models/job_opportunity_model.dart';
 import 'package:sevanest_worker_app/features/jobs/data/repositories/jobs_repository_impl.dart';
 import 'package:sevanest_worker_app/features/jobs/presentation/screens/booking_decision_result_screen.dart';
@@ -75,7 +76,10 @@ class _JobRequirementSummaryScreenState
       if (!mounted) return;
       setState(() {
         _isLoadingDetails = false;
-        _loadError = 'Failed to load booking details: $e';
+        _loadError = PhoneNumberUtils.sanitizeErrorMessage(
+          e.toString(),
+          defaultMessage: 'Unable to load booking details. Please try again.',
+        );
       });
     }
   }

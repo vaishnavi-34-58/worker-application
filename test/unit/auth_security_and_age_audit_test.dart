@@ -52,7 +52,10 @@ class MockAuthRepository implements AuthRepository {
   Future<AuthSession?> restoreSession() async => null;
 
   @override
-  Future<void> registerDeviceToken({required String token, required String platform}) async {}
+  Future<void> registerDeviceToken({
+    required String token,
+    required String platform,
+  }) async {}
 
   @override
   Future<void> unbindDeviceToken() async {}
@@ -64,7 +67,8 @@ class MockAuthRepository implements AuthRepository {
   Future<void> revokeSession(String sessionId) async {}
 
   @override
-  Future<DeletionRequestModel> requestAccountDeletion({String? reason}) async => throw UnimplementedError();
+  Future<DeletionRequestModel> requestAccountDeletion({String? reason}) async =>
+      throw UnimplementedError();
 
   @override
   Future<DeletionRequestModel?> getAccountDeletionStatus() async => null;
@@ -81,7 +85,11 @@ class MockOnboardingRepo implements OnboardingRepository {
   Future<WorkerProfileModel?> getProfile() async => mockProfile;
 
   @override
-  Future<void> createProfile({required String name, String? dateOfBirth, String? gender}) async {
+  Future<void> createProfile({
+    required String name,
+    String? dateOfBirth,
+    String? gender,
+  }) async {
     mockProfile = WorkerProfileModel(
       name: name,
       dateOfBirth: dateOfBirth,
@@ -91,12 +99,16 @@ class MockOnboardingRepo implements OnboardingRepository {
   }
 
   @override
-  Future<void> updateProfileStep(Map<String, dynamic> stepData, {String? defaultName}) async {
-    mockProfile = (mockProfile ?? const WorkerProfileModel(name: 'Worker')).copyWith(
-      name: stepData['name'] as String?,
-      dateOfBirth: stepData['dateOfBirth'] as String?,
-      gender: stepData['gender'] as String?,
-    );
+  Future<void> updateProfileStep(
+    Map<String, dynamic> stepData, {
+    String? defaultName,
+  }) async {
+    mockProfile = (mockProfile ?? const WorkerProfileModel(name: 'Worker'))
+        .copyWith(
+          name: stepData['name'] as String?,
+          dateOfBirth: stepData['dateOfBirth'] as String?,
+          gender: stepData['gender'] as String?,
+        );
   }
 
   @override
@@ -128,9 +140,7 @@ void main() {
     setUp(() {
       mockAuthRepo = MockAuthRepository();
       container = ProviderContainer(
-        overrides: [
-          authRepositoryProvider.overrideWithValue(mockAuthRepo),
-        ],
+        overrides: [authRepositoryProvider.overrideWithValue(mockAuthRepo)],
       );
     });
 
@@ -142,27 +152,30 @@ void main() {
       expect(authState.session, isNull);
     });
 
-    test('2. Registered number with valid OTP establishes authenticated session', () async {
-      final notifier = container.read(authStateProvider.notifier);
-      await notifier.sendOtp('9876543210');
+    test(
+      '2. Registered number with valid OTP establishes authenticated session',
+      () async {
+        final notifier = container.read(authStateProvider.notifier);
+        await notifier.sendOtp('9876543210');
 
-      mockAuthRepo.mockSessionToReturn = const AuthSession(
-        accessToken: 'access_jwt_xyz',
-        refreshToken: 'refresh_jwt_xyz',
-        workerId: 'worker_reg_01',
-        mobile: '9876543210',
-        isNewUser: false,
-      );
+        mockAuthRepo.mockSessionToReturn = const AuthSession(
+          accessToken: 'access_jwt_xyz',
+          refreshToken: 'refresh_jwt_xyz',
+          workerId: 'worker_reg_01',
+          mobile: '9876543210',
+          isNewUser: false,
+        );
 
-      final success = await notifier.verifyOtp('123456');
-      expect(success, isTrue);
+        final success = await notifier.verifyOtp('123456');
+        expect(success, isTrue);
 
-      final state = container.read(authStateProvider);
-      expect(state.status, equals(AuthStatus.authenticated));
-      expect(state.session?.accessToken, equals('access_jwt_xyz'));
-      expect(state.session?.isNewUser, isFalse);
-      expect(state.errorMessage, isNull);
-    });
+        final state = container.read(authStateProvider);
+        expect(state.status, equals(AuthStatus.authenticated));
+        expect(state.session?.accessToken, equals('access_jwt_xyz'));
+        expect(state.session?.isNewUser, isFalse);
+        expect(state.errorMessage, isNull);
+      },
+    );
 
     test('3. Unregistered number returns isNewUser true', () async {
       final notifier = container.read(authStateProvider.notifier);
@@ -183,39 +196,46 @@ void main() {
       expect(state.session?.isNewUser, isTrue);
     });
 
-    test('4. Invalid OTP rejects and does NOT establish authenticated session', () async {
-      final notifier = container.read(authStateProvider.notifier);
-      await notifier.sendOtp('9876543210');
+    test(
+      '4. Invalid OTP rejects and does NOT establish authenticated session',
+      () async {
+        final notifier = container.read(authStateProvider.notifier);
+        await notifier.sendOtp('9876543210');
 
-      mockAuthRepo.shouldThrowOnVerify = true;
-      mockAuthRepo.verifyErrorMsg = 'Invalid verification code';
-      mockAuthRepo.verifyStatusCode = 400;
+        mockAuthRepo.shouldThrowOnVerify = true;
+        mockAuthRepo.verifyErrorMsg = 'Invalid verification code';
+        mockAuthRepo.verifyStatusCode = 400;
 
-      final success = await notifier.verifyOtp('000000');
-      expect(success, isFalse);
+        final success = await notifier.verifyOtp('000000');
+        expect(success, isFalse);
 
-      final state = container.read(authStateProvider);
-      expect(state.status, equals(AuthStatus.unauthenticated));
-      expect(state.session, isNull);
-      expect(state.errorMessage, equals('Invalid verification code'));
-    });
+        final state = container.read(authStateProvider);
+        expect(state.status, equals(AuthStatus.unauthenticated));
+        expect(state.session, isNull);
+        expect(state.errorMessage, equals('Invalid verification code'));
+      },
+    );
 
-    test('5. OTP verification failure with server error handles error cleanly', () async {
-      final notifier = container.read(authStateProvider.notifier);
-      await notifier.sendOtp('9876543210');
+    test(
+      '5. OTP verification failure with server error handles error cleanly',
+      () async {
+        final notifier = container.read(authStateProvider.notifier);
+        await notifier.sendOtp('9876543210');
 
-      mockAuthRepo.shouldThrowOnVerify = true;
-      mockAuthRepo.verifyErrorMsg = 'Server error occurred during verification';
-      mockAuthRepo.verifyStatusCode = 500;
+        mockAuthRepo.shouldThrowOnVerify = true;
+        mockAuthRepo.verifyErrorMsg =
+            'Server error occurred during verification';
+        mockAuthRepo.verifyStatusCode = 500;
 
-      final success = await notifier.verifyOtp('999999');
-      expect(success, isFalse);
+        final success = await notifier.verifyOtp('999999');
+        expect(success, isFalse);
 
-      final state = container.read(authStateProvider);
-      expect(state.status, equals(AuthStatus.unauthenticated));
-      expect(state.session, isNull);
-      expect(state.errorMessage, contains('Server error'));
-    });
+        final state = container.read(authStateProvider);
+        expect(state.status, equals(AuthStatus.unauthenticated));
+        expect(state.session, isNull);
+        expect(state.errorMessage, contains('Server error'));
+      },
+    );
 
     test('6. Empty or missing tokens reject authentication', () async {
       final notifier = container.read(authStateProvider.notifier);
@@ -293,8 +313,14 @@ void main() {
 
       expect(success, isFalse);
       final state = container.read(onboardingStateProvider);
-      expect(state.errorMessage, equals('Workers must be at least 18 years old to register.'));
-      expect(state.fieldErrors['dateOfBirth'], equals('Workers must be at least 18 years old to register.'));
+      expect(
+        state.errorMessage,
+        equals('Workers must be at least 18 years old to register.'),
+      );
+      expect(
+        state.fieldErrors['dateOfBirth'],
+        equals('Workers must be at least 18 years old to register.'),
+      );
     });
 
     test('2. savePersonalDetails rejects future date of birth', () async {
@@ -307,8 +333,14 @@ void main() {
 
       expect(success, isFalse);
       final state = container.read(onboardingStateProvider);
-      expect(state.errorMessage, equals('Date of birth cannot be in the future.'));
-      expect(state.fieldErrors['dateOfBirth'], equals('Date of birth cannot be in the future.'));
+      expect(
+        state.errorMessage,
+        equals('Date of birth cannot be in the future.'),
+      );
+      expect(
+        state.fieldErrors['dateOfBirth'],
+        equals('Date of birth cannot be in the future.'),
+      );
     });
 
     test('3. savePersonalDetails rejects missing date of birth', () async {

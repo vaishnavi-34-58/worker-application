@@ -71,7 +71,8 @@ class _OnboardingStep6PreferencesScreenState
     if (draft['engagementPreference'] != null) {
       _engagement = draft['engagementPreference'] as String;
     }
-    final selectedRoles = (draft['roles'] as List?)?.cast<String>() ??
+    final selectedRoles =
+        (draft['roles'] as List?)?.cast<String>() ??
         obState.profile?.categoryIds ??
         [];
     if (selectedRoles.isNotEmpty) {
@@ -86,7 +87,8 @@ class _OnboardingStep6PreferencesScreenState
           draft['salaryCadence'] ??
           obState.profile?.salaryPeriod,
     );
-    final rawSalary = draft['expectedSalary'] ?? obState.profile?.expectedSalary;
+    final rawSalary =
+        draft['expectedSalary'] ?? obState.profile?.expectedSalary;
     if (rawSalary != null && rawSalary.toString().trim().isNotEmpty) {
       final salaryStr = rawSalary.toString().trim();
       _salaryController.text = salaryStr;
@@ -268,10 +270,7 @@ class _OnboardingStep6PreferencesScreenState
     } on LocationException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.message),
-            backgroundColor: AppColors.error,
-          ),
+          SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
         );
       }
     } catch (e) {
@@ -405,7 +404,9 @@ class _OnboardingStep6PreferencesScreenState
             onPressed: _isSubmitting
                 ? null
                 : () {
-                    debugPrint('[ONBOARDING] Confirm & Submit confirmed in dialog');
+                    debugPrint(
+                      '[ONBOARDING] Confirm & Submit confirmed in dialog',
+                    );
                     Navigator.pop(ctx);
                     _submitApplication();
                   },
@@ -435,7 +436,9 @@ class _OnboardingStep6PreferencesScreenState
         '[ONBOARDING] Local validation started: areas=${_selectedAreas.length}, timings=${_selectedTimings.length}, salary=$salaryValue, basis=${basis?.apiValue}, engagement=$_engagement',
       );
       if (_backendAreas.isEmpty) {
-        debugPrint('[ONBOARDING] Fetching backend service areas for mapping...');
+        debugPrint(
+          '[ONBOARDING] Fetching backend service areas for mapping...',
+        );
         try {
           _backendAreas = await ref
               .read(onboardingRepositoryProvider)
@@ -721,11 +724,16 @@ class _OnboardingStep6PreferencesScreenState
             Builder(
               builder: (context) {
                 final obDraft = ref.watch(onboardingStateProvider).draftData;
-                final selectedRoles = (obDraft['roles'] as List?)?.cast<String>() ??
+                final selectedRoles =
+                    (obDraft['roles'] as List?)?.cast<String>() ??
                     ref.watch(onboardingStateProvider).profile?.categoryIds ??
                     [];
-                final effectiveCategory = _activeCategory ?? (selectedRoles.isNotEmpty ? selectedRoles.first : null);
-                final config = CategoryEngagementConfig.resolve(effectiveCategory);
+                final effectiveCategory =
+                    _activeCategory ??
+                    (selectedRoles.isNotEmpty ? selectedRoles.first : null);
+                final config = CategoryEngagementConfig.resolve(
+                  effectiveCategory,
+                );
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -771,9 +779,17 @@ class _OnboardingStep6PreferencesScreenState
                                   if (val) {
                                     setState(() {
                                       _activeCategory = role;
-                                      final newCfg = CategoryEngagementConfig.resolve(role);
-                                      if (!newCfg.allowedEngagements.any((e) => e.value == _engagement)) {
-                                        _engagement = newCfg.allowedEngagements.first.value;
+                                      final newCfg =
+                                          CategoryEngagementConfig.resolve(
+                                            role,
+                                          );
+                                      if (!newCfg.allowedEngagements.any(
+                                        (e) => e.value == _engagement,
+                                      )) {
+                                        _engagement = newCfg
+                                            .allowedEngagements
+                                            .first
+                                            .value;
                                       }
                                     });
                                   }
@@ -781,8 +797,12 @@ class _OnboardingStep6PreferencesScreenState
                                 selectedColor: AppColors.primaryLight,
                                 labelStyle: TextStyle(
                                   fontSize: 11,
-                                  fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
-                                  color: isCurrent ? AppColors.primaryDark : AppColors.textSecondary,
+                                  fontWeight: isCurrent
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                                  color: isCurrent
+                                      ? AppColors.primaryDark
+                                      : AppColors.textSecondary,
                                 ),
                               ),
                             );
@@ -794,7 +814,10 @@ class _OnboardingStep6PreferencesScreenState
                     Container(
                       key: const Key('exampleRequirementContainer'),
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.primaryBgTint,
                         borderRadius: BorderRadius.circular(8),
@@ -864,7 +887,9 @@ class _OnboardingStep6PreferencesScreenState
                     color: isSelected
                         ? AppColors.primaryDark
                         : AppColors.textHeadline,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
                   ),
                 );
               }).toList(),
@@ -912,25 +937,27 @@ class _OnboardingStep6PreferencesScreenState
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (final amount in _getSalaryPresetsForBasis(_selectedBasis))
+                  for (final amount in _getSalaryPresetsForBasis(
+                    _selectedBasis,
+                  ))
                     Padding(
                       padding: const EdgeInsets.only(right: 6.0),
                       child: ActionChip(
                         label: Text('₹${_formatThousands(amount)}'),
                         backgroundColor:
                             _salaryController.text.trim() == amount.toString()
-                                ? AppColors.primaryLight
-                                : AppColors.background,
+                            ? AppColors.primaryLight
+                            : AppColors.background,
                         labelStyle: TextStyle(
                           fontSize: 11,
                           fontWeight:
                               _salaryController.text.trim() == amount.toString()
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                           color:
                               _salaryController.text.trim() == amount.toString()
-                                  ? AppColors.primaryDark
-                                  : AppColors.textHeadline,
+                              ? AppColors.primaryDark
+                              : AppColors.textHeadline,
                         ),
                         onPressed: () {
                           setState(() {
@@ -1094,8 +1121,10 @@ class _OnboardingStep6PreferencesScreenState
                         },
                       )
                     : null,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 filled: true,
                 fillColor: AppColors.background,
                 border: OutlineInputBorder(
@@ -1116,8 +1145,8 @@ class _OnboardingStep6PreferencesScreenState
                 final filtered = query.isEmpty
                     ? _preferredAreas
                     : _preferredAreas
-                        .where((a) => a.toLowerCase().contains(query))
-                        .toList();
+                          .where((a) => a.toLowerCase().contains(query))
+                          .toList();
                 final exactMatch = _preferredAreas.any(
                   (a) => a.toLowerCase() == query,
                 );
@@ -1191,8 +1220,10 @@ class _OnboardingStep6PreferencesScreenState
               },
             ),
             if (_areaSearchQuery.isNotEmpty &&
-                _selectedAreas.any((a) =>
-                    !a.toLowerCase().contains(_areaSearchQuery.toLowerCase()))) ...[
+                _selectedAreas.any(
+                  (a) =>
+                      !a.toLowerCase().contains(_areaSearchQuery.toLowerCase()),
+                )) ...[
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
@@ -1203,8 +1234,11 @@ class _OnboardingStep6PreferencesScreenState
                     'Also selected: ',
                     style: TextStyle(fontSize: 11, color: AppColors.textMuted),
                   ),
-                  for (final area in _selectedAreas.where((a) =>
-                      !a.toLowerCase().contains(_areaSearchQuery.toLowerCase())))
+                  for (final area in _selectedAreas.where(
+                    (a) => !a.toLowerCase().contains(
+                      _areaSearchQuery.toLowerCase(),
+                    ),
+                  ))
                     Chip(
                       label: Text(area, style: const TextStyle(fontSize: 11)),
                       backgroundColor: AppColors.primaryLight,

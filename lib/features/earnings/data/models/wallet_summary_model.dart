@@ -33,9 +33,18 @@ class WalletSummaryModel {
     }
 
     return WalletSummaryModel(
-      availableBalanceMinor: parseMinor(json['availableBalanceMinor'], json['availableBalance']),
-      pendingEarningsMinor: parseMinor(json['pendingEarningsMinor'], json['pendingEarnings']),
-      totalEarningsMinor: parseMinor(json['totalEarningsMinor'], json['totalEarnings']),
+      availableBalanceMinor: parseMinor(
+        json['availableBalanceMinor'],
+        json['availableBalance'],
+      ),
+      pendingEarningsMinor: parseMinor(
+        json['pendingEarningsMinor'],
+        json['pendingEarnings'],
+      ),
+      totalEarningsMinor: parseMinor(
+        json['totalEarningsMinor'],
+        json['totalEarnings'],
+      ),
       totalPaidMinor: parseMinor(json['totalPaidMinor'], json['totalPaid']),
       currency: json['currency'] as String? ?? 'INR',
       updatedAt: json['updatedAt'] as String?,
@@ -60,7 +69,8 @@ class WalletSummaryModel {
     String? updatedAt,
   }) {
     return WalletSummaryModel(
-      availableBalanceMinor: availableBalanceMinor ?? this.availableBalanceMinor,
+      availableBalanceMinor:
+          availableBalanceMinor ?? this.availableBalanceMinor,
       pendingEarningsMinor: pendingEarningsMinor ?? this.pendingEarningsMinor,
       totalEarningsMinor: totalEarningsMinor ?? this.totalEarningsMinor,
       totalPaidMinor: totalPaidMinor ?? this.totalPaidMinor,
@@ -69,4 +79,3 @@ class WalletSummaryModel {
     );
   }
 }
-

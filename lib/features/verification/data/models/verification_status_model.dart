@@ -286,6 +286,7 @@ class DocumentViewModel {
     this.fileName,
     this.fileUrl,
     this.documentType,
+    this.contentDigest,
     this.createdAt,
   });
 
@@ -297,6 +298,7 @@ class DocumentViewModel {
   final String? fileName;
   final String? fileUrl;
   final String? documentType;
+  final String? contentDigest;
   final DateTime? createdAt;
 
   bool get isSuperseded {
@@ -341,6 +343,18 @@ class DocumentViewModel {
                   json['viewUrl'])
               ?.toString(),
       documentType: (json['documentType'] ?? json['type'])?.toString(),
+      contentDigest: () {
+        final raw =
+            (json['sha256'] ??
+                    json['contentHash'] ??
+                    json['fileHash'] ??
+                    json['checksum'] ??
+                    json['digest'] ??
+                    json['fileDigest'])
+                ?.toString()
+                .trim();
+        return (raw != null && raw.isNotEmpty) ? raw : null;
+      }(),
       createdAt: rawCreated != null
           ? DateTime.tryParse(rawCreated.toString())
           : null,
@@ -356,6 +370,7 @@ class DocumentViewModel {
     if (fileName != null) 'fileName': fileName,
     if (fileUrl != null) 'fileUrl': fileUrl,
     if (documentType != null) 'documentType': documentType,
+    if (contentDigest != null) 'contentDigest': contentDigest,
     if (createdAt != null) 'createdAt': createdAt!.toUtc().toIso8601String(),
   };
 }

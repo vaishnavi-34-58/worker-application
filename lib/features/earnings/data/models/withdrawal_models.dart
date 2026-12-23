@@ -25,7 +25,8 @@ class WithdrawalRecordModel {
   final String id;
   final int amountMinor;
   final String currency;
-  final String status; // 'REQUESTED', 'PROCESSING', 'PAID', 'FAILED', 'REJECTED', 'CANCELLED'
+  final String
+  status; // 'REQUESTED', 'PROCESSING', 'PAID', 'FAILED', 'REJECTED', 'CANCELLED'
   final String bankAccountId;
   final String bankAccountMasked;
   final String? failureReason;
@@ -48,7 +49,8 @@ class WithdrawalRecordModel {
   bool get isRequested => status.toUpperCase() == 'REQUESTED';
   bool get isProcessing => status.toUpperCase() == 'PROCESSING';
   bool get isPaid => status.toUpperCase() == 'PAID';
-  bool get isFailed => status.toUpperCase() == 'FAILED' || status.toUpperCase() == 'REJECTED';
+  bool get isFailed =>
+      status.toUpperCase() == 'FAILED' || status.toUpperCase() == 'REJECTED';
   bool get isCancelled => status.toUpperCase() == 'CANCELLED';
 
   String get displayStatus {
@@ -109,8 +111,12 @@ class PayoutPageResponse {
 
   factory PayoutPageResponse.fromJson(Map<String, dynamic> json) {
     return PayoutPageResponse(
-      data: (json['data'] as List<dynamic>?)
-              ?.map((e) => WithdrawalRecordModel.fromJson(e as Map<String, dynamic>))
+      data:
+          (json['data'] as List<dynamic>?)
+              ?.map(
+                (e) =>
+                    WithdrawalRecordModel.fromJson(e as Map<String, dynamic>),
+              )
               .toList() ??
           const [],
       meta: json['meta'] is Map<String, dynamic>
@@ -119,4 +125,3 @@ class PayoutPageResponse {
     );
   }
 }
-

@@ -102,7 +102,7 @@ class _MockOnboardingRepository implements OnboardingRepository {
           'city': 'Kurnool',
           'pincode': '518001',
           'active': true,
-        }
+        },
       ];
     }
     return serviceAreas;
@@ -169,360 +169,380 @@ class _MockLocationService extends LocationService {
 
 void main() {
   group('BUG-010: Language selection options & Other option', () {
-    testWidgets('WorkExperienceScreen offers comprehensive languages and Other custom text input', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'WorkExperienceScreen offers comprehensive languages and Other custom text input',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      final repo = _MockOnboardingRepository();
-      repo.draft = {'experienceYears': 3};
+        final repo = _MockOnboardingRepository();
+        repo.draft = {'experienceYears': 3};
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(repo),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            routes: {
-              RouteNames.workPreferences: (_) => const Scaffold(),
-            },
-            home: const Scaffold(
-              body: WorkExperienceScreen(),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              routes: {RouteNames.workPreferences: (_) => const Scaffold()},
+              home: const Scaffold(body: WorkExperienceScreen()),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Verify comprehensive language options exist (including Telugu, Tamil, Kannada, etc.)
-      expect(find.text('Telugu'), findsOneWidget);
-      expect(find.text('Hindi'), findsOneWidget);
-      expect(find.text('English'), findsOneWidget);
-      expect(find.text('Tamil'), findsOneWidget);
-      expect(find.text('Kannada'), findsOneWidget);
-      expect(find.text('Marathi'), findsOneWidget);
-      expect(find.text('Odia'), findsOneWidget);
+        // Verify comprehensive language options exist (including Telugu, Tamil, Kannada, etc.)
+        expect(find.text('Telugu'), findsOneWidget);
+        expect(find.text('Hindi'), findsOneWidget);
+        expect(find.text('English'), findsOneWidget);
+        expect(find.text('Tamil'), findsOneWidget);
+        expect(find.text('Kannada'), findsOneWidget);
+        expect(find.text('Marathi'), findsOneWidget);
+        expect(find.text('Odia'), findsOneWidget);
 
-      // Verify 'Other' chip exists
-      final otherChip = find.byKey(const Key('otherLanguageChip'));
-      expect(otherChip, findsOneWidget);
+        // Verify 'Other' chip exists
+        final otherChip = find.byKey(const Key('otherLanguageChip'));
+        expect(otherChip, findsOneWidget);
 
-      // Tap 'Other' chip to open custom language input
-      await tester.ensureVisible(otherChip);
-      await tester.tap(otherChip);
-      await tester.pumpAndSettle();
+        // Tap 'Other' chip to open custom language input
+        await tester.ensureVisible(otherChip);
+        await tester.tap(otherChip);
+        await tester.pumpAndSettle();
 
-      // Verify custom language text input appears
-      final customInput = find.byKey(const Key('otherLanguageTextInput'));
-      expect(customInput, findsOneWidget);
+        // Verify custom language text input appears
+        final customInput = find.byKey(const Key('otherLanguageTextInput'));
+        expect(customInput, findsOneWidget);
 
-      // Type a custom dialect/language e.g. "Tulu"
-      await tester.enterText(customInput, 'Tulu');
-      await tester.pumpAndSettle();
+        // Type a custom dialect/language e.g. "Tulu"
+        await tester.enterText(customInput, 'Tulu');
+        await tester.pumpAndSettle();
 
-      // Verify 'Tulu' or 'Other' appears in preferred language options
-      expect(find.byKey(const Key('preferredOtherLanguageChip')), findsOneWidget);
-      expect(find.text('Tulu'), findsWidgets);
+        // Verify 'Tulu' or 'Other' appears in preferred language options
+        expect(
+          find.byKey(const Key('preferredOtherLanguageChip')),
+          findsOneWidget,
+        );
+        expect(find.text('Tulu'), findsWidgets);
 
-      // Select an experience level
-      await tester.tap(find.text('3-5 years'));
-      await tester.pumpAndSettle();
+        // Select an experience level
+        await tester.tap(find.text('3-5 years'));
+        await tester.pumpAndSettle();
 
-      // Select Telugu and tap Continue
-      final teluguChip = find.text('Telugu');
-      await tester.tap(teluguChip);
-      await tester.pumpAndSettle();
+        // Select Telugu and tap Continue
+        final teluguChip = find.text('Telugu');
+        await tester.tap(teluguChip);
+        await tester.pumpAndSettle();
 
-      final continueBtn = find.text('Continue');
-      await tester.ensureVisible(continueBtn);
-      await tester.tap(continueBtn);
-      await tester.pumpAndSettle();
+        final continueBtn = find.text('Continue');
+        await tester.ensureVisible(continueBtn);
+        await tester.tap(continueBtn);
+        await tester.pumpAndSettle();
 
-      // Verify repository received the updated languages list including the custom language
-      expect(repo.lastUpdatedStep, isNotNull);
-      final languagesSent = repo.lastUpdatedStep!['languages'] as List;
-      expect(languagesSent, contains('te'));
-      expect(languagesSent.any((l) => l == 'tu' || l == 'Tulu'), isTrue);
-    });
+        // Verify repository received the updated languages list including the custom language
+        expect(repo.lastUpdatedStep, isNotNull);
+        final languagesSent = repo.lastUpdatedStep!['languages'] as List;
+        expect(languagesSent, contains('te'));
+        expect(languagesSent.any((l) => l == 'tu' || l == 'Tulu'), isTrue);
+      },
+    );
   });
 
   group('BUG-26: Home Address search suggestions and population', () {
-    testWidgets('Home Address search displays backend suggestions and populates address on selection', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'Home Address search displays backend suggestions and populates address on selection',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      final repo = _MockOnboardingRepository();
-      final locService = _MockLocationService();
+        final repo = _MockOnboardingRepository();
+        final locService = _MockLocationService();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(repo),
-            locationServiceProvider.overrideWithValue(locService),
-            authStateProvider.overrideWith(() => _TestAuthNotifier('9876543210')),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const Scaffold(
-              body: AddressScreen(),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingRepositoryProvider.overrideWithValue(repo),
+              locationServiceProvider.overrideWithValue(locService),
+              authStateProvider.overrideWith(
+                () => _TestAuthNotifier('9876543210'),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const Scaffold(body: AddressScreen()),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      final searchInput = find.byKey(const Key('homeAddressSearchInput'));
-      expect(searchInput, findsOneWidget);
+        final searchInput = find.byKey(const Key('homeAddressSearchInput'));
+        expect(searchInput, findsOneWidget);
 
-      // Type "Banjara" into search field
-      await tester.enterText(searchInput, 'Banjara');
-      await tester.pumpAndSettle();
+        // Type "Banjara" into search field
+        await tester.enterText(searchInput, 'Banjara');
+        await tester.pumpAndSettle();
 
-      // Suggestions dropdown should be visible
-      expect(find.byKey(const Key('addressSearchSuggestionsContainer')), findsOneWidget);
-      expect(find.text('Banjara Hills'), findsOneWidget);
+        // Suggestions dropdown should be visible
+        expect(
+          find.byKey(const Key('addressSearchSuggestionsContainer')),
+          findsOneWidget,
+        );
+        expect(find.text('Banjara Hills'), findsOneWidget);
 
-      // Tap the suggestion
-      final suggestion = find.byKey(const Key('suggestion_area_banjara'));
-      expect(suggestion, findsOneWidget);
-      await tester.tap(suggestion);
-      await tester.pumpAndSettle();
+        // Tap the suggestion
+        final suggestion = find.byKey(const Key('suggestion_area_banjara'));
+        expect(suggestion, findsOneWidget);
+        await tester.tap(suggestion);
+        await tester.pumpAndSettle();
 
-      // Verify fields are populated
-      expect(find.text('Banjara Hills'), findsWidgets);
-      expect(find.text('Hyderabad'), findsWidgets);
-      expect(find.text('500034'), findsWidgets);
+        // Verify fields are populated
+        expect(find.text('Banjara Hills'), findsWidgets);
+        expect(find.text('Hyderabad'), findsWidgets);
+        expect(find.text('500034'), findsWidgets);
 
-      // Verify suggestions container is dismissed after selection
-      expect(find.byKey(const Key('addressSearchSuggestionsContainer')), findsNothing);
+        // Verify suggestions container is dismissed after selection
+        expect(
+          find.byKey(const Key('addressSearchSuggestionsContainer')),
+          findsNothing,
+        );
 
-      // Verify current location button is still intact
-      expect(find.byKey(const Key('useCurrentLocationButton')), findsOneWidget);
-    });
+        // Verify current location button is still intact
+        expect(
+          find.byKey(const Key('useCurrentLocationButton')),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('Home Address search queries backend for out-of-initial-list query e.g. Kurnool', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'Home Address search queries backend for out-of-initial-list query e.g. Kurnool',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      final repo = _MockOnboardingRepository();
+        final repo = _MockOnboardingRepository();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(repo),
-            authStateProvider.overrideWith(() => _TestAuthNotifier('9876543210')),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const Scaffold(
-              body: AddressScreen(),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingRepositoryProvider.overrideWithValue(repo),
+              authStateProvider.overrideWith(
+                () => _TestAuthNotifier('9876543210'),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const Scaffold(body: AddressScreen()),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      final searchInput = find.byKey(const Key('homeAddressSearchInput'));
+        final searchInput = find.byKey(const Key('homeAddressSearchInput'));
 
-      // Type "Kurnool" which triggers backend search
-      await tester.enterText(searchInput, 'Kurnool');
-      await tester.pumpAndSettle();
+        // Type "Kurnool" which triggers backend search
+        await tester.enterText(searchInput, 'Kurnool');
+        await tester.pumpAndSettle();
 
-      // Suggestions should appear with Kurnool from backend
-      expect(find.byKey(const Key('addressSearchSuggestionsContainer')), findsOneWidget);
-      expect(find.text('Kurnool Old City'), findsOneWidget);
+        // Suggestions should appear with Kurnool from backend
+        expect(
+          find.byKey(const Key('addressSearchSuggestionsContainer')),
+          findsOneWidget,
+        );
+        expect(find.text('Kurnool Old City'), findsOneWidget);
 
-      // Select it
-      final suggestion = find.byKey(const Key('suggestion_area_kurnool_main'));
-      await tester.tap(suggestion);
-      await tester.pumpAndSettle();
+        // Select it
+        final suggestion = find.byKey(
+          const Key('suggestion_area_kurnool_main'),
+        );
+        await tester.tap(suggestion);
+        await tester.pumpAndSettle();
 
-      expect(find.text('Kurnool Old City'), findsWidgets);
-      expect(find.text('Kurnool'), findsOneWidget);
-      expect(find.text('518001'), findsOneWidget);
-    });
+        expect(find.text('Kurnool Old City'), findsWidgets);
+        expect(find.text('Kurnool'), findsOneWidget);
+        expect(find.text('518001'), findsOneWidget);
+      },
+    );
   });
 
   group('BUG-27: Hyderabad address placeholders', () {
-    testWidgets('Area, City, and Pincode fields show Hyderabad placeholders instead of Bengaluru', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'Area, City, and Pincode fields show Hyderabad placeholders instead of Bengaluru',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      final repo = _MockOnboardingRepository();
+        final repo = _MockOnboardingRepository();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(repo),
-            authStateProvider.overrideWith(() => _TestAuthNotifier('9876543210')),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const Scaffold(
-              body: AddressScreen(),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingRepositoryProvider.overrideWithValue(repo),
+              authStateProvider.overrideWith(
+                () => _TestAuthNotifier('9876543210'),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const Scaffold(body: AddressScreen()),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Verify Area placeholder is Hyderabad example
-      expect(find.text('e.g. Banjara Hills'), findsOneWidget);
-      expect(find.text('e.g. Indiranagar'), findsNothing);
+        // Verify Area placeholder is Hyderabad example
+        expect(find.text('e.g. Banjara Hills'), findsOneWidget);
+        expect(find.text('e.g. Indiranagar'), findsNothing);
 
-      // Verify City placeholder is Hyderabad
-      expect(find.text('Hyderabad'), findsOneWidget);
-      expect(find.text('Bengaluru'), findsNothing);
+        // Verify City placeholder is Hyderabad
+        expect(find.text('Hyderabad'), findsOneWidget);
+        expect(find.text('Bengaluru'), findsNothing);
 
-      // Verify Pincode placeholder is Hyderabad pincode
-      expect(find.text('500034'), findsOneWidget);
-      expect(find.text('560038'), findsNothing);
-    });
+        // Verify Pincode placeholder is Hyderabad pincode
+        expect(find.text('500034'), findsOneWidget);
+        expect(find.text('560038'), findsNothing);
+      },
+    );
   });
 
   group('BUG-28: Always-visible +91 prefix on Previous Employer contact', () {
-    testWidgets('+91 prefix is visible before focus, during typing, and after blur', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      '+91 prefix is visible before focus, during typing, and after blur',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      final repo = _MockOnboardingRepository();
+        final repo = _MockOnboardingRepository();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(repo),
-            authStateProvider.overrideWith(() => _TestAuthNotifier('9876543210')),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: Scaffold(
-              body: OnboardingStep4ReferenceScreen(
-                onNext: () {},
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingRepositoryProvider.overrideWithValue(repo),
+              authStateProvider.overrideWith(
+                () => _TestAuthNotifier('9876543210'),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: Scaffold(
+                body: OnboardingStep4ReferenceScreen(onNext: () {}),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // 1. Before focus: verify '+91' is rendered and visible
-      expect(find.text('+91'), findsOneWidget);
+        // 1. Before focus: verify '+91' is rendered and visible
+        expect(find.text('+91'), findsOneWidget);
 
-      // 2. Focus and type phone number into referee phone field
-      final textFields = find.byType(TextFormField);
-      final phoneField = textFields.at(1); // Employer/referee phone field
-      await tester.tap(phoneField);
-      await tester.pumpAndSettle();
-      expect(find.text('+91'), findsOneWidget);
+        // 2. Focus and type phone number into referee phone field
+        final textFields = find.byType(TextFormField);
+        final phoneField = textFields.at(1); // Employer/referee phone field
+        await tester.tap(phoneField);
+        await tester.pumpAndSettle();
+        expect(find.text('+91'), findsOneWidget);
 
-      await tester.enterText(phoneField, '9123456789');
-      await tester.pumpAndSettle();
+        await tester.enterText(phoneField, '9123456789');
+        await tester.pumpAndSettle();
 
-      // Verify '+91' remains visible while typing
-      expect(find.text('+91'), findsOneWidget);
-      expect(find.text('9123456789'), findsOneWidget);
+        // Verify '+91' remains visible while typing
+        expect(find.text('+91'), findsOneWidget);
+        expect(find.text('9123456789'), findsOneWidget);
 
-      // 3. Blur by tapping another field
-      final nameField = textFields.at(0);
-      await tester.tap(nameField);
-      await tester.pumpAndSettle();
+        // 3. Blur by tapping another field
+        final nameField = textFields.at(0);
+        await tester.tap(nameField);
+        await tester.pumpAndSettle();
 
-      // Verify '+91' remains visible after blur
-      expect(find.text('+91'), findsOneWidget);
-    });
+        // Verify '+91' remains visible after blur
+        expect(find.text('+91'), findsOneWidget);
+      },
+    );
   });
 
   group('BUG-29: Previous Employer / Supervisor Name validation', () {
-    testWidgets('Rejects numeric characters in employer/referee name with clear error', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'Rejects numeric characters in employer/referee name with clear error',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      final repo = _MockOnboardingRepository();
+        final repo = _MockOnboardingRepository();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(repo),
-            authStateProvider.overrideWith(() => _TestAuthNotifier('9876543210')),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: Scaffold(
-              body: OnboardingStep4ReferenceScreen(
-                onNext: () {},
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingRepositoryProvider.overrideWithValue(repo),
+              authStateProvider.overrideWith(
+                () => _TestAuthNotifier('9876543210'),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: Scaffold(
+                body: OnboardingStep4ReferenceScreen(onNext: () {}),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      final textFields = find.byType(TextFormField);
-      final nameField = textFields.at(0);
-      final phoneField = textFields.at(1);
+        final textFields = find.byType(TextFormField);
+        final nameField = textFields.at(0);
+        final phoneField = textFields.at(1);
 
-      // Enter numbers into employer name (e.g., 'Raj123' or '12345')
-      await tester.enterText(nameField, 'Raj123');
-      await tester.enterText(phoneField, '9123456789');
-      await tester.pumpAndSettle();
+        // Enter numbers into employer name (e.g., 'Raj123' or '12345')
+        await tester.enterText(nameField, 'Raj123');
+        await tester.enterText(phoneField, '9123456789');
+        await tester.pumpAndSettle();
 
-      // Tap Next/Continue
-      final nextBtn = find.text('Next');
-      await tester.ensureVisible(nextBtn);
-      await tester.tap(nextBtn);
-      await tester.pumpAndSettle();
+        // Tap Next/Continue
+        final nextBtn = find.text('Next');
+        await tester.ensureVisible(nextBtn);
+        await tester.tap(nextBtn);
+        await tester.pumpAndSettle();
 
-      // Validation error must appear rejecting numbers
-      expect(find.text('Employer name cannot contain numbers'), findsOneWidget);
-      expect(repo.savedPreviousEmployer, isNull);
+        // Validation error must appear rejecting numbers
+        expect(
+          find.text('Employer name cannot contain numbers'),
+          findsOneWidget,
+        );
+        expect(repo.savedPreviousEmployer, isNull);
 
-      // Now enter valid alphabetic name with standard punctuation (e.g. 'Anand Sharma')
-      await tester.enterText(nameField, 'Anand Sharma');
-      await tester.pumpAndSettle();
+        // Now enter valid alphabetic name with standard punctuation (e.g. 'Anand Sharma')
+        await tester.enterText(nameField, 'Anand Sharma');
+        await tester.pumpAndSettle();
 
-      await tester.tap(nextBtn);
-      await tester.pumpAndSettle();
+        await tester.tap(nextBtn);
+        await tester.pumpAndSettle();
 
-      // Error disappears and employer details are saved
-      expect(find.text('Employer name cannot contain numbers'), findsNothing);
-      expect(repo.savedPreviousEmployer?['name'], 'Anand Sharma');
-      expect(repo.savedPreviousEmployer?['mobile'], '9123456789');
-    });
+        // Error disappears and employer details are saved
+        expect(find.text('Employer name cannot contain numbers'), findsNothing);
+        expect(repo.savedPreviousEmployer?['name'], 'Anand Sharma');
+        expect(repo.savedPreviousEmployer?['mobile'], '9123456789');
+      },
+    );
   });
 }

@@ -43,7 +43,9 @@ class SecureTokenStorage implements TokenStorage {
       await clearTokens();
       return null;
     } catch (e) {
-      debugPrint('[SECURITY] Unexpected secure storage read error for "$key": $e');
+      debugPrint(
+        '[SECURITY] Unexpected secure storage read error for "$key": $e',
+      );
       return null;
     }
   }

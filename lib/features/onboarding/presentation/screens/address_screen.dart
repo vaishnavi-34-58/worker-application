@@ -167,7 +167,8 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     } else if (!RegExp(r'^[6-9]\d{9}$').hasMatch(emPhone)) {
       _emergencyPhoneError = 'Mobile number must start with 6, 7, 8, or 9';
     } else {
-      final registeredMobile = ref.read(authStateProvider).session?.mobile ??
+      final registeredMobile =
+          ref.read(authStateProvider).session?.mobile ??
           ref.read(authStateProvider).pendingMobile ??
           ref.read(onboardingStateProvider).draftData['phone']?.toString() ??
           ref.read(onboardingStateProvider).profile?.mobile;
@@ -253,8 +254,9 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
 
   Future<void> _loadServiceAreas() async {
     try {
-      final areas =
-          await ref.read(onboardingRepositoryProvider).getServiceAreas();
+      final areas = await ref
+          .read(onboardingRepositoryProvider)
+          .getServiceAreas();
       if (mounted) {
         setState(() {
           _serviceAreas = areas;
@@ -301,23 +303,24 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
           .read(onboardingRepositoryProvider)
           .getServiceAreas(city: q)
           .then((backendAreas) {
-        if (!mounted || _searchController.text.trim().toLowerCase() != q) {
-          return;
-        }
-        if (backendAreas.isNotEmpty) {
-          setState(() {
-            for (final ba in backendAreas) {
-              final id = ba['id']?.toString();
-              if (id != null &&
-                  !_serviceAreas.any((e) => e['id']?.toString() == id)) {
-                _serviceAreas.add(ba);
-              }
+            if (!mounted || _searchController.text.trim().toLowerCase() != q) {
+              return;
             }
-            _filteredSuggestions = backendAreas;
-            _showSuggestions = true;
-          });
-        }
-      }).catchError((_) {});
+            if (backendAreas.isNotEmpty) {
+              setState(() {
+                for (final ba in backendAreas) {
+                  final id = ba['id']?.toString();
+                  if (id != null &&
+                      !_serviceAreas.any((e) => e['id']?.toString() == id)) {
+                    _serviceAreas.add(ba);
+                  }
+                }
+                _filteredSuggestions = backendAreas;
+                _showSuggestions = true;
+              });
+            }
+          })
+          .catchError((_) {});
     }
   }
 
@@ -326,8 +329,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
         .toString()
         .trim();
     final cityName = (item['city'] ?? '').toString().trim();
-    final pin =
-        (item['pincode'] ?? item['postalCode'] ?? '').toString().trim();
+    final pin = (item['pincode'] ?? item['postalCode'] ?? '').toString().trim();
 
     setState(() {
       if (areaName.isNotEmpty) {
@@ -382,22 +384,21 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
       if (!mounted) return;
 
       if (resolved != null) {
-        var areaName = (resolved['area'] ??
-                resolved['areaName'] ??
-                resolved['name'] ??
-                '')
-            .toString()
-            .trim();
+        var areaName =
+            (resolved['area'] ?? resolved['areaName'] ?? resolved['name'] ?? '')
+                .toString()
+                .trim();
         var cityName = (resolved['city'] ?? '').toString().trim();
         final pin = (resolved['pincode'] ?? resolved['postalCode'] ?? '')
             .toString()
             .trim();
-        final line = (resolved['line'] ??
-                resolved['address'] ??
-                resolved['formattedAddress'] ??
-                '')
-            .toString()
-            .trim();
+        final line =
+            (resolved['line'] ??
+                    resolved['address'] ??
+                    resolved['formattedAddress'] ??
+                    '')
+                .toString()
+                .trim();
 
         if (cityName.isEmpty && areaName.contains(',')) {
           final parts = areaName.split(',').map((s) => s.trim()).toList();
@@ -466,12 +467,18 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
         String detectedCity = '';
         String detectedPin = '';
 
-        if (coords.latitude >= 15.5 && coords.latitude <= 16.2 && coords.longitude >= 77.7 && coords.longitude <= 78.3) {
+        if (coords.latitude >= 15.5 &&
+            coords.latitude <= 16.2 &&
+            coords.longitude >= 77.7 &&
+            coords.longitude <= 78.3) {
           detectedArea = 'Kurnool';
           detectedCity = 'Kurnool';
           detectedPin = '518001';
           readableLocation = 'Kurnool, Andhra Pradesh';
-        } else if (coords.latitude >= 17.2 && coords.latitude <= 17.6 && coords.longitude >= 78.2 && coords.longitude <= 78.7) {
+        } else if (coords.latitude >= 17.2 &&
+            coords.latitude <= 17.6 &&
+            coords.longitude >= 78.2 &&
+            coords.longitude <= 78.7) {
           detectedCity = 'Hyderabad';
           readableLocation = 'Hyderabad, Telangana';
         }
@@ -486,7 +493,8 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
             _cityController.text = detectedCity;
             _cityError = null;
           }
-          if (detectedPin.isNotEmpty && _pincodeController.text.trim().isEmpty) {
+          if (detectedPin.isNotEmpty &&
+              _pincodeController.text.trim().isEmpty) {
             _pincodeController.text = detectedPin;
             _pincodeError = null;
           }
@@ -573,10 +581,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
         defaultMessage: 'Could not save your address. Please retry.',
       );
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error),
-          backgroundColor: AppColors.danger,
-        ),
+        SnackBar(content: Text(error), backgroundColor: AppColors.danger),
       );
     }
   }
@@ -617,8 +622,11 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
                 children: [
                   if (_searchController.text.isNotEmpty && !_locating)
                     IconButton(
-                      icon: const Icon(Icons.close_rounded,
-                          size: 18, color: AppColors.textMuted),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: AppColors.textMuted,
+                      ),
                       tooltip: 'Clear search',
                       onPressed: () {
                         _searchController.clear();
@@ -679,59 +687,58 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: _filteredSuggestions.take(5).map((item) {
-                    final areaName = (item['name'] ??
-                            item['area'] ??
-                            item['areaName'] ??
-                            '')
-                        .toString()
-                        .trim();
-                    final cityName = (item['city'] ?? '').toString().trim();
-                    final pin = (item['pincode'] ??
-                            item['postalCode'] ??
-                            '')
-                        .toString()
-                        .trim();
-                    final subtitle = cityName.isNotEmpty
-                        ? (pin.isNotEmpty ? '$cityName • $pin' : cityName)
-                        : pin;
-                    return ListTile(
-                      key: Key('suggestion_${item['id'] ?? areaName}'),
-                      dense: true,
-                      leading: const Icon(
-                        Icons.location_on_outlined,
-                        color: AppColors.tealInk,
-                        size: 20,
-                      ),
-                      title: Text(
-                        areaName,
-                        style: const TextStyle(
-                          fontFamily: AppTheme.sans,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.navy,
+                      final areaName =
+                          (item['name'] ??
+                                  item['area'] ??
+                                  item['areaName'] ??
+                                  '')
+                              .toString()
+                              .trim();
+                      final cityName = (item['city'] ?? '').toString().trim();
+                      final pin = (item['pincode'] ?? item['postalCode'] ?? '')
+                          .toString()
+                          .trim();
+                      final subtitle = cityName.isNotEmpty
+                          ? (pin.isNotEmpty ? '$cityName • $pin' : cityName)
+                          : pin;
+                      return ListTile(
+                        key: Key('suggestion_${item['id'] ?? areaName}'),
+                        dense: true,
+                        leading: const Icon(
+                          Icons.location_on_outlined,
+                          color: AppColors.tealInk,
+                          size: 20,
                         ),
-                      ),
-                      subtitle: subtitle.isNotEmpty
-                          ? Text(
-                              subtitle,
-                              style: const TextStyle(
-                                fontFamily: AppTheme.sans,
-                                fontSize: 12,
-                                color: AppColors.textMuted,
-                              ),
-                            )
-                          : null,
-                      trailing: const Icon(
-                        Icons.north_west_rounded,
-                        size: 14,
-                        color: AppColors.textPlaceholder,
-                      ),
-                      onTap: () => _selectAreaSuggestion(item),
-                    );
-                  }).toList(),
+                        title: Text(
+                          areaName,
+                          style: const TextStyle(
+                            fontFamily: AppTheme.sans,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.navy,
+                          ),
+                        ),
+                        subtitle: subtitle.isNotEmpty
+                            ? Text(
+                                subtitle,
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.sans,
+                                  fontSize: 12,
+                                  color: AppColors.textMuted,
+                                ),
+                              )
+                            : null,
+                        trailing: const Icon(
+                          Icons.north_west_rounded,
+                          size: 14,
+                          color: AppColors.textPlaceholder,
+                        ),
+                        onTap: () => _selectAreaSuggestion(item),
+                      );
+                    }).toList(),
+                  ),
                 ),
-              ),
-            )
+              )
             else if (_searchController.text.trim().length >= 2)
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 8),
@@ -814,10 +821,14 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
                 ),
               ),
               style: OutlinedButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                side:
-                    const BorderSide(color: AppColors.borderLight, width: 1.2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                side: const BorderSide(
+                  color: AppColors.borderLight,
+                  width: 1.2,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -926,9 +937,14 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
                 children: [
                   const SnFieldLabel('Pincode', required: true),
                   TextField(
+                    key: const Key('homeAddressPincodeField'),
                     controller: _pincodeController,
                     keyboardType: TextInputType.number,
                     maxLength: 6,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6),
+                    ],
                     onChanged: (_) {
                       if (_pincodeError != null) {
                         setState(() => _pincodeError = null);

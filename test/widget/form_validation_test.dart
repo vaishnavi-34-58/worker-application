@@ -163,10 +163,7 @@ class _FailingLocationService extends LocationService {
   }
 }
 
-Widget createTestApp(
-  Widget child, {
-  LocationService? locationService,
-}) {
+Widget createTestApp(Widget child, {LocationService? locationService}) {
   return ProviderScope(
     overrides: [
       onboardingRepositoryProvider.overrideWithValue(

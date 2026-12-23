@@ -305,7 +305,9 @@ class BookingDecisionResultScreen extends ConsumerWidget {
                           text: TextSpan(
                             children: [
                               TextSpan(
-                                text: job.monthlyRate > 0 ? '₹${job.monthlyRate}' : '—',
+                                text: job.monthlyRate > 0
+                                    ? '₹${job.monthlyRate}'
+                                    : '—',
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
@@ -314,7 +316,8 @@ class BookingDecisionResultScreen extends ConsumerWidget {
                                       : AppColors.textBody,
                                 ),
                               ),
-                              if (job.monthlyRate > 0 && job.rateShortUnit.isNotEmpty)
+                              if (job.monthlyRate > 0 &&
+                                  job.rateShortUnit.isNotEmpty)
                                 TextSpan(
                                   text: ' ${job.rateShortUnit}',
                                   style: const TextStyle(

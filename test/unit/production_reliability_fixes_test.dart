@@ -253,33 +253,44 @@ void main() {
       },
     );
 
-    test('TimeoutException in get and uploadFileToSignedUrl returns NetworkFailure', () async {
-      final tokens = _InMemoryTokenStorage();
-      final timeoutHttp = _FakeHttpClient((request) async {
-        throw TimeoutException('Simulated backend cold-start timeout');
-      });
+    test(
+      'TimeoutException in get and uploadFileToSignedUrl returns NetworkFailure',
+      () async {
+        final tokens = _InMemoryTokenStorage();
+        final timeoutHttp = _FakeHttpClient((request) async {
+          throw TimeoutException('Simulated backend cold-start timeout');
+        });
 
-      final client = ApiClient(tokenStorage: tokens, httpClient: timeoutHttp);
+        final client = ApiClient(tokenStorage: tokens, httpClient: timeoutHttp);
 
-      await expectLater(
-        () => client.get('/api/v1/workers/me'),
-        throwsA(
-          isA<NetworkFailure>().having((f) => f.code, 'code', 'TIMEOUT_ERROR'),
-        ),
-      );
+        await expectLater(
+          () => client.get('/api/v1/workers/me'),
+          throwsA(
+            isA<NetworkFailure>().having(
+              (f) => f.code,
+              'code',
+              'TIMEOUT_ERROR',
+            ),
+          ),
+        );
 
-      await expectLater(
-        () => client.uploadFileToSignedUrl(
-          signedUrl: 'https://storage.test/upload.jpg',
-          httpMethod: 'PUT',
-          fileBytes: const [1, 2, 3],
-          contentType: 'image/jpeg',
-        ),
-        throwsA(
-          isA<NetworkFailure>().having((f) => f.code, 'code', 'TIMEOUT_ERROR'),
-        ),
-      );
-    });
+        await expectLater(
+          () => client.uploadFileToSignedUrl(
+            signedUrl: 'https://storage.test/upload.jpg',
+            httpMethod: 'PUT',
+            fileBytes: const [1, 2, 3],
+            contentType: 'image/jpeg',
+          ),
+          throwsA(
+            isA<NetworkFailure>().having(
+              (f) => f.code,
+              'code',
+              'TIMEOUT_ERROR',
+            ),
+          ),
+        );
+      },
+    );
 
     test(
       'SecureTokenStorage recovers from Keystore PlatformException and clears unreadable keys',
@@ -480,10 +491,9 @@ void main() {
       'Unconfirmed local profilePhotoPath keeps user on ProfilePhotoScreen; confirmed/remote advances to PersonalDetailsScreen',
       () {
         expect(
-          OnboardingFlow.resumeRoute(
-            const {'profilePhotoPath': '/tmp/local_only.png'},
-            null,
-          ),
+          OnboardingFlow.resumeRoute(const {
+            'profilePhotoPath': '/tmp/local_only.png',
+          }, null),
           RouteNames.profilePhoto,
         );
 
@@ -599,9 +609,7 @@ void main() {
           if (p.endsWith('/workers/me/photo')) {
             return http.StreamedResponse(
               Stream.value(
-                utf8.encode(
-                  jsonEncode({'url': 'https://cdn.test/kavita.jpg'}),
-                ),
+                utf8.encode(jsonEncode({'url': 'https://cdn.test/kavita.jpg'})),
               ),
               200,
               headers: {'content-type': 'application/json'},

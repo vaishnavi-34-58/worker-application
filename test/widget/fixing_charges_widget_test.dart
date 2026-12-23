@@ -93,8 +93,7 @@ class _TestOnboardingRepo implements OnboardingRepository {
     required String category,
     String? areaId,
     String? engagement,
-  }) async =>
-      pricingGuidanceResponse;
+  }) async => pricingGuidanceResponse;
 
   @override
   Future<WorkerProfileModel?> getProfile() async => profile;
@@ -110,8 +109,7 @@ class _TestOnboardingRepo implements OnboardingRepository {
       ];
 
   @override
-  Future<Map<String, dynamic>?> getServiceAreaById(String areaId) async =>
-      null;
+  Future<Map<String, dynamic>?> getServiceAreaById(String areaId) async => null;
 
   @override
   Future<List<Map<String, dynamic>>> getServiceCategories() async => const [];
@@ -119,8 +117,7 @@ class _TestOnboardingRepo implements OnboardingRepository {
   @override
   Future<Map<String, dynamic>?> getServiceCategoryById(
     String categoryId,
-  ) async =>
-      null;
+  ) async => null;
 
   @override
   Future<VerificationStatusModel> getVerificationStatus() async =>
@@ -134,36 +131,33 @@ class _TestOnboardingRepo implements OnboardingRepository {
     required String checkType,
     required String contentType,
     required int sizeBytes,
-  }) async =>
-      const DocumentUploadInstructionModel(
-        documentId: 'doc-1',
-        checkType: 'IDENTITY',
-        uploadUrl: 'https://example.com',
-        httpMethod: 'PUT',
-        contentType: 'image/jpeg',
-        maxBytes: 1000000,
-      );
+  }) async => const DocumentUploadInstructionModel(
+    documentId: 'doc-1',
+    checkType: 'IDENTITY',
+    uploadUrl: 'https://example.com',
+    httpMethod: 'PUT',
+    contentType: 'image/jpeg',
+    maxBytes: 1000000,
+  );
 
   @override
   Future<DocumentUploadInstructionModel> requestPhotoUpload({
     required String contentType,
     required int sizeBytes,
-  }) async =>
-      const DocumentUploadInstructionModel(
-        documentId: 'photo-1',
-        checkType: 'PHOTO',
-        uploadUrl: 'https://example.com',
-        httpMethod: 'PUT',
-        contentType: 'image/jpeg',
-        maxBytes: 1000000,
-      );
+  }) async => const DocumentUploadInstructionModel(
+    documentId: 'photo-1',
+    checkType: 'PHOTO',
+    uploadUrl: 'https://example.com',
+    httpMethod: 'PUT',
+    contentType: 'image/jpeg',
+    maxBytes: 1000000,
+  );
 
   @override
   Future<Map<String, dynamic>?> resolveServiceArea({
     required double latitude,
     required double longitude,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<void> saveDraft(Map<String, dynamic> draft) async {
@@ -175,8 +169,7 @@ class _TestOnboardingRepo implements OnboardingRepository {
     required bool hasCriminalRecord,
     String? details,
     required bool accepted,
-  }) async =>
-      const WorkerProfileModel(name: 'Worker');
+  }) async => const WorkerProfileModel(name: 'Worker');
 
   @override
   Future<void> setReferences(List<Map<String, dynamic>> references) async {}
@@ -189,7 +182,9 @@ class _TestOnboardingRepo implements OnboardingRepository {
   }) async {}
 
   @override
-  Future<void> submitProfileForVerification([Map<String, dynamic>? data]) async {}
+  Future<void> submitProfileForVerification([
+    Map<String, dynamic>? data,
+  ]) async {}
 
   @override
   Future<void> updateAvailability({
@@ -235,13 +230,13 @@ class _TestWorkProfileRepo implements WorkProfileRepository {
 
   @override
   Future<List<Map<String, dynamic>>> getServiceAreas() async => const [
-        {'id': 'area-1', 'name': 'Madhapur'},
-      ];
+    {'id': 'area-1', 'name': 'Madhapur'},
+  ];
 
   @override
   Future<List<Map<String, dynamic>>> getServiceCategories() async => const [
-        {'id': 'cat-1', 'name': 'Cook'},
-      ];
+    {'id': 'cat-1', 'name': 'Cook'},
+  ];
 
   @override
   Future<WorkProfileModel> getWorkProfile() async => profile;
@@ -297,8 +292,7 @@ class _TestBookingsRepo implements WorkBookingRepository {
   Future<WorkBookingModel> cancelBooking(
     String bookingId, {
     required String reason,
-  }) async =>
-      bookings.first;
+  }) async => bookings.first;
 
   @override
   Future<bool> checkIn(String bookingId) async => true;
@@ -324,8 +318,7 @@ class _TestBookingsRepo implements WorkBookingRepository {
     String bookingId, {
     required String proposedAt,
     String? note,
-  }) async =>
-      bookings.first;
+  }) async => bookings.first;
 }
 
 void main() {
@@ -438,7 +431,9 @@ void main() {
         );
         addTearDown(container.dispose);
 
-        await container.read(onboardingStateProvider.notifier).loadInitialProgress();
+        await container
+            .read(onboardingStateProvider.notifier)
+            .loadInitialProgress();
 
         await tester.pumpWidget(
           UncontrolledProviderScope(
@@ -748,7 +743,9 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              jobsRepositoryProvider.overrideWithValue(_TestJobsRepo(const [hourlyJob])),
+              jobsRepositoryProvider.overrideWithValue(
+                _TestJobsRepo(const [hourlyJob]),
+              ),
             ],
             child: const MaterialApp(home: JobsOpportunityListScreen()),
           ),

@@ -33,37 +33,42 @@ void main() {
       expect(DocumentValidationUtils.isFileSizeValid(null), isFalse);
     });
 
-    test('formatBytesToMb accurately converts bytes to MB string with one decimal', () {
-      expect(
-        DocumentValidationUtils.formatBytesToMb(5 * 1024 * 1024),
-        equals('5.0 MB'),
-      );
-      expect(
-        DocumentValidationUtils.formatBytesToMb((4.8 * 1024 * 1024).round()),
-        equals('4.8 MB'),
-      );
-      expect(
-        DocumentValidationUtils.formatBytesToMb(
-          DocumentValidationUtils.maxFileSize10Mb,
-        ),
-        equals('10.0 MB'),
-      );
-      expect(
-        DocumentValidationUtils.formatBytesToMb((12.5 * 1024 * 1024).round()),
-        equals('12.5 MB'),
-      );
-      expect(
-        DocumentValidationUtils.formatBytesToMb((20.0 * 1024 * 1024).round()),
-        equals('20.0 MB'),
-      );
-      expect(DocumentValidationUtils.formatBytesToMb(0), equals('0.0 MB'));
-      expect(DocumentValidationUtils.formatBytesToMb(-100), equals('0.0 MB'));
-    });
+    test(
+      'formatBytesToMb accurately converts bytes to MB string with one decimal',
+      () {
+        expect(
+          DocumentValidationUtils.formatBytesToMb(5 * 1024 * 1024),
+          equals('5.0 MB'),
+        );
+        expect(
+          DocumentValidationUtils.formatBytesToMb((4.8 * 1024 * 1024).round()),
+          equals('4.8 MB'),
+        );
+        expect(
+          DocumentValidationUtils.formatBytesToMb(
+            DocumentValidationUtils.maxFileSize10Mb,
+          ),
+          equals('10.0 MB'),
+        );
+        expect(
+          DocumentValidationUtils.formatBytesToMb((12.5 * 1024 * 1024).round()),
+          equals('12.5 MB'),
+        );
+        expect(
+          DocumentValidationUtils.formatBytesToMb((20.0 * 1024 * 1024).round()),
+          equals('20.0 MB'),
+        );
+        expect(DocumentValidationUtils.formatBytesToMb(0), equals('0.0 MB'));
+        expect(DocumentValidationUtils.formatBytesToMb(-100), equals('0.0 MB'));
+      },
+    );
 
     test('photoSizeExceededMessage is exact expected string', () {
       expect(
         DocumentValidationUtils.photoSizeExceededMessage,
-        equals('Image size exceeds the 10MB limit. Please select a smaller image.'),
+        equals(
+          'Image size exceeds the 10MB limit. Please select a smaller image.',
+        ),
       );
     });
   });
@@ -159,7 +164,10 @@ void main() {
 
       expect(toSlug('Pet Care'), equals('cat-pet-care'));
       expect(toSlug('Home Electrician'), equals('cat-home-electrician'));
-      expect(toSlug('AC & Appliance Repair'), equals('cat-ac---appliance-repair'));
+      expect(
+        toSlug('AC & Appliance Repair'),
+        equals('cat-ac---appliance-repair'),
+      );
     });
   });
 
@@ -187,34 +195,32 @@ void main() {
       expect(languageCodeMap.containsKey('Punjabi'), isTrue);
     });
 
-    test('Custom "Other" language preserves existing languages and derives code', () {
-      final selectedLanguages = {'Hindi', 'Telugu', 'Other'};
-      const customLanguage = 'Konkani';
+    test(
+      'Custom "Other" language preserves existing languages and derives code',
+      () {
+        final selectedLanguages = {'Hindi', 'Telugu', 'Other'};
+        const customLanguage = 'Konkani';
 
-      const map = {
-        'Hindi': 'hi',
-        'English': 'en',
-        'Telugu': 'te',
-      };
+        const map = {'Hindi': 'hi', 'English': 'en', 'Telugu': 'te'};
 
-      final codes = <String>[];
-      for (final lang in selectedLanguages) {
-        if (lang != 'Other') {
-          codes.add(map[lang] ?? lang.toLowerCase().substring(0, 2));
+        final codes = <String>[];
+        for (final lang in selectedLanguages) {
+          if (lang != 'Other') {
+            codes.add(map[lang] ?? lang.toLowerCase().substring(0, 2));
+          }
         }
-      }
-      final customCode = customLanguage.length >= 2
-          ? customLanguage.toLowerCase().substring(0, 2)
-          : customLanguage.toLowerCase();
-      if (!codes.contains(customCode)) {
-        codes.add(customCode);
-      }
+        final customCode = customLanguage.length >= 2
+            ? customLanguage.toLowerCase().substring(0, 2)
+            : customLanguage.toLowerCase();
+        if (!codes.contains(customCode)) {
+          codes.add(customCode);
+        }
 
-      expect(codes, contains('hi'));
-      expect(codes, contains('te'));
-      expect(codes, contains('ko'));
-      expect(codes.length, equals(3));
-    });
+        expect(codes, contains('hi'));
+        expect(codes, contains('te'));
+        expect(codes, contains('ko'));
+        expect(codes.length, equals(3));
+      },
+    );
   });
 }
-

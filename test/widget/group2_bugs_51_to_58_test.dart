@@ -64,7 +64,9 @@ class _CapturingApiClient extends ApiClient {
   }) async {
     lastMethod = 'POST';
     lastPath = path;
-    lastBody = body is Map<String, dynamic> ? Map<String, dynamic>.from(body) : null;
+    lastBody = body is Map<String, dynamic>
+        ? Map<String, dynamic>.from(body)
+        : null;
     return {
       'id': 'tkt-live-1',
       'category': lastBody?['category'] ?? 'SAFETY',
@@ -89,25 +91,27 @@ class _FakeSupportRepo implements SupportRepository {
 
   @override
   Future<List<SupportCategoryModel>> getCategories() async => const [
-        SupportCategoryModel(
-          id: generalUuid,
-          code: 'APP_PROBLEM',
-          name: 'App Problem',
-          description: 'App assistance',
-        ),
-        SupportCategoryModel(
-          id: safetyUuid,
-          code: 'SAFETY',
-          name: 'Safety & Workplace Conduct',
-          description: 'Safety desk',
-        ),
-      ];
+    SupportCategoryModel(
+      id: generalUuid,
+      code: 'APP_PROBLEM',
+      name: 'App Problem',
+      description: 'App assistance',
+    ),
+    SupportCategoryModel(
+      id: safetyUuid,
+      code: 'SAFETY',
+      name: 'Safety & Workplace Conduct',
+      description: 'Safety desk',
+    ),
+  ];
 
   @override
-  Future<List<SupportTicketModel>> getTickets({String? statusFilter}) async => [];
+  Future<List<SupportTicketModel>> getTickets({String? statusFilter}) async =>
+      [];
 
   @override
-  Future<SupportTicketModel?> getTicketById(String id) async => SupportTicketModel(
+  Future<SupportTicketModel?> getTicketById(String id) async =>
+      SupportTicketModel(
         id: id,
         category: 'SAFETY',
         subject: lastSubject,
@@ -145,15 +149,15 @@ class _FakeSupportRepo implements SupportRepository {
   }
 
   @override
-  Future<List<SupportTicketMessageModel>> getTicketMessages(String ticketId) async =>
-      [];
+  Future<List<SupportTicketMessageModel>> getTicketMessages(
+    String ticketId,
+  ) async => [];
 
   @override
   Future<SupportTicketMessageModel> postTicketMessage(
     String ticketId,
     String body,
-  ) async =>
-      throw UnimplementedError();
+  ) async => throw UnimplementedError();
 }
 
 class _FakeWorkBookingRepo implements WorkBookingRepository {
@@ -177,8 +181,7 @@ class _FakeWorkBookingRepo implements WorkBookingRepository {
     String bookingId, {
     required String proposedAt,
     String? note,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<WorkBookingModel> completeBooking(String bookingId) async =>
@@ -188,8 +191,7 @@ class _FakeWorkBookingRepo implements WorkBookingRepository {
   Future<WorkBookingModel> cancelBooking(
     String bookingId, {
     required String reason,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   void clearCache() {}
@@ -205,14 +207,14 @@ class _FakeSafetyRepo implements SafetyRepository {
   final List<SafetyBlockModel> blocks = [];
 
   @override
-  Future<List<SafetyBlockModel>> listBlocks() async => List.unmodifiable(blocks);
+  Future<List<SafetyBlockModel>> listBlocks() async =>
+      List.unmodifiable(blocks);
 
   @override
   Future<SafetyBlockModel> blockCustomer({
     required String bookingId,
     String? reason,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<void> unblockCustomer(String blockId) async {
@@ -262,8 +264,7 @@ class _FakeNotificationsRepo implements NotificationsRepository {
     int page = 1,
     int limit = 20,
     bool? unreadOnly,
-  }) async =>
-      [];
+  }) async => [];
 
   @override
   Future<int> getUnreadCount() async => 1;
@@ -278,8 +279,7 @@ class _FakeNotificationsRepo implements NotificationsRepository {
   Future<void> acknowledgeNotification(
     String id, {
     String eventType = 'RECEIVED',
-  }) async =>
-      ackIds.add('$id:$eventType');
+  }) async => ackIds.add('$id:$eventType');
 
   @override
   Future<void> registerDeviceToken(String token, {String? platform}) async {}
@@ -293,8 +293,7 @@ class _FakeNotificationsRepo implements NotificationsRepository {
     required String title,
     required String body,
     required Map<String, dynamic> data,
-  }) async =>
-      null;
+  }) async => null;
 }
 
 class _TestNavigatorObserver extends NavigatorObserver {
@@ -322,390 +321,418 @@ const _sampleBooking = WorkBookingModel(
 
 void main() {
   group('BUG-51, BUG-52, BUG-53: Support & Safety Form Isolation and UUIDs', () {
-    test('BUG-51: SupportRepositoryImpl only sends bookingId when valid UUID', () async {
-      final api = _CapturingApiClient();
-      final repo = SupportRepositoryImpl(apiClient: api);
+    test(
+      'BUG-51: SupportRepositoryImpl only sends bookingId when valid UUID',
+      () async {
+        final api = _CapturingApiClient();
+        final repo = SupportRepositoryImpl(apiClient: api);
 
-      await repo.createTicket(
-        category: _FakeSupportRepo.safetyUuid,
-        subject: 'Safety issue',
-        description: 'Detailed workplace safety description for booking',
-        bookingReference: _sampleBookingUuid,
-      );
-      expect(api.lastPath, '/api/v1/support/tickets');
-      expect(api.lastBody?['bookingId'], _sampleBookingUuid);
+        await repo.createTicket(
+          category: _FakeSupportRepo.safetyUuid,
+          subject: 'Safety issue',
+          description: 'Detailed workplace safety description for booking',
+          bookingReference: _sampleBookingUuid,
+        );
+        expect(api.lastPath, '/api/v1/support/tickets');
+        expect(api.lastBody?['bookingId'], _sampleBookingUuid);
 
-      await repo.createTicket(
-        category: _FakeSupportRepo.safetyUuid,
-        subject: 'Safety issue 2',
-        description: 'Detailed workplace safety description for ref code',
-        bookingReference: 'BK-01A1CE19',
-      );
-      expect(api.lastBody?.containsKey('bookingId'), isFalse);
-    });
+        await repo.createTicket(
+          category: _FakeSupportRepo.safetyUuid,
+          subject: 'Safety issue 2',
+          description: 'Detailed workplace safety description for ref code',
+          bookingReference: 'BK-01A1CE19',
+        );
+        expect(api.lastBody?.containsKey('bookingId'), isFalse);
+      },
+    );
 
-    testWidgets('BUG-51: Safety & Concerns sends booking UUID (not BK-...) when booking is selected',
-        (tester) async {
-      tester.view.physicalSize = const Size(360, 780);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'BUG-51: Safety & Concerns sends booking UUID (not BK-...) when booking is selected',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final supportRepo = _FakeSupportRepo();
-      final bookingRepo = _FakeWorkBookingRepo([_sampleBooking]);
+        final supportRepo = _FakeSupportRepo();
+        final bookingRepo = _FakeWorkBookingRepo([_sampleBooking]);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            supportRepositoryProvider.overrideWithValue(supportRepo),
-            workBookingRepositoryProvider.overrideWithValue(bookingRepo),
-          ],
-          child: const MaterialApp(
-            home: CreateSupportRequestScreen(isSafetyConcern: true),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              supportRepositoryProvider.overrideWithValue(supportRepo),
+              workBookingRepositoryProvider.overrideWithValue(bookingRepo),
+            ],
+            child: const MaterialApp(
+              home: CreateSupportRequestScreen(isSafetyConcern: true),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tester.enterText(
-        find.byType(TextField).at(0),
-        'Safety concern on morning shift',
-      );
-      await tester.enterText(
-        find.byType(TextField).at(1),
-        'Customer used hostile tone during shift handover today.',
-      );
+        await tester.enterText(
+          find.byType(TextField).at(0),
+          'Safety concern on morning shift',
+        );
+        await tester.enterText(
+          find.byType(TextField).at(1),
+          'Customer used hostile tone during shift handover today.',
+        );
 
-      final bookingDropdown = find.byType(DropdownButton<String?>);
-      await tester.ensureVisible(bookingDropdown);
-      await tester.tap(bookingDropdown);
-      await tester.pumpAndSettle();
+        final bookingDropdown = find.byType(DropdownButton<String?>);
+        await tester.ensureVisible(bookingDropdown);
+        await tester.tap(bookingDropdown);
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.textContaining('BK-01A1CE19').last);
-      await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('BK-01A1CE19').last);
+        await tester.pumpAndSettle();
 
-      final submitBtn = find.text('Submit Request');
-      await tester.ensureVisible(submitBtn);
-      await tester.tap(submitBtn);
-      await tester.pumpAndSettle();
+        final submitBtn = find.text('Submit Request');
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
 
-      expect(supportRepo.createCalls, 1);
-      expect(supportRepo.lastBookingReference, _sampleBookingUuid);
-      expect(DisplayFormatters.isValidUuid(supportRepo.lastBookingReference), isTrue);
-    });
+        expect(supportRepo.createCalls, 1);
+        expect(supportRepo.lastBookingReference, _sampleBookingUuid);
+        expect(
+          DisplayFormatters.isValidUuid(supportRepo.lastBookingReference),
+          isTrue,
+        );
+      },
+    );
 
-    testWidgets('BUG-52: Failed submission + refresh clears stale data and error in Create Support Request',
-        (tester) async {
-      final supportRepo = _FakeSupportRepo()..shouldFail = true;
-      final bookingRepo = _FakeWorkBookingRepo([_sampleBooking]);
+    testWidgets(
+      'BUG-52: Failed submission + refresh clears stale data and error in Create Support Request',
+      (tester) async {
+        final supportRepo = _FakeSupportRepo()..shouldFail = true;
+        final bookingRepo = _FakeWorkBookingRepo([_sampleBooking]);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            supportRepositoryProvider.overrideWithValue(supportRepo),
-            workBookingRepositoryProvider.overrideWithValue(bookingRepo),
-          ],
-          child: const MaterialApp(home: CreateSupportRequestScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              supportRepositoryProvider.overrideWithValue(supportRepo),
+              workBookingRepositoryProvider.overrideWithValue(bookingRepo),
+            ],
+            child: const MaterialApp(home: CreateSupportRequestScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField).at(0), 'Stale subject text');
-      await tester.enterText(
-        find.byType(TextField).at(1),
-        'Detailed stale issue description over twenty characters.',
-      );
+        await tester.enterText(
+          find.byType(TextField).at(0),
+          'Stale subject text',
+        );
+        await tester.enterText(
+          find.byType(TextField).at(1),
+          'Detailed stale issue description over twenty characters.',
+        );
 
-      final submitBtn = find.text('Submit Request');
-      await tester.ensureVisible(submitBtn);
-      await tester.tap(submitBtn);
-      await tester.pumpAndSettle();
+        final submitBtn = find.text('Submit Request');
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
 
-      expect(supportRepo.createCalls, 1);
-      expect(find.text('Backend rejected ticket request'), findsOneWidget);
+        expect(supportRepo.createCalls, 1);
+        expect(find.text('Backend rejected ticket request'), findsOneWidget);
 
-      // Pull to refresh clears failed draft & stale error banner
-      await tester.drag(
-        find.byType(SingleChildScrollView),
-        const Offset(0, 350),
-      );
-      await tester.pumpAndSettle();
+        // Pull to refresh clears failed draft & stale error banner
+        await tester.drag(
+          find.byType(SingleChildScrollView),
+          const Offset(0, 350),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Backend rejected ticket request'), findsNothing);
-      final subjectField = tester.widget<TextField>(find.byType(TextField).at(0));
-      final descField = tester.widget<TextField>(find.byType(TextField).at(1));
-      expect(subjectField.controller?.text, isEmpty);
-      expect(descField.controller?.text, isEmpty);
-    });
+        expect(find.text('Backend rejected ticket request'), findsNothing);
+        final subjectField = tester.widget<TextField>(
+          find.byType(TextField).at(0),
+        );
+        final descField = tester.widget<TextField>(
+          find.byType(TextField).at(1),
+        );
+        expect(subjectField.controller?.text, isEmpty);
+        expect(descField.controller?.text, isEmpty);
+      },
+    );
 
-    testWidgets('BUG-53: Safety & Concerns and Create Support Request maintain isolated form state',
-        (tester) async {
-      final supportRepo = _FakeSupportRepo()..shouldFail = true;
-      final bookingRepo = _FakeWorkBookingRepo([_sampleBooking]);
+    testWidgets(
+      'BUG-53: Safety & Concerns and Create Support Request maintain isolated form state',
+      (tester) async {
+        final supportRepo = _FakeSupportRepo()..shouldFail = true;
+        final bookingRepo = _FakeWorkBookingRepo([_sampleBooking]);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            supportRepositoryProvider.overrideWithValue(supportRepo),
-            workBookingRepositoryProvider.overrideWithValue(bookingRepo),
-          ],
-          child: const MaterialApp(home: SupportScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              supportRepositoryProvider.overrideWithValue(supportRepo),
+              workBookingRepositoryProvider.overrideWithValue(bookingRepo),
+            ],
+            child: const MaterialApp(home: SupportScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Open Safety & Concerns and enter data
-      await tester.tap(find.byKey(const Key('safetyConcernActionCard')));
-      await tester.pumpAndSettle();
+        // Open Safety & Concerns and enter data
+        await tester.tap(find.byKey(const Key('safetyConcernActionCard')));
+        await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField).at(0), 'Unique safety secret');
-      await tester.enterText(
-        find.byType(TextField).at(1),
-        'Secret safety concern text that must never leak to support request.',
-      );
-      final submitBtn = find.text('Submit Request');
-      await tester.ensureVisible(submitBtn);
-      await tester.tap(submitBtn);
-      await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byType(TextField).at(0),
+          'Unique safety secret',
+        );
+        await tester.enterText(
+          find.byType(TextField).at(1),
+          'Secret safety concern text that must never leak to support request.',
+        );
+        final submitBtn = find.text('Submit Request');
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
 
-      // Go back to SupportScreen
-      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-      await tester.pumpAndSettle();
+        // Go back to SupportScreen
+        await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+        await tester.pumpAndSettle();
 
-      // Open Create Support Request -> must start completely clean with no leaked text or error
-      await tester.tap(find.text('Create request'));
-      await tester.pumpAndSettle();
+        // Open Create Support Request -> must start completely clean with no leaked text or error
+        await tester.tap(find.text('Create request'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Unique safety secret'), findsNothing);
-      expect(find.textContaining('Secret safety concern text'), findsNothing);
-      expect(find.text('Backend rejected ticket request'), findsNothing);
-    });
+        expect(find.text('Unique safety secret'), findsNothing);
+        expect(find.textContaining('Secret safety concern text'), findsNothing);
+        expect(find.text('Backend rejected ticket request'), findsNothing);
+      },
+    );
   });
 
   group('BUG-54 & BUG-55: Foreground Notification Popup View Action', () {
-    testWidgets('BUG-54 & BUG-55: Tapping View dismisses popup, marks read, updates unread count, and navigates',
-        (tester) async {
-      final notifRepo = _FakeNotificationsRepo();
-      final navObserver = _TestNavigatorObserver();
-      const targetTicketUuid = 'tkt-msg-42';
+    testWidgets(
+      'BUG-54 & BUG-55: Tapping View dismisses popup, marks read, updates unread count, and navigates',
+      (tester) async {
+        final notifRepo = _FakeNotificationsRepo();
+        final navObserver = _TestNavigatorObserver();
+        const targetTicketUuid = 'tkt-msg-42';
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            notificationsRepositoryProvider.overrideWithValue(notifRepo),
-            supportRepositoryProvider.overrideWithValue(_FakeSupportRepo()),
-          ],
-          child: MaterialApp(
-            navigatorKey: AppRouter.navigatorKey,
-            navigatorObservers: [navObserver],
-            onGenerateRoute: AppRouter.onGenerateRoute,
-            home: Consumer(
-              builder: (context, ref, _) {
-                return Scaffold(
-                  body: Center(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        ref
-                            .read(fcmServiceProvider)
-                            .handleForegroundMessageFromPush(
-                              const RemoteMessage(
-                                messageId: 'fcm_raw_1',
-                                data: {
-                                  'notificationId': 'notif-backend-99',
-                                  'title': 'New coordinator message',
-                                  'body': 'Reply received on your support ticket',
-                                  'routeType': 'SUPPORT_MESSAGE',
-                                  'ticketId': targetTicketUuid,
-                                },
-                              ),
-                            );
-                      },
-                      child: const Text('Trigger Push'),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              notificationsRepositoryProvider.overrideWithValue(notifRepo),
+              supportRepositoryProvider.overrideWithValue(_FakeSupportRepo()),
+            ],
+            child: MaterialApp(
+              navigatorKey: AppRouter.navigatorKey,
+              navigatorObservers: [navObserver],
+              onGenerateRoute: AppRouter.onGenerateRoute,
+              home: Consumer(
+                builder: (context, ref, _) {
+                  return Scaffold(
+                    body: Center(
+                      child: ElevatedButton(
+                        onPressed: () {
+                          ref
+                              .read(fcmServiceProvider)
+                              .handleForegroundMessageFromPush(
+                                const RemoteMessage(
+                                  messageId: 'fcm_raw_1',
+                                  data: {
+                                    'notificationId': 'notif-backend-99',
+                                    'title': 'New coordinator message',
+                                    'body':
+                                        'Reply received on your support ticket',
+                                    'routeType': 'SUPPORT_MESSAGE',
+                                    'ticketId': targetTicketUuid,
+                                  },
+                                ),
+                              );
+                        },
+                        child: const Text('Trigger Push'),
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      final container = ProviderScope.containerOf(
-        tester.element(find.text('Trigger Push')),
-      );
+        final container = ProviderScope.containerOf(
+          tester.element(find.text('Trigger Push')),
+        );
 
-      await tester.tap(find.text('Trigger Push'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Trigger Push'));
+        await tester.pumpAndSettle();
 
-      // Popup SnackBar is displayed and unread count incremented
-      expect(find.text('New coordinator message'), findsOneWidget);
-      expect(find.text('View'), findsOneWidget);
-      expect(container.read(notificationsStateProvider).unreadCount, 1);
+        // Popup SnackBar is displayed and unread count incremented
+        expect(find.text('New coordinator message'), findsOneWidget);
+        expect(find.text('View'), findsOneWidget);
+        expect(container.read(notificationsStateProvider).unreadCount, 1);
 
-      // Tap View -> dismisses popup, marks read, navigates to ticket destination
-      await tester.tap(find.text('View'));
-      await tester.pumpAndSettle();
+        // Tap View -> dismisses popup, marks read, navigates to ticket destination
+        await tester.tap(find.text('View'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('View'), findsNothing);
-      expect(notifRepo.markedReadIds, contains('notif-backend-99'));
-      expect(
-        notifRepo.ackIds,
-        contains('notif-backend-99:TAPPED'),
-      );
-      expect(container.read(notificationsStateProvider).unreadCount, 0);
-      expect(
-        container.read(notificationsStateProvider).notifications.first.isRead,
-        isTrue,
-      );
-      expect(
-        navObserver.pushedRoutes.last.settings.name,
-        RouteNames.supportTicketDetail,
-      );
-      expect(
-        navObserver.pushedRoutes.last.settings.arguments,
-        targetTicketUuid,
-      );
-    });
+        expect(find.text('View'), findsNothing);
+        expect(notifRepo.markedReadIds, contains('notif-backend-99'));
+        expect(notifRepo.ackIds, contains('notif-backend-99:TAPPED'));
+        expect(container.read(notificationsStateProvider).unreadCount, 0);
+        expect(
+          container.read(notificationsStateProvider).notifications.first.isRead,
+          isTrue,
+        );
+        expect(
+          navObserver.pushedRoutes.last.settings.name,
+          RouteNames.supportTicketDetail,
+        );
+        expect(
+          navObserver.pushedRoutes.last.settings.arguments,
+          targetTicketUuid,
+        );
+      },
+    );
   });
 
   group('BUG-56, BUG-57, BUG-58: Safety & Blocked Customers Incident Report', () {
-    testWidgets('BUG-56: BK-01A1CE19 resolves to worker booking UUID and submits with valid reasonCode',
-        (tester) async {
-      final safetyRepo = _FakeSafetyRepo();
-      final bookingRepo = _FakeWorkBookingRepo([_sampleBooking]);
+    testWidgets(
+      'BUG-56: BK-01A1CE19 resolves to worker booking UUID and submits with valid reasonCode',
+      (tester) async {
+        final safetyRepo = _FakeSafetyRepo();
+        final bookingRepo = _FakeWorkBookingRepo([_sampleBooking]);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            safetyRepositoryProvider.overrideWithValue(safetyRepo),
-            workBookingRepositoryProvider.overrideWithValue(bookingRepo),
-          ],
-          child: const MaterialApp(home: SafetyBlockedUsersScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              safetyRepositoryProvider.overrideWithValue(safetyRepo),
+              workBookingRepositoryProvider.overrideWithValue(bookingRepo),
+            ],
+            child: const MaterialApp(home: SafetyBlockedUsersScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Report Incident / Block'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Report Incident / Block'));
+        await tester.pumpAndSettle();
 
-      await tester.enterText(
-        find.byKey(const Key('reportBookingIdField')),
-        'BK-01A1CE19',
-      );
-      // Select Unsafe Household Conditions -> must send SAFETY_CONCERN (not UNSAFE_ENVIRONMENT)
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Unsafe Household Conditions').last);
-      await tester.pumpAndSettle();
-
-      await tester.enterText(
-        find.byKey(const Key('reportDetailedNoteField')),
-        'Unsafe wiring in kitchen area.',
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const Key('submitSafetyReportButton')));
-      await tester.pumpAndSettle();
-
-      expect(safetyRepo.reportCalls, 1);
-      expect(safetyRepo.lastBookingId, _sampleBookingUuid);
-      expect(safetyRepo.lastReasonCode, 'SAFETY_CONCERN');
-      expect(safetyRepo.lastNote, 'Unsafe wiring in kitchen area.');
-    });
-
-    testWidgets('BUG-57: Rejects invalid formats XYZ12345 / 111111 and unknown booking IDs',
-        (tester) async {
-      final safetyRepo = _FakeSafetyRepo();
-      final bookingRepo = _FakeWorkBookingRepo([_sampleBooking]);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            safetyRepositoryProvider.overrideWithValue(safetyRepo),
-            workBookingRepositoryProvider.overrideWithValue(bookingRepo),
-          ],
-          child: const MaterialApp(home: SafetyBlockedUsersScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Report Incident / Block'));
-      await tester.pumpAndSettle();
-
-      for (final invalidInput in ['XYZ12345', '111111']) {
         await tester.enterText(
           find.byKey(const Key('reportBookingIdField')),
-          invalidInput,
+          'BK-01A1CE19',
+        );
+        // Select Unsafe Household Conditions -> must send SAFETY_CONCERN (not UNSAFE_ENVIRONMENT)
+        await tester.tap(find.byType(DropdownButtonFormField<String>));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Unsafe Household Conditions').last);
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('reportDetailedNoteField')),
+          'Unsafe wiring in kitchen area.',
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('submitSafetyReportButton')));
+        await tester.pumpAndSettle();
+
+        expect(safetyRepo.reportCalls, 1);
+        expect(safetyRepo.lastBookingId, _sampleBookingUuid);
+        expect(safetyRepo.lastReasonCode, 'SAFETY_CONCERN');
+        expect(safetyRepo.lastNote, 'Unsafe wiring in kitchen area.');
+      },
+    );
+
+    testWidgets(
+      'BUG-57: Rejects invalid formats XYZ12345 / 111111 and unknown booking IDs',
+      (tester) async {
+        final safetyRepo = _FakeSafetyRepo();
+        final bookingRepo = _FakeWorkBookingRepo([_sampleBooking]);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              safetyRepositoryProvider.overrideWithValue(safetyRepo),
+              workBookingRepositoryProvider.overrideWithValue(bookingRepo),
+            ],
+            child: const MaterialApp(home: SafetyBlockedUsersScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Report Incident / Block'));
+        await tester.pumpAndSettle();
+
+        for (final invalidInput in ['XYZ12345', '111111']) {
+          await tester.enterText(
+            find.byKey(const Key('reportBookingIdField')),
+            invalidInput,
+          );
+          await tester.tap(find.byKey(const Key('submitSafetyReportButton')));
+          await tester.pumpAndSettle();
+
+          expect(safetyRepo.reportCalls, 0);
+          expect(
+            find.textContaining('Enter a valid Booking Reference'),
+            findsOneWidget,
+          );
+        }
+
+        // Valid format but not owned by this worker
+        await tester.enterText(
+          find.byKey(const Key('reportBookingIdField')),
+          'BK-99999999',
         );
         await tester.tap(find.byKey(const Key('submitSafetyReportButton')));
         await tester.pumpAndSettle();
 
         expect(safetyRepo.reportCalls, 0);
         expect(
-          find.textContaining('Enter a valid Booking Reference'),
+          find.text('Booking Reference ID was not found in your bookings.'),
           findsOneWidget,
         );
-      }
+      },
+    );
 
-      // Valid format but not owned by this worker
-      await tester.enterText(
-        find.byKey(const Key('reportBookingIdField')),
-        'BK-99999999',
-      );
-      await tester.tap(find.byKey(const Key('submitSafetyReportButton')));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'BUG-58: Detailed Note shows live counter and blocks > 500 characters',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      expect(safetyRepo.reportCalls, 0);
-      expect(
-        find.text('Booking Reference ID was not found in your bookings.'),
-        findsOneWidget,
-      );
-    });
+        final safetyRepo = _FakeSafetyRepo();
+        final bookingRepo = _FakeWorkBookingRepo([_sampleBooking]);
 
-    testWidgets('BUG-58: Detailed Note shows live counter and blocks > 500 characters',
-        (tester) async {
-      tester.view.physicalSize = const Size(360, 780);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              safetyRepositoryProvider.overrideWithValue(safetyRepo),
+              workBookingRepositoryProvider.overrideWithValue(bookingRepo),
+            ],
+            child: const MaterialApp(home: SafetyBlockedUsersScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      final safetyRepo = _FakeSafetyRepo();
-      final bookingRepo = _FakeWorkBookingRepo([_sampleBooking]);
+        await tester.tap(find.text('Report Incident / Block'));
+        await tester.pumpAndSettle();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            safetyRepositoryProvider.overrideWithValue(safetyRepo),
-            workBookingRepositoryProvider.overrideWithValue(bookingRepo),
-          ],
-          child: const MaterialApp(home: SafetyBlockedUsersScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
+        expect(find.text('0 / 500'), findsOneWidget);
 
-      await tester.tap(find.text('Report Incident / Block'));
-      await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('reportBookingIdField')),
+          'BK-01A1CE19',
+        );
+        await tester.enterText(
+          find.byKey(const Key('reportDetailedNoteField')),
+          'A' * 505,
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('0 / 500'), findsOneWidget);
+        expect(find.text('505 / 500'), findsOneWidget);
+        expect(
+          find.text('Detailed note cannot exceed 500 characters.'),
+          findsOneWidget,
+        );
 
-      await tester.enterText(
-        find.byKey(const Key('reportBookingIdField')),
-        'BK-01A1CE19',
-      );
-      await tester.enterText(
-        find.byKey(const Key('reportDetailedNoteField')),
-        'A' * 505,
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('505 / 500'), findsOneWidget);
-      expect(
-        find.text('Detailed note cannot exceed 500 characters.'),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.byKey(const Key('submitSafetyReportButton')));
-      await tester.pumpAndSettle();
-      expect(safetyRepo.reportCalls, 0);
-    });
+        await tester.tap(find.byKey(const Key('submitSafetyReportButton')));
+        await tester.pumpAndSettle();
+        expect(safetyRepo.reportCalls, 0);
+      },
+    );
   });
 }

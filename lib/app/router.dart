@@ -341,7 +341,8 @@ abstract final class AppRouter {
                 bookingReference:
                     attendanceArgs['bookingReference'] as String? ?? '#BK-7821',
                 customerName:
-                    attendanceArgs['customerName'] as String? ?? 'Ananya Sharma',
+                    attendanceArgs['customerName'] as String? ??
+                    'Ananya Sharma',
                 categoryTitle:
                     attendanceArgs['categoryTitle'] as String? ??
                     'Full-Time Cook',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
+import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
 import 'package:sevanest_worker_app/features/auth/data/models/user_session_model.dart';
 import 'package:sevanest_worker_app/features/auth/presentation/state/auth_state.dart';
 import 'package:sevanest_worker_app/shared/widgets/responsive_layout.dart';
@@ -61,7 +62,14 @@ class _ActiveSessionsScreenState extends ConsumerState<ActiveSessionsScreen> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to revoke session: $e')),
+            SnackBar(
+              content: Text(
+                PhoneNumberUtils.sanitizeErrorMessage(
+                  e.toString(),
+                  defaultMessage: 'Unable to revoke session. Please try again.',
+                ),
+              ),
+            ),
           );
         }
       } finally {
@@ -98,7 +106,11 @@ class _ActiveSessionsScreenState extends ConsumerState<ActiveSessionsScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Failed to load active sessions: $err',
+                      PhoneNumberUtils.sanitizeErrorMessage(
+                        err.toString(),
+                        defaultMessage:
+                            'Unable to load active sessions. Please try again.',
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),

@@ -16,7 +16,9 @@ abstract interface class EarningsRepository {
   Future<List<WorkerBankAccountModel>> listBankAccounts();
 
   /// Create / link a new bank account
-  Future<WorkerBankAccountModel> createBankAccount(CreateWorkerBankAccountDto dto);
+  Future<WorkerBankAccountModel> createBankAccount(
+    CreateWorkerBankAccountDto dto,
+  );
 
   /// Update bank account details
   Future<WorkerBankAccountModel> updateBankAccount(

@@ -79,8 +79,8 @@ class _OnboardingStep4ReferenceScreenState
 
       if (file == null || !mounted) return;
 
-      final extension =
-          (file.extension ?? file.name.split('.').last).toLowerCase();
+      final extension = (file.extension ?? file.name.split('.').last)
+          .toLowerCase();
       if (extension != 'pdf') {
         _showUploadError(
           'Only PDF files are accepted for work reference documents.',
@@ -145,7 +145,12 @@ class _OnboardingStep4ReferenceScreenState
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to upload document: $e'),
+            content: Text(
+              PhoneNumberUtils.sanitizeErrorMessage(
+                e.toString(),
+                defaultMessage: 'Failed to upload document. Please try again.',
+              ),
+            ),
             backgroundColor: AppColors.error,
           ),
         );
@@ -162,7 +167,8 @@ class _OnboardingStep4ReferenceScreenState
   Future<void> _handleSaveAndNext() async {
     setState(() => _referencePhoneError = null);
 
-    final registeredMobile = ref.read(authStateProvider).session?.mobile ??
+    final registeredMobile =
+        ref.read(authStateProvider).session?.mobile ??
         ref.read(authStateProvider).pendingMobile ??
         ref.read(onboardingStateProvider).draftData['mobile']?.toString() ??
         ref.read(onboardingStateProvider).draftData['phone']?.toString() ??
@@ -428,10 +434,17 @@ class _OnboardingStep4ReferenceScreenState
                           !PhoneNumberUtils.isValidIndianMobile(digits)) {
                         return 'Please enter a valid Indian mobile number starting with 6, 7, 8, or 9.';
                       }
-                      final registeredMobile = ref.read(authStateProvider).session?.mobile ??
+                      final registeredMobile =
+                          ref.read(authStateProvider).session?.mobile ??
                           ref.read(authStateProvider).pendingMobile ??
-                          ref.read(onboardingStateProvider).draftData['mobile']?.toString() ??
-                          ref.read(onboardingStateProvider).draftData['phone']?.toString() ??
+                          ref
+                              .read(onboardingStateProvider)
+                              .draftData['mobile']
+                              ?.toString() ??
+                          ref
+                              .read(onboardingStateProvider)
+                              .draftData['phone']
+                              ?.toString() ??
                           ref.read(onboardingStateProvider).profile?.mobile;
                       if (PhoneNumberUtils.areSame(digits, registeredMobile)) {
                         return 'Referee phone number cannot be the same as your registered mobile number.';

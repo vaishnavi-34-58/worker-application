@@ -84,11 +84,7 @@ class EarningsPageMetaModel {
   final int limit;
   final int total;
 
-  const EarningsPageMetaModel({
-    this.page = 1,
-    this.limit = 20,
-    this.total = 0,
-  });
+  const EarningsPageMetaModel({this.page = 1, this.limit = 20, this.total = 0});
 
   factory EarningsPageMetaModel.fromJson(Map<String, dynamic> json) {
     return EarningsPageMetaModel(
@@ -122,14 +118,19 @@ class WorkerEarningsViewModel {
     return WorkerEarningsViewModel(
       data: list is List
           ? list
-              .map((e) => WagePaymentViewModel.fromJson(e as Map<String, dynamic>))
-              .toList()
+                .map(
+                  (e) =>
+                      WagePaymentViewModel.fromJson(e as Map<String, dynamic>),
+                )
+                .toList()
           : const [],
       meta: json['meta'] is Map<String, dynamic>
           ? EarningsPageMetaModel.fromJson(json['meta'] as Map<String, dynamic>)
           : const EarningsPageMetaModel(),
       totals: json['totals'] is Map<String, dynamic>
-          ? EarningsTotalsViewModel.fromJson(json['totals'] as Map<String, dynamic>)
+          ? EarningsTotalsViewModel.fromJson(
+              json['totals'] as Map<String, dynamic>,
+            )
           : const EarningsTotalsViewModel(),
     );
   }
@@ -140,4 +141,3 @@ class WorkerEarningsViewModel {
     'totals': totals.toJson(),
   };
 }
-

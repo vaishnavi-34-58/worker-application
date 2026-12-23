@@ -20,8 +20,9 @@ void main() {
     startDate: 'Tomorrow, Oct 24',
   );
 
-  testWidgets('renders approved decision result screen correctly',
-      (WidgetTester tester) async {
+  testWidgets('renders approved decision result screen correctly', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       const ProviderScope(
         child: MaterialApp(
@@ -67,8 +68,9 @@ void main() {
     expect(find.text('Back to Booking Requests'), findsOneWidget);
   });
 
-  testWidgets('renders declined decision result screen with custom reason',
-      (WidgetTester tester) async {
+  testWidgets('renders declined decision result screen with custom reason', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       const ProviderScope(
         child: MaterialApp(

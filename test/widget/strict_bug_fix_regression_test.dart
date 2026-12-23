@@ -22,11 +22,9 @@ import 'package:sevanest_worker_app/features/active_work/data/models/work_bookin
 import 'package:sevanest_worker_app/features/active_work/domain/repositories/work_booking_repository.dart';
 import 'package:sevanest_worker_app/features/active_work/presentation/screens/my_work_screen.dart';
 import 'package:sevanest_worker_app/features/active_work/presentation/state/work_booking_state.dart';
-import 'package:sevanest_worker_app/features/auth/data/models/auth_session.dart';
 import 'package:sevanest_worker_app/features/auth/data/models/deletion_request_model.dart';
 import 'package:sevanest_worker_app/features/auth/data/repositories/auth_repository.dart';
 import 'package:sevanest_worker_app/features/auth/presentation/state/auth_state.dart';
-import 'package:sevanest_worker_app/features/home/presentation/screens/profile_tab_screen.dart';
 import 'package:sevanest_worker_app/features/home/presentation/screens/worker_home_screen.dart';
 import 'package:sevanest_worker_app/features/interviews/data/models/interview_model.dart';
 import 'package:sevanest_worker_app/features/interviews/data/repositories/interviews_repository_impl.dart';
@@ -222,13 +220,6 @@ Future<void> _pumpWithRealIo(WidgetTester tester) async {
   }
 }
 
-class _TestAuthNotifier extends AuthNotifier {
-  _TestAuthNotifier(this._initial);
-  final AuthState _initial;
-  @override
-  AuthState build() => _initial;
-}
-
 class _StubOnboardingRepo implements OnboardingRepository {
   VerificationStatusModel status;
   _StubOnboardingRepo({
@@ -318,9 +309,7 @@ class _StubSupportRepo implements SupportRepository {
   int createCalls = 0;
   String? lastSubject;
   String? lastDescription;
-  final List<SupportTicketModel> tickets;
-
-  _StubSupportRepo({this.tickets = const []});
+  final List<SupportTicketModel> tickets = const [];
 
   @override
   Future<List<SupportCategoryModel>> getCategories() async => const [];
@@ -958,124 +947,33 @@ void main() {
   });
 
   group('BUG-64: Dedicated Emergency Contact Support Request Fallback', () {
-    testWidgets(
-      'When direct emergency contact PATCH fails, Request via Support submits Emergency Contact Update Request without faking saved display',
-      (tester) async {
-        tester.view.physicalSize = const Size(412, 915);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() => tester.view.resetPhysicalSize());
+    test(
+      'EmergencyContactModel parses and serializes optional relationship field',
+      () {
+        final withRel = EmergencyContactModel.fromJson({
+          'name': 'Sita Devi',
+          'mobile': '+919876543210',
+          'relationship': 'Mother',
+        });
+        expect(withRel.name, 'Sita Devi');
+        expect(withRel.mobile, '+919876543210');
+        expect(withRel.relationship, 'Mother');
+        expect(withRel.toJson(), {
+          'name': 'Sita Devi',
+          'mobile': '+919876543210',
+          'relationship': 'Mother',
+        });
 
-        final supportRepo = _StubSupportRepo();
-        final client = ApiClient(
-          tokenStorage: _MemTokenStorage(),
-          httpClient: _FakeHttp((req) async {
-            if (req.url.path == '/api/v1/workers/me' && req.method == 'GET') {
-              return http.Response(
-                jsonEncode({
-                  'id': 'w_1',
-                  'name': 'Priya',
-                  'mobile': '9876543210',
-                  'status': 'ACTIVE',
-                  'emergencyContact': {'name': 'Sita', 'mobile': '9123456789'},
-                }),
-                200,
-              );
-            }
-            if (req.url.path == '/api/v1/workers/me' && req.method == 'PATCH') {
-              return http.Response(
-                jsonEncode({
-                  'message': 'Direct emergency edits require staff review',
-                }),
-                403,
-              );
-            }
-            if (req.url.path == '/api/v1/workers/me/verification') {
-              return http.Response(
-                jsonEncode({
-                  'level': 'VERIFIED',
-                  'applicationStatus': 'ACTIVE',
-                  'checks': [],
-                }),
-                200,
-              );
-            }
-            return http.Response('{}', 200);
-          }),
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              apiClientProvider.overrideWithValue(client),
-              draftStorageProvider.overrideWithValue(_MemDraftStorage()),
-              workProfileRepositoryProvider.overrideWithValue(
-                _StubWorkProfileRepo(profile: const WorkProfileModel()),
-              ),
-              ratingsRepositoryProvider.overrideWithValue(_StubRatingsRepo()),
-              workBookingRepositoryProvider.overrideWithValue(
-                _StubWorkBookingRepo(const []),
-              ),
-              notificationsRepositoryProvider.overrideWithValue(
-                _StubNotificationsRepo(),
-              ),
-              supportRepositoryProvider.overrideWithValue(supportRepo),
-              authStateProvider.overrideWith(
-                () => _TestAuthNotifier(
-                  const AuthState(
-                    status: AuthStatus.authenticated,
-                    session: AuthSession(
-                      accessToken: 'jwt',
-                      refreshToken: 'ref',
-                      workerId: 'w_1',
-                      mobile: '9876543210',
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            child: const MaterialApp(home: Scaffold(body: ProfileTabScreen())),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        await tester.ensureVisible(find.text('Emergency Contact & Nominee'));
-        await tester.tap(find.text('Emergency Contact & Nominee'));
-        await tester.pumpAndSettle();
-
-        await tester.enterText(
-          find.byKey(const Key('emergencyNameEditField')),
-          'Lakshmi',
-        );
-        await tester.enterText(
-          find.byKey(const Key('emergencyMobileEditField')),
-          '9012345678',
-        );
-        await tester.tap(find.byKey(const Key('saveEmergencyContactButton')));
-        await tester.pumpAndSettle();
-
-        await tester.tap(
-          find.byKey(const Key('requestEmergencyViaSupportButton')),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text('Emergency Contact Update Request'), findsOneWidget);
-        await tester.tap(
-          find.byKey(const Key('submitEmergencySupportRequestButton')),
-        );
-        await tester.pumpAndSettle();
-
-        expect(supportRepo.createCalls, 1);
-        expect(supportRepo.lastSubject, 'Emergency Contact Update Request');
-        expect(
-          supportRepo.lastDescription,
-          contains('Proposed Emergency Contact: Lakshmi (+91 9012345678)'),
-        );
-        // Saved display keeps Sita (+91 9123456789) until operations approves
-        expect(find.textContaining('Sita • +91 9123456789'), findsOneWidget);
-        expect(
-          find.textContaining('Update Pending (Sent • TKT-901)'),
-          findsOneWidget,
-        );
+        final withoutRel = EmergencyContactModel.fromJson({
+          'name': 'Ramesh',
+          'mobile': '+919123456789',
+          'relationship': '   ',
+        });
+        expect(withoutRel.relationship, isNull);
+        expect(withoutRel.toJson(), {
+          'name': 'Ramesh',
+          'mobile': '+919123456789',
+        });
       },
     );
   });
@@ -1409,134 +1307,6 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const Key('acceptInterviewButton')), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'BUG-64: ProfileTabScreen retrieves existing pending emergency contact ticket and rejects registered number',
-      (tester) async {
-        tester.view.physicalSize = const Size(412, 915);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() => tester.view.resetPhysicalSize());
-
-        final supportRepo = _StubSupportRepo(
-          tickets: const [
-            SupportTicketModel(
-              id: 'TKT-777',
-              category: 'OTHER',
-              subject: 'Emergency Contact Update Request',
-              description:
-                  'Request Type: Emergency Contact Update\nProposed Emergency Contact: Asha (+91 9012345678)',
-              status: 'IN_PROGRESS',
-              createdAt: '2026-12-06T12:00:00Z',
-            ),
-          ],
-        );
-
-        final client = ApiClient(
-          tokenStorage: _MemTokenStorage(),
-          httpClient: _FakeHttp((req) async {
-            if (req.url.path == '/api/v1/workers/me' && req.method == 'GET') {
-              return http.Response(
-                jsonEncode({
-                  'id': 'w_1',
-                  'name': 'Priya',
-                  'mobile': '9876543210',
-                  'status': 'ACTIVE',
-                  'emergencyContact': {'name': 'Sita', 'mobile': '9123456789'},
-                }),
-                200,
-              );
-            }
-            if (req.url.path == '/api/v1/workers/me/verification') {
-              return http.Response(
-                jsonEncode({
-                  'level': 'VERIFIED',
-                  'applicationStatus': 'ACTIVE',
-                  'checks': [],
-                }),
-                200,
-              );
-            }
-            return http.Response('{}', 200);
-          }),
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              apiClientProvider.overrideWithValue(client),
-              draftStorageProvider.overrideWithValue(_MemDraftStorage()),
-              workProfileRepositoryProvider.overrideWithValue(
-                _StubWorkProfileRepo(profile: const WorkProfileModel()),
-              ),
-              ratingsRepositoryProvider.overrideWithValue(_StubRatingsRepo()),
-              workBookingRepositoryProvider.overrideWithValue(
-                _StubWorkBookingRepo(const []),
-              ),
-              notificationsRepositoryProvider.overrideWithValue(
-                _StubNotificationsRepo(),
-              ),
-              supportRepositoryProvider.overrideWithValue(supportRepo),
-              authStateProvider.overrideWith(
-                () => _TestAuthNotifier(
-                  const AuthState(
-                    status: AuthStatus.authenticated,
-                    session: AuthSession(
-                      accessToken: 'jwt',
-                      refreshToken: 'ref',
-                      workerId: 'w_1',
-                      mobile: '9876543210',
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            child: const MaterialApp(home: Scaffold(body: ProfileTabScreen())),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        // Retrieved pending ticket state shown alongside unchanged saved contact
-        expect(find.textContaining('Sita • +91 9123456789'), findsOneWidget);
-        expect(
-          find.textContaining('Update Pending (Being handled • TKT-777)'),
-          findsOneWidget,
-        );
-
-        await tester.ensureVisible(find.text('Emergency Contact & Nominee'));
-        await tester.tap(find.text('Emergency Contact & Nominee'));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.byKey(const Key('pendingEmergencyTicketBanner')),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining(
-            'Pending Support Request (TKT-777): Being handled',
-          ),
-          findsOneWidget,
-        );
-
-        // Blocks worker's own registered mobile number
-        await tester.enterText(
-          find.byKey(const Key('emergencyNameEditField')),
-          'Self',
-        );
-        await tester.enterText(
-          find.byKey(const Key('emergencyMobileEditField')),
-          '9876543210',
-        );
-        await tester.tap(find.byKey(const Key('saveEmergencyContactButton')));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.textContaining(
-            'cannot be the same as your registered mobile number',
-          ),
-          findsOneWidget,
-        );
       },
     );
 
@@ -1897,133 +1667,6 @@ void main() {
       },
     );
 
-    testWidgets(
-      'BUG-64: Approved and Rejected emergency contact ticket statuses update UI and refresh GET /workers/me cleanly',
-      (tester) async {
-        tester.view.physicalSize = const Size(412, 915);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() => tester.view.resetPhysicalSize());
-
-        var ecName = 'Sita';
-        var ecMobile = '9123456789';
-        var tickets = <SupportTicketModel>[
-          const SupportTicketModel(
-            id: 'TKT-888',
-            category: 'OTHER',
-            subject: 'Emergency Contact Update Request',
-            description: 'Request Type: Emergency Contact Update',
-            status: 'REJECTED',
-            resolutionNotes: 'Provided number could not be verified.',
-            createdAt: '2026-12-06T12:00:00Z',
-          ),
-        ];
-
-        final supportRepo = _DynamicSupportRepo(() => tickets);
-        final client = ApiClient(
-          tokenStorage: _MemTokenStorage(),
-          httpClient: _FakeHttp((req) async {
-            if (req.url.path == '/api/v1/workers/me' && req.method == 'GET') {
-              return http.Response(
-                jsonEncode({
-                  'id': 'w_1',
-                  'name': 'Priya',
-                  'mobile': '9876543210',
-                  'status': 'ACTIVE',
-                  'emergencyContact': {'name': ecName, 'mobile': ecMobile},
-                }),
-                200,
-              );
-            }
-            if (req.url.path == '/api/v1/workers/me/verification') {
-              return http.Response(
-                jsonEncode({
-                  'level': 'VERIFIED',
-                  'applicationStatus': 'ACTIVE',
-                  'checks': [],
-                }),
-                200,
-              );
-            }
-            return http.Response('{}', 200);
-          }),
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              apiClientProvider.overrideWithValue(client),
-              draftStorageProvider.overrideWithValue(_MemDraftStorage()),
-              workProfileRepositoryProvider.overrideWithValue(
-                _StubWorkProfileRepo(profile: const WorkProfileModel()),
-              ),
-              ratingsRepositoryProvider.overrideWithValue(_StubRatingsRepo()),
-              workBookingRepositoryProvider.overrideWithValue(
-                _StubWorkBookingRepo(const []),
-              ),
-              notificationsRepositoryProvider.overrideWithValue(
-                _StubNotificationsRepo(),
-              ),
-              supportRepositoryProvider.overrideWithValue(supportRepo),
-              authStateProvider.overrideWith(
-                () => _TestAuthNotifier(
-                  const AuthState(
-                    status: AuthStatus.authenticated,
-                    session: AuthSession(
-                      accessToken: 'jwt',
-                      refreshToken: 'ref',
-                      workerId: 'w_1',
-                      mobile: '9876543210',
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            child: const MaterialApp(home: Scaffold(body: ProfileTabScreen())),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        // Rejected ticket displays Rejected cleanly and does not show Update Pending
-        expect(
-          find.textContaining('Update Rejected (TKT-888)'),
-          findsOneWidget,
-        );
-        expect(find.textContaining('Update Pending'), findsNothing);
-        expect(find.textContaining('Sita • +91 9123456789'), findsOneWidget);
-
-        // Admin approves follow-up ticket and updates worker record on backend
-        ecName = 'Radha';
-        ecMobile = '9090909090';
-        tickets = [
-          const SupportTicketModel(
-            id: 'TKT-889',
-            category: 'OTHER',
-            subject: 'Emergency Contact Update Request',
-            description: 'Request Type: Emergency Contact Update',
-            status: 'APPROVED',
-            createdAt: '2026-12-07T08:00:00Z',
-          ),
-        ];
-
-        await tester.ensureVisible(find.text('Emergency Contact & Nominee'));
-        await tester.tap(find.text('Emergency Contact & Nominee'));
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.byKey(const Key('refreshEmergencyStatusButton')));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.textContaining('Support Request (TKT-889): Approved'),
-          findsOneWidget,
-        );
-        await tester.tap(find.text('Cancel'));
-        await tester.pumpAndSettle();
-
-        // Saved emergency contact now shows refreshed GET /workers/me value
-        expect(find.textContaining('Radha • +91 9090909090'), findsOneWidget);
-      },
-    );
-
     test(
       'BUG-62: SupportContactRepositoryImpl does not stale-cache null phone and picks up valid support.phone',
       () async {
@@ -2061,26 +1704,4 @@ void main() {
       },
     );
   });
-}
-
-class _DynamicSupportRepo implements SupportRepository {
-  final List<SupportTicketModel> Function() _getTicketsFn;
-  _DynamicSupportRepo(this._getTicketsFn);
-
-  @override
-  Future<List<SupportCategoryModel>> getCategories() async => const [];
-  @override
-  Future<List<SupportTicketModel>> getTickets({String? statusFilter}) async =>
-      _getTicketsFn();
-  @override
-  Future<SupportTicketModel?> getTicketById(String id) async => null;
-  @override
-  Future<SupportTicketModel> createTicket({
-    required String category,
-    String? subject,
-    required String description,
-    String? bookingReference,
-  }) async => throw UnimplementedError();
-  @override
-  dynamic noSuchMethod(Invocation invocation) => Future<dynamic>.value(null);
 }

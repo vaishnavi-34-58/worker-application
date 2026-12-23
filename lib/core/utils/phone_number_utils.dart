@@ -47,7 +47,7 @@ abstract final class PhoneNumberUtils {
   /// are converted into clean, human-readable user messages.
   static String sanitizeErrorMessage(
     String? raw, {
-    String defaultMessage = 'An error occurred. Please try again.',
+    String defaultMessage = 'Something went wrong. Please try again.',
   }) {
     if (raw == null || raw.trim().isEmpty) return defaultMessage;
     var text = raw.trim();
@@ -57,7 +57,11 @@ abstract final class PhoneNumberUtils {
       try {
         final decoded = jsonDecode(text);
         if (decoded is Map) {
-          final rawMsg = decoded['message'];
+          final rawMsg =
+              decoded['message'] ??
+              decoded['detail'] ??
+              decoded['title'] ??
+              decoded['error'];
           String? msg;
           if (rawMsg is List && rawMsg.isNotEmpty) {
             msg = rawMsg.first.toString();
@@ -65,27 +69,38 @@ abstract final class PhoneNumberUtils {
             msg = rawMsg.toString();
           }
           if (msg != null && msg.isNotEmpty) {
-            if (msg.toLowerCase().contains('categoryid') ||
-                msg.toLowerCase().contains('uuid')) {
-              return 'Please select at least one standard service category. Custom services will be reviewed by our team.';
+            final lowerMsg = msg.trim().toLowerCase();
+            if (lowerMsg == 'internal server error' ||
+                lowerMsg == 'bad request' ||
+                lowerMsg == 'unauthorized' ||
+                lowerMsg == 'forbidden' ||
+                lowerMsg == 'not found' ||
+                lowerMsg == 'conflict' ||
+                lowerMsg == 'unprocessable entity' ||
+                lowerMsg == 'service unavailable') {
+              return defaultMessage;
             }
-            if (!msg.contains('{') &&
-                !msg.contains('Exception') &&
-                !msg.contains('Failure(')) {
-              return msg;
-            }
+            return sanitizeErrorMessage(msg, defaultMessage: defaultMessage);
           }
         }
       } catch (_) {}
       return defaultMessage;
     }
 
-    if (text.toLowerCase().contains('time windows must not overlap')) {
-      return 'These time slots overlap. Please change the timings so each slot has a different time.';
+    final lower = text.toLowerCase();
+    if (lower.contains('time windows must not overlap') ||
+        lower.contains('these time slots overlap') ||
+        lower.contains('selected shifts overlap')) {
+      return 'Your selected shifts overlap. Please choose different time slots.';
     }
 
-    if (text.toLowerCase().contains('categoryid') &&
-        text.toLowerCase().contains('uuid')) {
+    if (lower.contains('invalid otp') ||
+        lower.contains('otp is invalid') ||
+        lower.contains('incorrect otp')) {
+      return 'The OTP you entered is incorrect. Please try again.';
+    }
+
+    if (lower.contains('categoryid') && lower.contains('uuid')) {
       return 'Please select at least one standard service category. Custom services will be reviewed by our team.';
     }
 
@@ -101,7 +116,7 @@ abstract final class PhoneNumberUtils {
           extracted.isNotEmpty &&
           !extracted.contains('{') &&
           !extracted.toLowerCase().contains('field:')) {
-        return extracted;
+        return sanitizeErrorMessage(extracted, defaultMessage: defaultMessage);
       }
     }
 
@@ -117,7 +132,7 @@ abstract final class PhoneNumberUtils {
           !beforeRaw.toLowerCase().startsWith('request validation failed') &&
           !beforeRaw.contains('Failure(') &&
           !beforeRaw.contains('{')) {
-        return beforeRaw;
+        return sanitizeErrorMessage(beforeRaw, defaultMessage: defaultMessage);
       }
       return defaultMessage;
     }
@@ -137,7 +152,7 @@ abstract final class PhoneNumberUtils {
             !inner.startsWith('{') &&
             !inner.toLowerCase().contains('field:') &&
             !inner.contains('[{')) {
-          return inner;
+          return sanitizeErrorMessage(inner, defaultMessage: defaultMessage);
         }
       }
       return defaultMessage;
@@ -153,14 +168,55 @@ abstract final class PhoneNumberUtils {
       text = text.replaceFirst('Exception:', '').trim();
     }
 
-    // Filter out common low-level technical socket/HTTP exception artifacts
+    // Filter out common low-level technical socket/HTTP/stack-trace artifacts
     if (text.contains('SocketException') ||
         text.contains('ClientException') ||
+        text.contains('NetworkException') ||
+        text.contains('TimeoutException') ||
+        text.contains('HandshakeException') ||
+        text.contains('TlsException') ||
         text.contains('FormatException') ||
-        text.contains('HttpException')) {
-      return 'Network connection issue. Please check your internet and try again.';
+        text.contains('HttpException') ||
+        text.contains('RangeError') ||
+        text.contains('TypeError') ||
+        text.contains('StateError') ||
+        text.contains('#0 ') ||
+        text.contains('package:') ||
+        text.contains('dart:')) {
+      if (text.contains('SocketException') ||
+          text.contains('ClientException') ||
+          text.contains('NetworkException') ||
+          text.contains('TimeoutException') ||
+          text.contains('HandshakeException')) {
+        return 'Network connection issue. Please check your internet and try again.';
+      }
+      return defaultMessage;
     }
 
-    return text.isNotEmpty ? text : defaultMessage;
+    // Strip embedded JSON objects or raw HTTP status dumps
+    if (text.contains('{') && text.contains('}')) {
+      return defaultMessage;
+    }
+    if (RegExp(
+      r'\b422\s+Unprocessable\s+Entity\b',
+      caseSensitive: false,
+    ).hasMatch(text)) {
+      return 'Some of the information provided is invalid. Please review your details.';
+    }
+    text = text
+        .replaceFirst(
+          RegExp(r'^HTTP\s+\d{3}\s*[-:]?\s*', caseSensitive: false),
+          '',
+        )
+        .trim();
+    if (text.isEmpty ||
+        RegExp(
+          r'^An error occurred \(\d{3}\)$',
+          caseSensitive: false,
+        ).hasMatch(text)) {
+      return defaultMessage;
+    }
+
+    return text;
   }
 }

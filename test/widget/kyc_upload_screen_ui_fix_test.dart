@@ -39,15 +39,14 @@ class _MockOnboardingRepo implements OnboardingRepository {
   Future<DocumentUploadInstructionModel> requestPhotoUpload({
     required String contentType,
     required int sizeBytes,
-  }) async =>
-      const DocumentUploadInstructionModel(
-        documentId: 'photo_doc_1',
-        checkType: 'PHOTO',
-        uploadUrl: 'https://storage.example.com/photo',
-        httpMethod: 'PUT',
-        contentType: 'image/jpeg',
-        maxBytes: 1048576,
-      );
+  }) async => const DocumentUploadInstructionModel(
+    documentId: 'photo_doc_1',
+    checkType: 'PHOTO',
+    uploadUrl: 'https://storage.example.com/photo',
+    httpMethod: 'PUT',
+    contentType: 'image/jpeg',
+    maxBytes: 1048576,
+  );
 
   @override
   Future<void> confirmPhotoUpload(String photoId) async {}
@@ -60,15 +59,14 @@ class _MockOnboardingRepo implements OnboardingRepository {
     required String checkType,
     required String contentType,
     required int sizeBytes,
-  }) async =>
-      DocumentUploadInstructionModel(
-        documentId: 'doc_123',
-        checkType: checkType,
-        uploadUrl: 'https://storage.example.com/doc',
-        httpMethod: 'PUT',
-        contentType: contentType,
-        maxBytes: sizeBytes,
-      );
+  }) async => DocumentUploadInstructionModel(
+    documentId: 'doc_123',
+    checkType: checkType,
+    uploadUrl: 'https://storage.example.com/doc',
+    httpMethod: 'PUT',
+    contentType: contentType,
+    maxBytes: sizeBytes,
+  );
 
   @override
   Future<void> uploadDocumentFile({
@@ -98,7 +96,8 @@ class _MockOnboardingRepo implements OnboardingRepository {
   Future<List<Map<String, dynamic>>> getServiceCategories() async => [];
 
   @override
-  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async => [];
+  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async =>
+      [];
 
   @override
   Future<Map<String, dynamic>> getDraft() async => {};
@@ -111,97 +110,109 @@ class _MockOnboardingRepo implements OnboardingRepository {
 
   @override
   Future<VerificationStatusModel> getVerificationStatus() async =>
-      const VerificationStatusModel(
-        level: 'UNVERIFIED',
-        checks: [],
-      );
+      const VerificationStatusModel(level: 'UNVERIFIED', checks: []);
 
   @override
   Future<Map<String, dynamic>?> getPricingGuidance({
     required String category,
     String? areaId,
     String? engagement,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<Map<String, dynamic>?> getServiceAreaById(String areaId) async => null;
 
   @override
-  Future<Map<String, dynamic>?> getServiceCategoryById(String categoryId) async =>
-      null;
+  Future<Map<String, dynamic>?> getServiceCategoryById(
+    String categoryId,
+  ) async => null;
 
   @override
   Future<Map<String, dynamic>?> resolveServiceArea({
     required double latitude,
     required double longitude,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<WorkerProfileModel> setCriminalDeclaration({
     required bool hasCriminalRecord,
     String? details,
     required bool accepted,
-  }) async =>
-      const WorkerProfileModel(name: 'Worker');
+  }) async => const WorkerProfileModel(name: 'Worker');
 
   @override
-  Future<void> submitProfileForVerification([Map<String, dynamic>? data]) async {}
+  Future<void> submitProfileForVerification([
+    Map<String, dynamic>? data,
+  ]) async {}
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('KycUploadScreen UI Fixes & Functionality Verification', () {
-    testWidgets('1. Aadhaar Card enforces PDF-only and displays red asterisk without wrapping Camera text', (tester) async {
-      tester.view.physicalSize = const Size(800, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '1. Aadhaar Card enforces PDF-only and displays red asterisk without wrapping Camera text',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final mockRepo = _MockOnboardingRepo();
+        final mockRepo = _MockOnboardingRepo();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(mockRepo),
-          ],
-          child: const MaterialApp(
-            home: KycUploadScreen(),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingRepositoryProvider.overrideWithValue(mockRepo),
+            ],
+            child: const MaterialApp(home: KycUploadScreen()),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Titles exist
-      expect(find.text('Aadhaar Identity Card'), findsOneWidget);
-      expect(find.text('Residential Address Proof'), findsOneWidget);
-      expect(find.text('Police Clearance / Criminal Declaration'), findsOneWidget);
+        // Titles exist
+        expect(find.text('Aadhaar Identity Card'), findsOneWidget);
+        expect(find.text('Residential Address Proof'), findsOneWidget);
+        expect(
+          find.text('Police Clearance / Criminal Declaration'),
+          findsOneWidget,
+        );
 
-      // Red asterisks (*) exist for mandatory documents
-      final redAsterisks = find.byWidgetPredicate((widget) {
-        if (widget is Text && widget.data == '*') {
-          return widget.style?.color == AppColors.error;
-        }
-        return false;
-      });
-      expect(redAsterisks, findsAtLeastNWidgets(3));
+        // Red asterisks (*) exist for mandatory documents
+        final redAsterisks = find.byWidgetPredicate((widget) {
+          if (widget is Text && widget.data == '*') {
+            return widget.style?.color == AppColors.error;
+          }
+          return false;
+        });
+        expect(redAsterisks, findsAtLeastNWidgets(3));
 
-      // Aadhaar Card has "Choose PDF" and NO camera/gallery options
-      expect(find.text('Aadhaar Document (e-Aadhaar or PDF with front & back)'), findsOneWidget);
-      expect(find.text('PDF format only (up to 10 MB)'), findsAtLeastNWidgets(1));
+        // Aadhaar Card has "Choose PDF" and NO camera/gallery options
+        expect(
+          find.text('Aadhaar Document (e-Aadhaar or PDF with front & back)'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('PDF format only (up to 10 MB)'),
+          findsAtLeastNWidgets(1),
+        );
 
-      // Work Reference (Prior Employee Reference) is PDF-only per BUG-008
-      expect(find.text('Experience Certificate / Recommendation Letter (Optional)'), findsOneWidget);
+        // Work Reference (Prior Employee Reference) is PDF-only per BUG-008
+        expect(
+          find.text(
+            'Experience Certificate / Recommendation Letter (Optional)',
+          ),
+          findsOneWidget,
+        );
 
-      // Buttons for Camera and Gallery exist for mixed cards with softWrap: false
-      final cameraButtons = find.byWidgetPredicate((widget) {
-        if (widget is Text && widget.data == 'Camera') {
-          return widget.style?.color == AppColors.textNavy;
-        }
-        return false;
-      });
-      expect(cameraButtons, findsAtLeastNWidgets(1));
-    });
+        // Buttons for Camera and Gallery exist for mixed cards with softWrap: false
+        final cameraButtons = find.byWidgetPredicate((widget) {
+          if (widget is Text && widget.data == 'Camera') {
+            return widget.style?.color == AppColors.textNavy;
+          }
+          return false;
+        });
+        expect(cameraButtons, findsAtLeastNWidgets(1));
+      },
+    );
   });
 }

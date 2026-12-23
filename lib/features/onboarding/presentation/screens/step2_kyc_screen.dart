@@ -102,16 +102,17 @@ class _OnboardingStep2KycScreenState
     final aadhaarFilePath = draft['aadhaarFilePath'] as String?;
     final aadhaarDocId = draft['aadhaarDocId'] as String?;
 
-    final verifiedAadhaar = idDoc?.isUploaded == true ||
+    final verifiedAadhaar =
+        idDoc?.isUploaded == true ||
         _backendHasUploadedDoc('IDENTITY') ||
         aadhaarUploaded;
     _isAadhaarUploaded = verifiedAadhaar;
     _aadhaarStatus = _isAadhaarUploaded
         ? (idDoc?.status == 'PENDING_SUBMIT'
-            ? 'Selected & Ready'
-            : (aadhaarStatus.contains('failed')
-                ? 'Uploaded & Confirmed'
-                : aadhaarStatus))
+              ? 'Selected & Ready'
+              : (aadhaarStatus.contains('failed')
+                    ? 'Uploaded & Confirmed'
+                    : aadhaarStatus))
         : 'Pending upload';
     _aadhaarFileName = idDoc?.fileName ?? aadhaarFileName;
     _aadhaarFilePath = idDoc?.localFilePath ?? aadhaarFilePath;
@@ -126,16 +127,17 @@ class _OnboardingStep2KycScreenState
     final addressFilePath = draft['addressProofFilePath'] as String?;
     final addressDocId = draft['addressProofDocId'] as String?;
 
-    final verifiedAddress = addrDoc?.isUploaded == true ||
+    final verifiedAddress =
+        addrDoc?.isUploaded == true ||
         _backendHasUploadedDoc('ADDRESS') ||
         addressUploaded;
     _isAddressProofUploaded = verifiedAddress;
     _addressProofStatus = _isAddressProofUploaded
         ? (addrDoc?.status == 'PENDING_SUBMIT'
-            ? 'Selected & Ready'
-            : (addressStatus.contains('failed')
-                ? 'Uploaded & Confirmed'
-                : addressStatus))
+              ? 'Selected & Ready'
+              : (addressStatus.contains('failed')
+                    ? 'Uploaded & Confirmed'
+                    : addressStatus))
         : 'Pending upload';
     _addressProofFileName = addrDoc?.fileName ?? addressFileName;
     _addressProofFilePath = addrDoc?.localFilePath ?? addressFilePath;
@@ -152,16 +154,17 @@ class _OnboardingStep2KycScreenState
     final policeFilePath = draft['policeFilePath'] as String?;
     final policeDocId = draft['policeDocId'] as String?;
 
-    final verifiedPolice = polDoc?.isUploaded == true ||
+    final verifiedPolice =
+        polDoc?.isUploaded == true ||
         _backendHasUploadedDoc('POLICE_VERIFICATION') ||
         policeUploaded;
     _isPoliceUploaded = verifiedPolice;
     _policeStatus = _isPoliceUploaded
         ? (polDoc?.status == 'PENDING_SUBMIT'
-            ? 'Selected & Ready'
-            : (policeStatus.contains('failed')
-                ? 'Uploaded & Confirmed'
-                : policeStatus))
+              ? 'Selected & Ready'
+              : (policeStatus.contains('failed')
+                    ? 'Uploaded & Confirmed'
+                    : policeStatus))
         : 'Pending upload';
     _policeFileName = polDoc?.fileName ?? policeFileName;
     _policeFilePath = polDoc?.localFilePath ?? policeFilePath;
@@ -176,16 +179,17 @@ class _OnboardingStep2KycScreenState
     final skillFilePath = draft['skillFilePath'] as String?;
     final skillDocId = draft['skillDocId'] as String?;
 
-    final verifiedSkill = sklDoc?.isUploaded == true ||
+    final verifiedSkill =
+        sklDoc?.isUploaded == true ||
         _backendHasUploadedDoc('SKILL_CERTIFICATE') ||
         skillUploaded;
     _isSkillUploaded = verifiedSkill;
     _skillStatus = _isSkillUploaded
         ? (sklDoc?.status == 'PENDING_SUBMIT'
-            ? 'Selected & Ready'
-            : (skillStatus.contains('failed')
-                ? 'Uploaded & Confirmed'
-                : skillStatus))
+              ? 'Selected & Ready'
+              : (skillStatus.contains('failed')
+                    ? 'Uploaded & Confirmed'
+                    : skillStatus))
         : 'Optional upload';
     _skillFileName = sklDoc?.fileName ?? skillFileName;
     _skillFilePath = sklDoc?.localFilePath ?? skillFilePath;
@@ -374,17 +378,20 @@ class _OnboardingStep2KycScreenState
       }
 
       // Record independently in unified state without wiping other documents
-      await ref.read(onboardingStateProvider.notifier).recordDocumentUpload(
-        checkType: checkType,
-        documentId: docId ?? 'draft_${DateTime.now().millisecondsSinceEpoch}',
-        localFilePath: filePath,
-        fileName: fileName,
-        fileSizeBytes: bytes.length,
-        contentType: contentType,
-        status: isDeferred ? 'PENDING_SUBMIT' : 'UPLOADED',
-        isUploaded: true,
-        isDeferred: isDeferred,
-      );
+      await ref
+          .read(onboardingStateProvider.notifier)
+          .recordDocumentUpload(
+            checkType: checkType,
+            documentId:
+                docId ?? 'draft_${DateTime.now().millisecondsSinceEpoch}',
+            localFilePath: filePath,
+            fileName: fileName,
+            fileSizeBytes: bytes.length,
+            contentType: contentType,
+            status: isDeferred ? 'PENDING_SUBMIT' : 'UPLOADED',
+            isUploaded: true,
+            isDeferred: isDeferred,
+          );
     } catch (e) {
       setState(() {
         if (checkType == 'IDENTITY') {
@@ -488,53 +495,56 @@ class _OnboardingStep2KycScreenState
     final polDoc = obState.getDocument('POLICE_VERIFICATION');
     final sklDoc = obState.getDocument('SKILL_CERTIFICATE');
 
-    final bool isAadhaarDone = idDoc?.isUploaded == true ||
+    final bool isAadhaarDone =
+        idDoc?.isUploaded == true ||
         _backendHasUploadedDoc('IDENTITY') ||
         _isAadhaarUploaded;
-    final bool isAddressDone = addrDoc?.isUploaded == true ||
+    final bool isAddressDone =
+        addrDoc?.isUploaded == true ||
         _backendHasUploadedDoc('ADDRESS') ||
         _isAddressProofUploaded;
-    final bool isPoliceDone = polDoc?.isUploaded == true ||
+    final bool isPoliceDone =
+        polDoc?.isUploaded == true ||
         _backendHasUploadedDoc('POLICE_VERIFICATION') ||
         _isPoliceUploaded;
-    final bool isSkillDone = sklDoc?.isUploaded == true ||
+    final bool isSkillDone =
+        sklDoc?.isUploaded == true ||
         _backendHasUploadedDoc('SKILL_CERTIFICATE') ||
         _isSkillUploaded;
 
     final String currentAadhaarStatus = isAadhaarDone
         ? (idDoc?.status == 'PENDING_SUBMIT'
-            ? 'Selected & Ready'
-            : (_aadhaarStatus.contains('failed')
-                ? _aadhaarStatus
-                : 'Uploaded & Confirmed'))
+              ? 'Selected & Ready'
+              : (_aadhaarStatus.contains('failed')
+                    ? _aadhaarStatus
+                    : 'Uploaded & Confirmed'))
         : _aadhaarStatus;
     final String currentAddressStatus = isAddressDone
         ? (addrDoc?.status == 'PENDING_SUBMIT'
-            ? 'Selected & Ready'
-            : (_addressProofStatus.contains('failed')
-                ? _addressProofStatus
-                : 'Uploaded & Confirmed'))
+              ? 'Selected & Ready'
+              : (_addressProofStatus.contains('failed')
+                    ? _addressProofStatus
+                    : 'Uploaded & Confirmed'))
         : _addressProofStatus;
     final String currentPoliceStatus = isPoliceDone
         ? (polDoc?.status == 'PENDING_SUBMIT'
-            ? 'Selected & Ready'
-            : (_policeStatus.contains('failed')
-                ? _policeStatus
-                : 'Uploaded & Confirmed'))
+              ? 'Selected & Ready'
+              : (_policeStatus.contains('failed')
+                    ? _policeStatus
+                    : 'Uploaded & Confirmed'))
         : _policeStatus;
     final String currentSkillStatus = isSkillDone
         ? (sklDoc?.status == 'PENDING_SUBMIT'
-            ? 'Selected & Ready'
-            : (_skillStatus.contains('failed')
-                ? _skillStatus
-                : 'Uploaded & Confirmed'))
+              ? 'Selected & Ready'
+              : (_skillStatus.contains('failed')
+                    ? _skillStatus
+                    : 'Uploaded & Confirmed'))
         : _skillStatus;
 
     final String? resolvedAadhaarFileName = idDoc?.fileName ?? _aadhaarFileName;
     final String? resolvedAddressFileName =
         addrDoc?.fileName ?? _addressProofFileName;
-    final String? resolvedPoliceFileName =
-        polDoc?.fileName ?? _policeFileName;
+    final String? resolvedPoliceFileName = polDoc?.fileName ?? _policeFileName;
     final String? resolvedSkillFileName = sklDoc?.fileName ?? _skillFileName;
 
     return SingleChildScrollView(
@@ -585,289 +595,330 @@ class _OnboardingStep2KycScreenState
                     ),
                   ),
                 ),
-              const Text(
-                '33% Done',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primaryDark,
+                const Text(
+                  '33% Done',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Progress Bar
+            ClipRRect(
+              borderRadius: BorderRadius.circular(9999),
+              child: const LinearProgressIndicator(
+                value: 2 / 6,
+                minHeight: 6,
+                backgroundColor: AppColors.primarySurface,
+                valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Title & Description
+            const Text(
+              'Verify your identity',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textHeadline,
+                letterSpacing: -0.55,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Upload the documents requested to complete your verification review.',
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.textBody,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Encrypted & Confidential Reassurance Banner
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.primaryBgTint,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.lock_rounded,
+                    size: 24,
+                    color: AppColors.primaryDark,
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Encrypted & Confidential',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textHeadline,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Your government documents are stored with bank-grade security and only used for identity verification.',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textBody,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Document Tile 1: Aadhaar / Identity Proof
+            _DocumentUploadCard(
+              title: 'Identity Proof (Aadhaar / Gov ID)',
+              subtitle: 'Front and back or e-Aadhaar PDF *',
+              status: currentAadhaarStatus,
+              isUploaded: isAadhaarDone,
+              fileName: resolvedAadhaarFileName,
+              isRequired: true,
+              onTap: () => _pickAndUploadDoc('IDENTITY'),
+            ),
+            if (_aadhaarError != null) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.errorLight,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.error.withAlpha(80)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 16,
+                      color: AppColors.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _aadhaarError!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 8),
+            const SizedBox(height: 16),
 
-          // Progress Bar
-          ClipRRect(
-            borderRadius: BorderRadius.circular(9999),
-            child: const LinearProgressIndicator(
-              value: 2 / 6,
-              minHeight: 6,
-              backgroundColor: AppColors.primarySurface,
-              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+            // Document Tile 2: Residential Address Proof
+            _DocumentUploadCard(
+              title: 'Residential Address Proof',
+              subtitle: 'Electricity bill, Water bill, or Rental Agreement *',
+              status: currentAddressStatus,
+              isUploaded: isAddressDone,
+              fileName: resolvedAddressFileName,
+              isRequired: true,
+              onTap: () => _pickAndUploadDoc('ADDRESS'),
             ),
-          ),
-          const SizedBox(height: 24),
+            const SizedBox(height: 16),
 
-          // Title & Description
-          const Text(
-            'Verify your identity',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textHeadline,
-              letterSpacing: -0.55,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Upload the documents requested to complete your verification review.',
-            style: TextStyle(
-              fontSize: 14,
-              color: AppColors.textBody,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Encrypted & Confidential Reassurance Banner
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.primaryBgTint,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.lock_rounded,
-                  size: 24,
-                  color: AppColors.primaryDark,
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Encrypted & Confidential',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textHeadline,
-                        ),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Your government documents are stored with bank-grade security and only used for identity verification.',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textBody,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // Document Tile 1: Aadhaar / Identity Proof
-          _DocumentUploadCard(
-            title: 'Identity Proof (Aadhaar / Gov ID)',
-            subtitle: 'Front and back or e-Aadhaar PDF *',
-            status: currentAadhaarStatus,
-            isUploaded: isAadhaarDone,
-            fileName: resolvedAadhaarFileName,
-            isRequired: true,
-            onTap: () => _pickAndUploadDoc('IDENTITY'),
-          ),
-          if (_aadhaarError != null) ...[
-            const SizedBox(height: 6),
+            // Section 3: Criminal Record Self-Declaration & Police Verification
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.errorLight,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.error.withAlpha(80)),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _criminalDeclarationConfirmed
+                      ? AppColors.primary
+                      : AppColors.borderLight,
+                  width: _criminalDeclarationConfirmed ? 1.5 : 1,
+                ),
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
-                    Icons.error_outline_rounded,
-                    size: 16,
-                    color: AppColors.error,
+                  Checkbox(
+                    key: const Key('criminalDeclarationCheckbox'),
+                    value: _criminalDeclarationConfirmed,
+                    activeColor: AppColors.primary,
+                    onChanged: (val) {
+                      setState(() {
+                        _criminalDeclarationConfirmed = val ?? false;
+                        if (_criminalDeclarationConfirmed) {
+                          _criminalDeclarationError = null;
+                        }
+                      });
+                    },
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      _aadhaarError!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.error,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-
-          // Document Tile 2: Residential Address Proof
-          _DocumentUploadCard(
-            title: 'Residential Address Proof',
-            subtitle: 'Electricity bill, Water bill, or Rental Agreement *',
-            status: currentAddressStatus,
-            isUploaded: isAddressDone,
-            fileName: resolvedAddressFileName,
-            isRequired: true,
-            onTap: () => _pickAndUploadDoc('ADDRESS'),
-          ),
-          const SizedBox(height: 16),
-
-          // Section 3: Criminal Record Self-Declaration & Police Verification
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: _criminalDeclarationConfirmed
-                    ? AppColors.primary
-                    : AppColors.borderLight,
-                width: _criminalDeclarationConfirmed ? 1.5 : 1,
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Checkbox(
-                  key: const Key('criminalDeclarationCheckbox'),
-                  value: _criminalDeclarationConfirmed,
-                  activeColor: AppColors.primary,
-                  onChanged: (val) {
-                    setState(() {
-                      _criminalDeclarationConfirmed = val ?? false;
-                      if (_criminalDeclarationConfirmed) {
-                        _criminalDeclarationError = null;
-                      }
-                    });
-                  },
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Flexible(
-                            child: Text(
-                              'Criminal Record Self-Declaration',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Flexible(
+                              child: Text(
+                                'Criminal Record Self-Declaration',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.textHeadline,
+                                ),
+                              ),
+                            ),
+                            SizedBox(width: 4),
+                            Text(
+                              '*',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.textHeadline,
+                                color: AppColors.error,
                               ),
                             ),
-                          ),
-                          SizedBox(width: 4),
-                          Text(
-                            '*',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.error,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'I declare that I have no criminal record, active FIR, or pending criminal court cases against me.',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textBody,
-                          height: 1.35,
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (_criminalDeclarationError != null) ...[
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.errorLight,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.error.withAlpha(80)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.error_outline_rounded,
-                    size: 16,
-                    color: AppColors.error,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _criminalDeclarationError!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.error,
-                        fontWeight: FontWeight.w500,
-                      ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'I declare that I have no criminal record, active FIR, or pending criminal court cases against me.',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textBody,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-          ],
-          const SizedBox(height: 8),
-          _DocumentUploadCard(
-            title: 'Police Clearance Certificate (PCC) / Declaration',
-            subtitle: 'Upload official PCC or background clearance document',
-            status: currentPoliceStatus,
-            isUploaded: isPoliceDone,
-            fileName: resolvedPoliceFileName,
-            onTap: () => _pickAndUploadDoc('POLICE_VERIFICATION'),
-          ),
-          const SizedBox(height: 16),
+            if (_criminalDeclarationError != null) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.errorLight,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.error.withAlpha(80)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 16,
+                      color: AppColors.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _criminalDeclarationError!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            _DocumentUploadCard(
+              title: 'Police Clearance Certificate (PCC) / Declaration',
+              subtitle: 'Upload official PCC or background clearance document',
+              status: currentPoliceStatus,
+              isUploaded: isPoliceDone,
+              fileName: resolvedPoliceFileName,
+              onTap: () => _pickAndUploadDoc('POLICE_VERIFICATION'),
+            ),
+            const SizedBox(height: 16),
 
-          // Document Tile 4: Skill Certificate / License
-          _DocumentUploadCard(
-            title: 'Skill Certificate / License (Optional)',
-            subtitle:
-                'Vocational training, trade license, or culinary certificate',
-            status: currentSkillStatus,
-            isUploaded: isSkillDone,
-            fileName: resolvedSkillFileName,
-            onTap: () => _pickAndUploadDoc('SKILL_CERTIFICATE'),
-          ),
-          const SizedBox(height: 32),
+            // Document Tile 4: Skill Certificate / License
+            _DocumentUploadCard(
+              title: 'Skill Certificate / License (Optional)',
+              subtitle:
+                  'Vocational training, trade license, or culinary certificate',
+              status: currentSkillStatus,
+              isUploaded: isSkillDone,
+              fileName: resolvedSkillFileName,
+              onTap: () => _pickAndUploadDoc('SKILL_CERTIFICATE'),
+            ),
+            const SizedBox(height: 32),
 
-          // Navigation Buttons (Back & Next)
-          Row(
-            children: [
-              if (widget.onBack != null) ...[
+            // Navigation Buttons (Back & Next)
+            Row(
+              children: [
+                if (widget.onBack != null) ...[
+                  Expanded(
+                    flex: 1,
+                    child: SizedBox(
+                      height: 50,
+                      child: OutlinedButton(
+                        onPressed: widget.onBack,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.textNavy,
+                          side: const BorderSide(color: AppColors.borderLight),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.arrow_back_rounded, size: 16),
+                            SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'Back',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
-                  flex: 1,
+                  flex: 2,
                   child: SizedBox(
                     height: 50,
-                    child: OutlinedButton(
-                      onPressed: widget.onBack,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textNavy,
-                        side: const BorderSide(color: AppColors.borderLight),
+                    child: ElevatedButton(
+                      onPressed: _handleContinue,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -875,11 +926,9 @@ class _OnboardingStep2KycScreenState
                       child: const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.arrow_back_rounded, size: 16),
-                          SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              'Back',
+                              'Next',
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 15,
@@ -887,49 +936,16 @@ class _OnboardingStep2KycScreenState
                               ),
                             ),
                           ),
+                          SizedBox(width: 8),
+                          Icon(Icons.arrow_forward_rounded, size: 16),
                         ],
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
               ],
-              Expanded(
-                flex: 2,
-                child: SizedBox(
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: _handleContinue,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            'Next',
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Icon(Icons.arrow_forward_rounded, size: 16),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
         ),
       ),
     );
@@ -1024,7 +1040,10 @@ class _DocumentUploadCard extends StatelessWidget {
               const SizedBox(width: 8),
               Flexible(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: isUploaded
                         ? AppColors.successLight
@@ -1037,7 +1056,9 @@ class _DocumentUploadCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: isUploaded ? AppColors.success : AppColors.textMuted,
+                      color: isUploaded
+                          ? AppColors.success
+                          : AppColors.textMuted,
                     ),
                   ),
                 ),

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sevanest_worker_app/features/active_work/data/models/work_booking_model.dart';
+import 'package:sevanest_worker_app/features/active_work/domain/repositories/work_booking_repository.dart';
+import 'package:sevanest_worker_app/features/active_work/presentation/state/work_booking_state.dart';
 import 'package:sevanest_worker_app/features/attendance/data/models/attendance_model.dart';
 import 'package:sevanest_worker_app/features/attendance/data/models/attendance_summary_model.dart';
 import 'package:sevanest_worker_app/features/attendance/domain/repositories/attendance_repository.dart';
@@ -89,6 +92,9 @@ void main() {
             overrides: [
               attendanceRepositoryProvider.overrideWithValue(
                 _MockAttendanceRepo(),
+              ),
+              workBookingRepositoryProvider.overrideWithValue(
+                _MockWorkBookingRepo(),
               ),
             ],
             child: const MaterialApp(
@@ -186,6 +192,9 @@ void main() {
               attendanceRepositoryProvider.overrideWithValue(
                 _MockAttendanceRepo(),
               ),
+              workBookingRepositoryProvider.overrideWithValue(
+                _MockWorkBookingRepo(),
+              ),
             ],
             child: const MaterialApp(
               home: AttendanceStatusScreen(
@@ -216,4 +225,49 @@ void main() {
       },
     );
   });
+}
+
+class _MockWorkBookingRepo implements WorkBookingRepository {
+  static const _booking = WorkBookingModel(
+    id: 'bk_hyd_101',
+    referenceId: '#BK-101',
+    title: 'Cook / Chef',
+    customerName: 'Ananya Sharma',
+    area: 'Madhapur',
+    scheduleTime: '08:00 AM – 12:00 PM',
+    dateDescription: 'Active Assignment',
+    monthlyRetainer: 500,
+    status: 'ACTIVE',
+  );
+
+  @override
+  Future<WorkBookingModel?> getBookingById(String id) async => _booking;
+
+  @override
+  Future<List<WorkBookingModel>> getBookings() async => const [_booking];
+
+  @override
+  Future<bool> checkIn(String bookingId) async => true;
+
+  @override
+  Future<bool> checkOut(String bookingId) async => true;
+
+  @override
+  Future<WorkBookingModel> cancelBooking(
+    String bookingId, {
+    required String reason,
+  }) async => _booking;
+
+  @override
+  Future<WorkBookingModel> completeBooking(String bookingId) async => _booking;
+
+  @override
+  Future<WorkBookingModel> proposeSlot(
+    String bookingId, {
+    required String proposedAt,
+    String? note,
+  }) async => _booking;
+
+  @override
+  void clearCache() {}
 }

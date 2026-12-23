@@ -67,7 +67,7 @@ class _MemTokenStorage implements TokenStorage {
 
 class _MemDraftStorage implements LocalDraftStorage {
   _MemDraftStorage([Map<String, dynamic>? initial])
-      : _draft = initial != null ? Map<String, dynamic>.from(initial) : {};
+    : _draft = initial != null ? Map<String, dynamic>.from(initial) : {};
   Map<String, dynamic>? _draft;
   @override
   Future<void> clearOnboardingDraft() async => _draft = null;
@@ -82,6 +82,7 @@ class _MemDraftStorage implements LocalDraftStorage {
   Future<void> saveOnboardingDraft(Map<String, dynamic> draft) async {
     _draft = Map<String, dynamic>.from(draft);
   }
+
   @override
   Future<void> setFirstLaunchCompleted() async {}
   @override
@@ -144,8 +145,7 @@ class _StubNotificationsRepo implements NotificationsRepository {
     int page = 1,
     int limit = 20,
     bool? unreadOnly,
-  }) async =>
-      const [];
+  }) async => const [];
   @override
   dynamic noSuchMethod(Invocation invocation) => Future<dynamic>.value(null);
 }
@@ -180,8 +180,7 @@ class _StubRatingsRepo implements RatingsRepository {
   Future<List<RatingItemModel>> getRatingsList({
     int page = 1,
     int limit = 20,
-  }) async =>
-      const [];
+  }) async => const [];
   @override
   dynamic noSuchMethod(Invocation invocation) => Future<dynamic>.value(null);
 }
@@ -190,11 +189,11 @@ class _StubOnboardingRepo implements OnboardingRepository {
   _StubOnboardingRepo();
   @override
   Future<WorkerProfileModel?> getProfile() async => const WorkerProfileModel(
-        id: 'w_1',
-        name: 'Asha',
-        mobile: '9876543210',
-        status: 'ACTIVE',
-      );
+    id: 'w_1',
+    name: 'Asha',
+    mobile: '9876543210',
+    status: 'ACTIVE',
+  );
   @override
   Future<VerificationStatusModel> getVerificationStatus() async =>
       const VerificationStatusModel(
@@ -217,15 +216,73 @@ File _createValidPng(String name) {
   final dir = Directory.systemTemp.createTempSync('open_bugs_test_');
   final file = File('${dir.path}/$name');
   const pngBytes = <int>[
-    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-    0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-    0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-    0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-    0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-    0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-    0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-    0x42, 0x60, 0x82,
+    0x89,
+    0x50,
+    0x4E,
+    0x47,
+    0x0D,
+    0x0A,
+    0x1A,
+    0x0A,
+    0x00,
+    0x00,
+    0x00,
+    0x0D,
+    0x49,
+    0x48,
+    0x44,
+    0x52,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x08,
+    0x06,
+    0x00,
+    0x00,
+    0x00,
+    0x1F,
+    0x15,
+    0xC4,
+    0x89,
+    0x00,
+    0x00,
+    0x00,
+    0x0A,
+    0x49,
+    0x44,
+    0x41,
+    0x54,
+    0x78,
+    0x9C,
+    0x63,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x05,
+    0x00,
+    0x01,
+    0x0D,
+    0x0A,
+    0x2D,
+    0xB4,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x49,
+    0x45,
+    0x4E,
+    0x44,
+    0xAE,
+    0x42,
+    0x60,
+    0x82,
   ];
   file.writeAsBytesSync(pngBytes);
   return file;
@@ -244,412 +301,547 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Mobile App Open & Reopen Bugs Verification', () {
-    testWidgets('BUG-43: VerificationStatusScreen always displays Back button even at root stack', (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(_StubOnboardingRepo()),
-          ],
-          child: MaterialApp(
-            onGenerateRoute: AppRouter.onGenerateRoute,
-            home: const VerificationStatusScreen(),
+    testWidgets(
+      'BUG-43: VerificationStatusScreen always displays Back button even at root stack',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingRepositoryProvider.overrideWithValue(
+                _StubOnboardingRepo(),
+              ),
+            ],
+            child: MaterialApp(
+              onGenerateRoute: AppRouter.onGenerateRoute,
+              home: const VerificationStatusScreen(),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byTooltip('Back'), findsOneWidget);
-    });
+        expect(find.byTooltip('Back'), findsOneWidget);
+      },
+    );
 
-    test('BUG-47: WorkProfileRepositoryImpl encodes languages to ISO codes and sends clean PATCH payload', () async {
-      Map<String, dynamic>? capturedBody;
-      final client = ApiClient(
-        tokenStorage: _MemTokenStorage(),
-        httpClient: _FakeHttp((req) async {
-          if (req is http.Request) {
-            capturedBody = jsonDecode(req.body) as Map<String, dynamic>;
-          }
-          return http.Response('{}', 200);
-        }),
-      );
-      final repo = WorkProfileRepositoryImpl(apiClient: client);
-
-      await repo.updateProfile(
-        experienceYears: 3,
-        languages: ['English', 'Hindi', 'Telugu'],
-        expectedSalary: 18000,
-      );
-
-      expect(capturedBody, isNotNull);
-      expect(capturedBody!['experienceMonths'], 36);
-      expect(capturedBody!['expectedSalary'], 18000);
-      expect(capturedBody!['languages'], ['en', 'hi', 'te']);
-      expect(capturedBody!.containsKey('experience'), isFalse);
-      expect(capturedBody!.containsKey('experienceYears'), isFalse);
-    });
-
-    testWidgets('BUG-47 & BUG-48: Editing language & salary enables Save Details, avoids Marathi/Malayalam collision, and shows Saved Successfully popup', (tester) async {
-      tester.view.physicalSize = const Size(412, 915);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
-
-      final client = ApiClient(
-        tokenStorage: _MemTokenStorage(),
-        httpClient: _FakeHttp((req) async {
-          if (req.url.path == '/api/v1/workers/me' && req.method == 'GET') {
-            return http.Response(
-              jsonEncode({
-                'id': 'w_1',
-                'name': 'Priya',
-                'languages': ['en', 'English', 'mr'],
-                'expectedSalary': 12000,
-              }),
-              200,
-            );
-          }
-          if (req.url.path == '/api/v1/workers/me' && req.method == 'PATCH') {
+    test(
+      'BUG-47: WorkProfileRepositoryImpl encodes languages to ISO codes and sends clean PATCH payload',
+      () async {
+        Map<String, dynamic>? capturedBody;
+        final client = ApiClient(
+          tokenStorage: _MemTokenStorage(),
+          httpClient: _FakeHttp((req) async {
+            if (req is http.Request) {
+              capturedBody = jsonDecode(req.body) as Map<String, dynamic>;
+            }
             return http.Response('{}', 200);
-          }
-          return http.Response(jsonEncode({'data': []}), 200);
-        }),
-      );
+          }),
+        );
+        final repo = WorkProfileRepositoryImpl(apiClient: client);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [apiClientProvider.overrideWithValue(client)],
-          child: const MaterialApp(home: WorkProfileScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await repo.updateProfile(
+          experienceYears: 3,
+          languages: ['English', 'Hindi', 'Telugu'],
+          expectedSalary: 18000,
+        );
 
-      await tester.ensureVisible(find.byKey(const Key('edit_Languages_&_Fixing_Charge')));
-      await tester.tap(find.byKey(const Key('edit_Languages_&_Fixing_Charge')));
-      await tester.pumpAndSettle();
+        expect(capturedBody, isNotNull);
+        expect(capturedBody!['experienceMonths'], 36);
+        expect(capturedBody!['expectedSalary'], 18000);
+        expect(capturedBody!['languages'], ['en', 'hi', 'te']);
+        expect(capturedBody!.containsKey('experience'), isFalse);
+        expect(capturedBody!.containsKey('experienceYears'), isFalse);
+      },
+    );
 
-      // Malayalam must NOT be falsely selected just because Marathi ('mr') was selected
-      expect(
-        tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'Malayalam')).selected,
-        isFalse,
-      );
+    testWidgets(
+      'BUG-47 & BUG-48: Editing language & salary enables Save Details, avoids Marathi/Malayalam collision, and shows Saved Successfully popup',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final saveBtn = find.byKey(const Key('saveDetailsButton'));
-      expect(tester.widget<ElevatedButton>(saveBtn).onPressed, isNull);
+        final client = ApiClient(
+          tokenStorage: _MemTokenStorage(),
+          httpClient: _FakeHttp((req) async {
+            if (req.url.path == '/api/v1/workers/me' && req.method == 'GET') {
+              return http.Response(
+                jsonEncode({
+                  'id': 'w_1',
+                  'name': 'Priya',
+                  'languages': ['en', 'English', 'mr'],
+                  'expectedSalary': 12000,
+                }),
+                200,
+              );
+            }
+            if (req.url.path == '/api/v1/workers/me' && req.method == 'PATCH') {
+              return http.Response('{}', 200);
+            }
+            return http.Response(jsonEncode({'data': []}), 200);
+          }),
+        );
 
-      // Edit ONLY language & salary -> Save Details enables
-      await tester.tap(find.widgetWithText(FilterChip, 'Hindi'));
-      await tester.pumpAndSettle();
-      expect(tester.widget<ElevatedButton>(saveBtn).onPressed, isNotNull);
-
-      await tester.enterText(find.byType(TextFormField), '16000');
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(saveBtn);
-      await tester.tap(saveBtn);
-      await tester.pumpAndSettle();
-
-      // Explicit confirmation popup is shown
-      expect(find.text('Saved Successfully'), findsOneWidget);
-      expect(find.text('Languages and fixing charge updated successfully.'), findsOneWidget);
-    });
-
-    testWidgets('BUG-50: Optional docs show Optional badge and Upload Optional Document button even when employer text was saved without a file', (tester) async {
-      tester.view.physicalSize = const Size(412, 915);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
-
-      final client = ApiClient(
-        tokenStorage: _MemTokenStorage(),
-        httpClient: _FakeHttp((req) async {
-          if (req.url.path == '/api/v1/workers/me') {
-            return http.Response(
-              jsonEncode({
-                'id': 'w_1',
-                'name': 'Priya',
-                'onboardingStatus': 'SUBMITTED',
-                'previousEmployer': {'name': 'Sharma Family', 'mobile': '9988776655'},
-              }),
-              200,
-            );
-          }
-          if (req.url.path == '/api/v1/workers/me/verification') {
-            return http.Response(
-              jsonEncode({
-                'level': 'IN_PROGRESS',
-                'checks': [
-                  {'checkType': 'IDENTITY', 'status': 'APPROVED', 'required': true, 'documents': []},
-                  {'checkType': 'PREVIOUS_EMPLOYMENT', 'status': 'NOT_SUBMITTED', 'required': false, 'documents': []},
-                  {'checkType': 'SKILL_CERTIFICATE', 'status': 'NOT_SUBMITTED', 'required': false, 'documents': []},
-                ],
-              }),
-              200,
-            );
-          }
-          return http.Response('{}', 200);
-        }),
-      );
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiClientProvider.overrideWithValue(client),
-            draftStorageProvider.overrideWithValue(_MemDraftStorage()),
-          ],
-          child: const MaterialApp(home: DocumentsVerificationScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Optional'), findsNWidgets(2));
-      expect(find.byKey(const Key('uploadDoc_PREVIOUS_EMPLOYMENT')), findsOneWidget);
-      expect(find.byKey(const Key('uploadDoc_SKILL_CERTIFICATE')), findsOneWidget);
-    });
-
-    testWidgets('BUG-59 & BUG-60: WorkerHomeScreen pops tab history and requires double back to exit; SupportScreen shows Back when pushed', (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            workBookingRepositoryProvider.overrideWithValue(_StubWorkBookingRepo()),
-            jobsRepositoryProvider.overrideWithValue(_StubJobsRepo()),
-            notificationsRepositoryProvider.overrideWithValue(_StubNotificationsRepo()),
-            onboardingRepositoryProvider.overrideWithValue(_StubOnboardingRepo()),
-            supportRepositoryProvider.overrideWithValue(_StubSupportRepo()),
-            workProfileRepositoryProvider.overrideWithValue(_StubWorkProfileRepo()),
-            ratingsRepositoryProvider.overrideWithValue(_StubRatingsRepo()),
-          ],
-          child: MaterialApp(
-            onGenerateRoute: AppRouter.onGenerateRoute,
-            home: const WorkerHomeScreen(initialTabIndex: 0),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [apiClientProvider.overrideWithValue(client)],
+            child: const MaterialApp(home: WorkProfileScreen()),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Navigate Jobs -> Profile -> My Work
-      await tester.tap(find.byIcon(Icons.person_outline_rounded));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.calendar_today_outlined));
-      await tester.pumpAndSettle();
-      expect(find.byType(MyWorkScreen), findsOneWidget);
+        await tester.ensureVisible(
+          find.byKey(const Key('edit_Languages_&_Fixing_Charge')),
+        );
+        await tester.tap(
+          find.byKey(const Key('edit_Languages_&_Fixing_Charge')),
+        );
+        await tester.pumpAndSettle();
 
-      // 1st Back returns from My Work to previous tab (Profile), NOT closing the app
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.byType(ProfileTabScreen), findsOneWidget);
+        // Malayalam must NOT be falsely selected just because Marathi ('mr') was selected
+        expect(
+          tester
+              .widget<FilterChip>(find.widgetWithText(FilterChip, 'Malayalam'))
+              .selected,
+          isFalse,
+        );
 
-      // 2nd Back returns from Profile to Jobs
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.byType(JobsOpportunityListScreen), findsOneWidget);
+        final saveBtn = find.byKey(const Key('saveDetailsButton'));
+        expect(tester.widget<ElevatedButton>(saveBtn).onPressed, isNull);
 
-      // 3rd Back on Jobs prompts "Press back again to exit SevaNest." instead of closing
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.text('Press back again to exit SevaNest.'), findsOneWidget);
+        // Edit ONLY language & salary -> Save Details enables
+        await tester.tap(find.widgetWithText(FilterChip, 'Hindi'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<ElevatedButton>(saveBtn).onPressed, isNotNull);
 
-      // Also verify SupportScreen pushed from Profile renders leading Back icon
-      await tester.pumpWidget(
-        ProviderScope(
-          key: const ValueKey('supportScreenTestScope'),
-          overrides: [
-            supportRepositoryProvider.overrideWithValue(_StubSupportRepo()),
-            notificationsRepositoryProvider.overrideWithValue(_StubNotificationsRepo()),
-          ],
-          child: MaterialApp(
-            home: Builder(
-              builder: (ctx) => ElevatedButton(
-                onPressed: () => Navigator.of(ctx).push(
-                  MaterialPageRoute(builder: (_) => const SupportScreen()),
+        await tester.enterText(find.byType(TextFormField), '16000');
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(saveBtn);
+        await tester.tap(saveBtn);
+        await tester.pumpAndSettle();
+
+        // Explicit confirmation popup is shown
+        expect(find.text('Saved Successfully'), findsOneWidget);
+        expect(
+          find.text('Languages and fixing charge updated successfully.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'BUG-50: Optional docs show Optional badge and Upload Optional Document button even when employer text was saved without a file',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final client = ApiClient(
+          tokenStorage: _MemTokenStorage(),
+          httpClient: _FakeHttp((req) async {
+            if (req.url.path == '/api/v1/workers/me') {
+              return http.Response(
+                jsonEncode({
+                  'id': 'w_1',
+                  'name': 'Priya',
+                  'onboardingStatus': 'SUBMITTED',
+                  'previousEmployer': {
+                    'name': 'Sharma Family',
+                    'mobile': '9988776655',
+                  },
+                }),
+                200,
+              );
+            }
+            if (req.url.path == '/api/v1/workers/me/verification') {
+              return http.Response(
+                jsonEncode({
+                  'level': 'IN_PROGRESS',
+                  'checks': [
+                    {
+                      'checkType': 'IDENTITY',
+                      'status': 'APPROVED',
+                      'required': true,
+                      'documents': [],
+                    },
+                    {
+                      'checkType': 'PREVIOUS_EMPLOYMENT',
+                      'status': 'NOT_SUBMITTED',
+                      'required': false,
+                      'documents': [],
+                    },
+                    {
+                      'checkType': 'SKILL_CERTIFICATE',
+                      'status': 'NOT_SUBMITTED',
+                      'required': false,
+                      'documents': [],
+                    },
+                  ],
+                }),
+                200,
+              );
+            }
+            return http.Response('{}', 200);
+          }),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              apiClientProvider.overrideWithValue(client),
+              draftStorageProvider.overrideWithValue(_MemDraftStorage()),
+            ],
+            child: const MaterialApp(home: DocumentsVerificationScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Optional'), findsNWidgets(2));
+        expect(
+          find.byKey(const Key('uploadDoc_PREVIOUS_EMPLOYMENT')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('uploadDoc_SKILL_CERTIFICATE')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'BUG-59 & BUG-60: WorkerHomeScreen pops tab history and requires double back to exit; SupportScreen shows Back when pushed',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              workBookingRepositoryProvider.overrideWithValue(
+                _StubWorkBookingRepo(),
+              ),
+              jobsRepositoryProvider.overrideWithValue(_StubJobsRepo()),
+              notificationsRepositoryProvider.overrideWithValue(
+                _StubNotificationsRepo(),
+              ),
+              onboardingRepositoryProvider.overrideWithValue(
+                _StubOnboardingRepo(),
+              ),
+              supportRepositoryProvider.overrideWithValue(_StubSupportRepo()),
+              workProfileRepositoryProvider.overrideWithValue(
+                _StubWorkProfileRepo(),
+              ),
+              ratingsRepositoryProvider.overrideWithValue(_StubRatingsRepo()),
+            ],
+            child: MaterialApp(
+              onGenerateRoute: AppRouter.onGenerateRoute,
+              home: const WorkerHomeScreen(initialTabIndex: 0),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Navigate Jobs -> Profile -> My Work
+        await tester.tap(find.byIcon(Icons.person_outline_rounded));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.calendar_today_outlined));
+        await tester.pumpAndSettle();
+        expect(find.byType(MyWorkScreen), findsOneWidget);
+
+        // 1st Back returns from My Work to previous tab (Profile), NOT closing the app
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileTabScreen), findsOneWidget);
+
+        // 2nd Back returns from Profile to Jobs
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(JobsOpportunityListScreen), findsOneWidget);
+
+        // 3rd Back on Jobs prompts "Press back again to exit SevaNest." instead of closing
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('Press back again to exit SevaNest.'), findsOneWidget);
+
+        // Also verify SupportScreen pushed from Profile renders leading Back icon
+        await tester.pumpWidget(
+          ProviderScope(
+            key: const ValueKey('supportScreenTestScope'),
+            overrides: [
+              supportRepositoryProvider.overrideWithValue(_StubSupportRepo()),
+              notificationsRepositoryProvider.overrideWithValue(
+                _StubNotificationsRepo(),
+              ),
+            ],
+            child: MaterialApp(
+              home: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).push(
+                    MaterialPageRoute(builder: (_) => const SupportScreen()),
+                  ),
+                  child: const Text('Push Support'),
                 ),
-                child: const Text('Push Support'),
               ),
             ),
           ),
-        ),
-      );
-      await tester.tap(find.text('Push Support'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Back'), findsOneWidget);
-    });
+        );
+        await tester.tap(find.text('Push Support'));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Back'), findsOneWidget);
+      },
+    );
 
-    testWidgets('BUG-64: ProfileTabScreen allows editing Emergency Contact directly and blocks registered number', (tester) async {
-      tester.view.physicalSize = const Size(412, 915);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'BUG-64: ProfileTabScreen allows editing Emergency Contact directly and blocks registered number',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      Map<String, dynamic>? savedPatch;
-      final client = ApiClient(
-        tokenStorage: _MemTokenStorage(),
-        httpClient: _FakeHttp((req) async {
-          if (req.url.path == '/api/v1/workers/me' && req.method == 'GET') {
-            return http.Response(
-              jsonEncode({
-                'id': 'w_1',
-                'name': 'Priya',
-                'mobile': '9876543210',
-                'status': 'ACTIVE',
-                'emergencyContact': {'name': 'Sita', 'mobile': '9123456789'},
-              }),
-              200,
-            );
-          }
-          if (req.url.path == '/api/v1/workers/me' && req.method == 'PATCH') {
-            if (req is http.Request) {
-              savedPatch = jsonDecode(req.body) as Map<String, dynamic>;
+        Map<String, dynamic>? submittedRequest;
+        final client = ApiClient(
+          tokenStorage: _MemTokenStorage(),
+          httpClient: _FakeHttp((req) async {
+            if (req.url.path == '/api/v1/workers/me' && req.method == 'GET') {
+              return http.Response(
+                jsonEncode({
+                  'id': 'w_1',
+                  'name': 'Priya',
+                  'mobile': '9876543210',
+                  'status': 'ACTIVE',
+                  'emergencyContact': {'name': 'Sita', 'mobile': '9123456789'},
+                }),
+                200,
+              );
+            }
+            if (req.url.path ==
+                    '/api/v1/workers/me/emergency-contact-requests' &&
+                req.method == 'GET') {
+              return http.Response(jsonEncode({'data': []}), 200);
+            }
+            if (req.url.path ==
+                    '/api/v1/workers/me/emergency-contact-requests' &&
+                req.method == 'POST') {
+              if (req is http.Request) {
+                submittedRequest = jsonDecode(req.body) as Map<String, dynamic>;
+              }
+              return http.Response(
+                jsonEncode({
+                  'data': {
+                    'id': 'ecr_1',
+                    'status': 'SUBMITTED',
+                    'name': 'Ramesh',
+                    'mobile': '+919012345678',
+                    'relationship': 'Brother',
+                  },
+                }),
+                201,
+              );
+            }
+            if (req.url.path == '/api/v1/workers/me/verification') {
+              return http.Response(
+                jsonEncode({
+                  'level': 'VERIFIED',
+                  'applicationStatus': 'ACTIVE',
+                  'checks': [],
+                }),
+                200,
+              );
             }
             return http.Response('{}', 200);
-          }
-          if (req.url.path == '/api/v1/workers/me/verification') {
-            return http.Response(
-              jsonEncode({'level': 'VERIFIED', 'applicationStatus': 'ACTIVE', 'checks': []}),
-              200,
-            );
-          }
-          return http.Response('{}', 200);
-        }),
-      );
+          }),
+        );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiClientProvider.overrideWithValue(client),
-            draftStorageProvider.overrideWithValue(_MemDraftStorage()),
-            workProfileRepositoryProvider.overrideWithValue(_StubWorkProfileRepo()),
-            ratingsRepositoryProvider.overrideWithValue(_StubRatingsRepo()),
-            workBookingRepositoryProvider.overrideWithValue(_StubWorkBookingRepo()),
-            notificationsRepositoryProvider.overrideWithValue(_StubNotificationsRepo()),
-            authStateProvider.overrideWith(
-              () => _TestAuthNotifier(
-                const AuthState(
-                  status: AuthStatus.authenticated,
-                  session: AuthSession(
-                    accessToken: 'jwt',
-                    refreshToken: 'ref',
-                    workerId: 'w_1',
-                    mobile: '9876543210',
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              apiClientProvider.overrideWithValue(client),
+              draftStorageProvider.overrideWithValue(_MemDraftStorage()),
+              workProfileRepositoryProvider.overrideWithValue(
+                _StubWorkProfileRepo(),
+              ),
+              ratingsRepositoryProvider.overrideWithValue(_StubRatingsRepo()),
+              workBookingRepositoryProvider.overrideWithValue(
+                _StubWorkBookingRepo(),
+              ),
+              notificationsRepositoryProvider.overrideWithValue(
+                _StubNotificationsRepo(),
+              ),
+              authStateProvider.overrideWith(
+                () => _TestAuthNotifier(
+                  const AuthState(
+                    status: AuthStatus.authenticated,
+                    session: AuthSession(
+                      accessToken: 'jwt',
+                      refreshToken: 'ref',
+                      workerId: 'w_1',
+                      mobile: '9876543210',
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
-          child: const MaterialApp(home: Scaffold(body: ProfileTabScreen())),
-        ),
-      );
-      await tester.pumpAndSettle();
+            ],
+            child: const MaterialApp(home: Scaffold(body: ProfileTabScreen())),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Emergency Contact & Nominee'));
-      await tester.tap(find.text('Emergency Contact & Nominee'));
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Emergency Contact & Nominee'));
+        await tester.tap(find.text('Emergency Contact & Nominee'));
+        await tester.pumpAndSettle();
 
-      // Same as registered mobile is blocked
-      await tester.enterText(find.byKey(const Key('emergencyMobileEditField')), '9876543210');
-      await tester.tap(find.byKey(const Key('saveEmergencyContactButton')));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Emergency contact number cannot be the same as your registered mobile number.'),
-        findsOneWidget,
-      );
+        expect(find.text('Save Contact'), findsNothing);
+        await tester.tap(find.byKey(const Key('requestContactUpdateButton')));
+        await tester.pumpAndSettle();
 
-      // Valid distinct number saves directly via PATCH
-      await tester.enterText(find.byKey(const Key('emergencyNameEditField')), 'Ramesh');
-      await tester.enterText(find.byKey(const Key('emergencyMobileEditField')), '9012345678');
-      await tester.tap(find.byKey(const Key('saveEmergencyContactButton')));
-      await tester.pumpAndSettle();
+        // Same as registered mobile is blocked
+        await tester.enterText(
+          find.byKey(const Key('emergencyRequestNameField')),
+          'Ramesh',
+        );
+        await tester.enterText(
+          find.byKey(const Key('emergencyRequestMobileField')),
+          '9876543210',
+        );
+        await tester.enterText(
+          find.byKey(const Key('emergencyRequestRelationshipField')),
+          'Brother',
+        );
+        await tester.tap(
+          find.byKey(const Key('submitEmergencyContactRequestButton')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Emergency contact number cannot be the same as your registered mobile number.',
+          ),
+          findsOneWidget,
+        );
 
-      expect(savedPatch?['emergencyContact'], {'name': 'Ramesh', 'mobile': '9012345678'});
-      expect(find.text('Emergency contact updated successfully.'), findsOneWidget);
-    });
+        // Valid distinct number submits via POST /emergency-contact-requests
+        await tester.enterText(
+          find.byKey(const Key('emergencyRequestMobileField')),
+          '9012345678',
+        );
+        await tester.tap(
+          find.byKey(const Key('submitEmergencyContactRequestButton')),
+        );
+        await tester.pumpAndSettle();
 
-    testWidgets('BUG-65: Sanitizer extracts validation message cleanly and ResubmitDocumentScreen avoids raw field/bracket leakage', (tester) async {
-      final sanitized = PhoneNumberUtils.sanitizeErrorMessage(
-        'ValidationFailure(message: Request validation failed: [{field: check, messages: [The check cannot be submitted yet]}], code: VALIDATION_FAILED, statusCode: 400)',
-      );
-      expect(sanitized, 'The check cannot be submitted yet');
-      expect(sanitized.contains('[{field:'), isFalse);
+        expect(submittedRequest, {
+          'name': 'Ramesh',
+          'mobile': '9012345678',
+          'relationship': 'Brother',
+        });
+        expect(
+          find.text('Emergency contact update request submitted.'),
+          findsOneWidget,
+        );
+      },
+    );
 
-      tester.view.physicalSize = const Size(412, 915);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'BUG-65: Sanitizer extracts validation message cleanly and ResubmitDocumentScreen avoids raw field/bracket leakage',
+      (tester) async {
+        final sanitized = PhoneNumberUtils.sanitizeErrorMessage(
+          'ValidationFailure(message: Request validation failed: [{field: check, messages: [The check cannot be submitted yet]}], code: VALIDATION_FAILED, statusCode: 400)',
+        );
+        expect(sanitized, 'The check cannot be submitted yet');
+        expect(sanitized.contains('[{field:'), isFalse);
 
-      final origPicker = ImagePickerPlatform.instance;
-      final mockPicker = _MockImagePicker();
-      final tempImg = _createValidPng('doc.png');
-      mockPicker.returnPath = tempImg.path;
-      ImagePickerPlatform.instance = mockPicker;
-      addTearDown(() {
-        ImagePickerPlatform.instance = origPicker;
-        PaintingBinding.instance.imageCache.clear();
-        try {
-          if (tempImg.parent.existsSync()) {
-            tempImg.parent.deleteSync(recursive: true);
-          }
-        } catch (_) {}
-      });
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final client = ApiClient(
-        tokenStorage: _MemTokenStorage(),
-        httpClient: _FakeHttp((req) async {
-          if (req.url.path == '/api/v1/workers/me/verification/checks/SKILL_CERTIFICATE/documents') {
-            return http.Response(
-              jsonEncode({
-                'documentId': 'doc_sk_1',
-                'checkType': 'SKILL_CERTIFICATE',
-                'upload': {
-                  'url': 'https://storage.example.com/signed/doc_sk_1',
-                  'method': 'PUT',
-                  'contentType': 'image/png',
-                  'maxBytes': 10485760,
-                },
-              }),
-              201,
-            );
-          }
-          if (req.url.host == 'storage.example.com') {
-            return http.Response('', 200);
-          }
-          if (req.url.path == '/api/v1/workers/me/verification/documents/doc_sk_1/confirm') {
+        final origPicker = ImagePickerPlatform.instance;
+        final mockPicker = _MockImagePicker();
+        final tempImg = _createValidPng('doc.png');
+        mockPicker.returnPath = tempImg.path;
+        ImagePickerPlatform.instance = mockPicker;
+        addTearDown(() {
+          ImagePickerPlatform.instance = origPicker;
+          PaintingBinding.instance.imageCache.clear();
+          try {
+            if (tempImg.parent.existsSync()) {
+              tempImg.parent.deleteSync(recursive: true);
+            }
+          } catch (_) {}
+        });
+
+        final client = ApiClient(
+          tokenStorage: _MemTokenStorage(),
+          httpClient: _FakeHttp((req) async {
+            if (req.url.path ==
+                '/api/v1/workers/me/verification/checks/SKILL_CERTIFICATE/documents') {
+              return http.Response(
+                jsonEncode({
+                  'documentId': 'doc_sk_1',
+                  'checkType': 'SKILL_CERTIFICATE',
+                  'upload': {
+                    'url': 'https://storage.example.com/signed/doc_sk_1',
+                    'method': 'PUT',
+                    'contentType': 'image/png',
+                    'maxBytes': 10485760,
+                  },
+                }),
+                201,
+              );
+            }
+            if (req.url.host == 'storage.example.com') {
+              return http.Response('', 200);
+            }
+            if (req.url.path ==
+                '/api/v1/workers/me/verification/documents/doc_sk_1/confirm') {
+              return http.Response('{}', 200);
+            }
+            if (req.url.path ==
+                '/api/v1/workers/me/verification/checks/SKILL_CERTIFICATE/submit') {
+              return http.Response(
+                jsonEncode({
+                  'code': 'VALIDATION_FAILED',
+                  'message':
+                      'Request validation failed: [{field: check, messages: [The check cannot be submitted yet]}]',
+                }),
+                400,
+              );
+            }
             return http.Response('{}', 200);
-          }
-          if (req.url.path == '/api/v1/workers/me/verification/checks/SKILL_CERTIFICATE/submit') {
-            return http.Response(
-              jsonEncode({
-                'code': 'VALIDATION_FAILED',
-                'message': 'Request validation failed: [{field: check, messages: [The check cannot be submitted yet]}]',
-              }),
-              400,
-            );
-          }
-          return http.Response('{}', 200);
-        }),
-      );
+          }),
+        );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiClientProvider.overrideWithValue(client),
-            draftStorageProvider.overrideWithValue(_MemDraftStorage()),
-          ],
-          child: const MaterialApp(
-            home: ResubmitDocumentScreen(
-              checkType: 'SKILL_CERTIFICATE',
-              checkTitle: 'Skill Certificate / License',
-              isInitialUpload: true,
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              apiClientProvider.overrideWithValue(client),
+              draftStorageProvider.overrideWithValue(_MemDraftStorage()),
+            ],
+            child: const MaterialApp(
+              home: ResubmitDocumentScreen(
+                checkType: 'SKILL_CERTIFICATE',
+                checkTitle: 'Skill Certificate / License',
+                isInitialUpload: true,
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Or choose from photo gallery'));
-      await tester.tap(find.text('Or choose from photo gallery'));
-      await _pumpWithRealIo(tester);
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Or choose from photo gallery'));
+        await tester.tap(find.text('Or choose from photo gallery'));
+        await _pumpWithRealIo(tester);
+        await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Upload & Submit'));
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Upload & Submit'));
-      await _pumpWithRealIo(tester);
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.widgetWithText(ElevatedButton, 'Upload & Submit'),
+        );
+        await tester.tap(
+          find.widgetWithText(ElevatedButton, 'Upload & Submit'),
+        );
+        await _pumpWithRealIo(tester);
+        await tester.pumpAndSettle();
 
-      expect(find.textContaining('[{field:'), findsNothing);
-      expect(find.textContaining('The check cannot be submitted yet'), findsOneWidget);
-    });
+        expect(find.textContaining('[{field:'), findsNothing);
+        expect(
+          find.textContaining('The check cannot be submitted yet'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

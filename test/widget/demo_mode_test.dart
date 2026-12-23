@@ -26,11 +26,7 @@ class MockDemoOnboardingRepo implements OnboardingRepository {
         status: 'APPROVED',
         required: true,
       ),
-      CheckViewModel(
-        checkType: 'IDENTITY',
-        status: 'APPROVED',
-        required: true,
-      ),
+      CheckViewModel(checkType: 'IDENTITY', status: 'APPROVED', required: true),
     ],
   );
 
@@ -142,7 +138,8 @@ class MockDemoOnboardingRepo implements OnboardingRepository {
   Future<List<Map<String, dynamic>>> getServiceCategories() async => [];
 
   @override
-  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async => [];
+  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async =>
+      [];
 
   @override
   Future<Map<String, dynamic>?> resolveServiceArea({
@@ -220,9 +217,7 @@ void main() {
         );
 
         final container = ProviderContainer(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(mockRepo),
-          ],
+          overrides: [onboardingRepositoryProvider.overrideWithValue(mockRepo)],
         );
         await container
             .read(onboardingStateProvider.notifier)
@@ -266,9 +261,7 @@ void main() {
         );
 
         final container = ProviderContainer(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(mockRepo),
-          ],
+          overrides: [onboardingRepositoryProvider.overrideWithValue(mockRepo)],
         );
         await container
             .read(onboardingStateProvider.notifier)
@@ -306,9 +299,7 @@ void main() {
         );
 
         final container = ProviderContainer(
-          overrides: [
-            onboardingRepositoryProvider.overrideWithValue(mockRepo),
-          ],
+          overrides: [onboardingRepositoryProvider.overrideWithValue(mockRepo)],
         );
         await container
             .read(onboardingStateProvider.notifier)

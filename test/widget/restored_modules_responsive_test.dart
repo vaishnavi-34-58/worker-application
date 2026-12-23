@@ -404,9 +404,7 @@ Future<void> _pumpAcrossDevice({
           ),
           earningsRepositoryProvider.overrideWithValue(_TestEarningsRepo()),
           ratingsRepositoryProvider.overrideWithValue(_TestRatingsRepo()),
-          attendanceRepositoryProvider.overrideWithValue(
-            _TestAttendanceRepo(),
-          ),
+          attendanceRepositoryProvider.overrideWithValue(_TestAttendanceRepo()),
           workProfileRepositoryProvider.overrideWithValue(
             _TestWorkProfileRepo(),
           ),

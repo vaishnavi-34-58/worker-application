@@ -3,14 +3,21 @@ import 'package:sevanest_worker_app/core/utils/age_validation_utils.dart';
 
 void main() {
   group('AgeValidationUtils Unit Tests', () {
-    final referenceDate = DateTime(2026, 11, 23); // Standard audit reference date
+    final referenceDate = DateTime(
+      2026,
+      11,
+      23,
+    ); // Standard audit reference date
 
     test('1. Exactly 18 years old today is accepted', () {
       final dob = DateTime(2008, 11, 23);
       expect(AgeValidationUtils.calculateAge(dob, referenceDate), equals(18));
       expect(AgeValidationUtils.isAtLeast18(dob, referenceDate), isTrue);
       expect(
-        AgeValidationUtils.validateDateOfBirth(dob, referenceDate: referenceDate),
+        AgeValidationUtils.validateDateOfBirth(
+          dob,
+          referenceDate: referenceDate,
+        ),
         isNull,
       );
     });
@@ -32,7 +39,10 @@ void main() {
         dob,
         referenceDate: referenceDate,
       );
-      expect(error, equals('Workers must be at least 18 years old to register.'));
+      expect(
+        error,
+        equals('Workers must be at least 18 years old to register.'),
+      );
     });
 
     test('4. 17 years old is rejected', () {
@@ -43,7 +53,10 @@ void main() {
         dob,
         referenceDate: referenceDate,
       );
-      expect(error, equals('Workers must be at least 18 years old to register.'));
+      expect(
+        error,
+        equals('Workers must be at least 18 years old to register.'),
+      );
     });
 
     test('5. Future date of birth is rejected', () {
@@ -52,11 +65,17 @@ void main() {
 
       expect(AgeValidationUtils.isAtLeast18(tomorrow, referenceDate), isFalse);
       expect(
-        AgeValidationUtils.validateDateOfBirth(tomorrow, referenceDate: referenceDate),
+        AgeValidationUtils.validateDateOfBirth(
+          tomorrow,
+          referenceDate: referenceDate,
+        ),
         equals('Date of birth cannot be in the future.'),
       );
       expect(
-        AgeValidationUtils.validateDateOfBirth(farFuture, referenceDate: referenceDate),
+        AgeValidationUtils.validateDateOfBirth(
+          farFuture,
+          referenceDate: referenceDate,
+        ),
         equals('Date of birth cannot be in the future.'),
       );
     });
@@ -94,7 +113,10 @@ void main() {
       expect(AgeValidationUtils.calculateAge(leapDob, feb28Ref), equals(17));
       expect(AgeValidationUtils.isAtLeast18(leapDob, feb28Ref), isFalse);
       expect(
-        AgeValidationUtils.validateDateOfBirth(leapDob, referenceDate: feb28Ref),
+        AgeValidationUtils.validateDateOfBirth(
+          leapDob,
+          referenceDate: feb28Ref,
+        ),
         equals('Workers must be at least 18 years old to register.'),
       );
 
@@ -125,45 +147,77 @@ void main() {
       );
     });
 
-    test('10. getMaximumSelectableDob dynamically returns exact 18-year cutoff date', () {
-      final maxDob = AgeValidationUtils.getMaximumSelectableDob(referenceDate);
-      expect(maxDob, equals(DateTime(2008, 11, 23)));
-      expect(AgeValidationUtils.isAtLeast18(maxDob, referenceDate), isTrue);
-      expect(AgeValidationUtils.validateDateOfBirth(maxDob, referenceDate: referenceDate), isNull);
+    test(
+      '10. getMaximumSelectableDob dynamically returns exact 18-year cutoff date',
+      () {
+        final maxDob = AgeValidationUtils.getMaximumSelectableDob(
+          referenceDate,
+        );
+        expect(maxDob, equals(DateTime(2008, 11, 23)));
+        expect(AgeValidationUtils.isAtLeast18(maxDob, referenceDate), isTrue);
+        expect(
+          AgeValidationUtils.validateDateOfBirth(
+            maxDob,
+            referenceDate: referenceDate,
+          ),
+          isNull,
+        );
 
-      final oneDayAfterCutoff = maxDob.add(const Duration(days: 1));
-      expect(AgeValidationUtils.isAtLeast18(oneDayAfterCutoff, referenceDate), isFalse);
-      expect(
-        AgeValidationUtils.validateDateOfBirth(oneDayAfterCutoff, referenceDate: referenceDate),
-        equals('Workers must be at least 18 years old to register.'),
-      );
-    });
+        final oneDayAfterCutoff = maxDob.add(const Duration(days: 1));
+        expect(
+          AgeValidationUtils.isAtLeast18(oneDayAfterCutoff, referenceDate),
+          isFalse,
+        );
+        expect(
+          AgeValidationUtils.validateDateOfBirth(
+            oneDayAfterCutoff,
+            referenceDate: referenceDate,
+          ),
+          equals('Workers must be at least 18 years old to register.'),
+        );
+      },
+    );
 
-    test('11. getMaximumSelectableDob handles leap year reference dates safely', () {
-      // Leap year reference: 2028-02-29
-      final leapRef = DateTime(2028, 2, 29);
-      final maxDob = AgeValidationUtils.getMaximumSelectableDob(leapRef);
-      // 18 years prior (2010) is a non-leap year, so Feb 29 clamps safely to Feb 28
-      expect(maxDob, equals(DateTime(2010, 2, 28)));
-      expect(AgeValidationUtils.isAtLeast18(maxDob, leapRef), isTrue);
-    });
+    test(
+      '11. getMaximumSelectableDob handles leap year reference dates safely',
+      () {
+        // Leap year reference: 2028-02-29
+        final leapRef = DateTime(2028, 2, 29);
+        final maxDob = AgeValidationUtils.getMaximumSelectableDob(leapRef);
+        // 18 years prior (2010) is a non-leap year, so Feb 29 clamps safely to Feb 28
+        expect(maxDob, equals(DateTime(2010, 2, 28)));
+        expect(AgeValidationUtils.isAtLeast18(maxDob, leapRef), isTrue);
+      },
+    );
 
-    test('12. getMaximumSelectableDob is dynamic across different calendar years without hardcoding 2008', () {
-      final year2030Ref = DateTime(2030, 5, 10);
-      final maxDob2030 = AgeValidationUtils.getMaximumSelectableDob(year2030Ref);
-      expect(maxDob2030, equals(DateTime(2012, 5, 10)));
-      expect(AgeValidationUtils.isAtLeast18(maxDob2030, year2030Ref), isTrue);
+    test(
+      '12. getMaximumSelectableDob is dynamic across different calendar years without hardcoding 2008',
+      () {
+        final year2030Ref = DateTime(2030, 5, 10);
+        final maxDob2030 = AgeValidationUtils.getMaximumSelectableDob(
+          year2030Ref,
+        );
+        expect(maxDob2030, equals(DateTime(2012, 5, 10)));
+        expect(AgeValidationUtils.isAtLeast18(maxDob2030, year2030Ref), isTrue);
 
-      final year2024Ref = DateTime(2024, 1, 1);
-      final maxDob2024 = AgeValidationUtils.getMaximumSelectableDob(year2024Ref);
-      expect(maxDob2024, equals(DateTime(2006, 1, 1)));
-      expect(AgeValidationUtils.isAtLeast18(maxDob2024, year2024Ref), isTrue);
-    });
+        final year2024Ref = DateTime(2024, 1, 1);
+        final maxDob2024 = AgeValidationUtils.getMaximumSelectableDob(
+          year2024Ref,
+        );
+        expect(maxDob2024, equals(DateTime(2006, 1, 1)));
+        expect(AgeValidationUtils.isAtLeast18(maxDob2024, year2024Ref), isTrue);
+      },
+    );
 
-    test('13. getMinimumSelectableDob returns expected earliest selectable date', () {
-      final minDob = AgeValidationUtils.getMinimumSelectableDob(referenceDate, 80);
-      expect(minDob, equals(DateTime(1946, 1, 1)));
-    });
+    test(
+      '13. getMinimumSelectableDob returns expected earliest selectable date',
+      () {
+        final minDob = AgeValidationUtils.getMinimumSelectableDob(
+          referenceDate,
+          80,
+        );
+        expect(minDob, equals(DateTime(1946, 1, 1)));
+      },
+    );
   });
 }
-

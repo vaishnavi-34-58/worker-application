@@ -5,9 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sevanest_worker_app/core/config/core_providers.dart';
+import 'package:sevanest_worker_app/core/constants/category_engagement_config.dart';
+import 'package:sevanest_worker_app/core/errors/failures.dart';
 import 'package:sevanest_worker_app/core/network/api_client.dart';
 import 'package:sevanest_worker_app/core/security/token_storage.dart';
 import 'package:sevanest_worker_app/core/storage/local_draft_storage.dart';
+import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
 import 'package:sevanest_worker_app/features/jobs/data/models/job_opportunity_model.dart';
 import 'package:sevanest_worker_app/features/jobs/domain/repositories/jobs_repository.dart';
 import 'package:sevanest_worker_app/features/jobs/data/repositories/jobs_repository_impl.dart';
@@ -427,6 +430,118 @@ void main() {
         );
         expect(state.historyCount, 2);
         expect(state.newCount, 0);
+      },
+    );
+
+    test(
+      'Error sanitization converts raw JSON, HTTP codes, stack traces, and overlap errors into user-friendly English',
+      () {
+        expect(
+          PhoneNumberUtils.sanitizeErrorMessage('{"unexpected":"payload"}'),
+          'Something went wrong. Please try again.',
+        );
+        expect(
+          PhoneNumberUtils.sanitizeErrorMessage('{"message":"Invalid OTP"}'),
+          'The OTP you entered is incorrect. Please try again.',
+        );
+        expect(
+          PhoneNumberUtils.sanitizeErrorMessage('{"error":"NetworkException"}'),
+          'Network connection issue. Please check your internet and try again.',
+        );
+        expect(
+          PhoneNumberUtils.sanitizeErrorMessage('422 Unprocessable Entity'),
+          'Some of the information provided is invalid. Please review your details.',
+        );
+        expect(
+          PhoneNumberUtils.sanitizeErrorMessage(
+            'RangeError: Invalid value #0 main (package:sevanest_worker_app/main.dart:10:5)',
+          ),
+          'Something went wrong. Please try again.',
+        );
+        expect(
+          PhoneNumberUtils.sanitizeErrorMessage(
+            'Time windows must not overlap.',
+          ),
+          'Your selected shifts overlap. Please choose different time slots.',
+        );
+      },
+    );
+
+    test(
+      'ApiClient parses structured 422 details and 500 errors without leaking raw maps or status codes',
+      () async {
+        final mockClient = MockClient((request) async {
+          if (request.url.path == '/api/v1/test-422') {
+            return http.Response(
+              jsonEncode({
+                'message': 'Request validation failed',
+                'details': [
+                  {
+                    'field': 'categoryIds',
+                    'messages': ['at least one categoryId is required'],
+                  },
+                ],
+              }),
+              422,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response(
+            '',
+            500,
+            headers: {'content-type': 'application/json'},
+          );
+        });
+
+        final client = ApiClient(
+          tokenStorage: _MemTokenStorage(),
+          httpClient: mockClient,
+        );
+
+        await expectLater(
+          () => client.get('/api/v1/test-422'),
+          throwsA(
+            isA<ValidationFailure>().having(
+              (f) => f.message,
+              'message',
+              'at least one categoryId is required',
+            ),
+          ),
+        );
+
+        await expectLater(
+          () => client.get('/api/v1/test-500'),
+          throwsA(
+            isA<ServerFailure>().having(
+              (f) => f.message,
+              'message',
+              allOf(isNot(contains('500')), isNot(contains('{'))),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'Shift overlap validation returns simplified message for overlapping shifts and null for valid shifts',
+      () {
+        final overlapMsg =
+            CategoryEngagementConfig.validateNonOverlappingWindows([
+              {'start': '06:00', 'end': '12:00'},
+              {'start': '10:00', 'end': '14:00'},
+            ]);
+        expect(
+          overlapMsg,
+          'Your selected shifts overlap. Please choose different time slots.',
+        );
+
+        final validMsg = CategoryEngagementConfig.validateNonOverlappingWindows(
+          [
+            {'start': '06:00', 'end': '12:00'},
+            {'start': '12:00', 'end': '17:00'},
+          ],
+        );
+        expect(validMsg, isNull);
       },
     );
   });

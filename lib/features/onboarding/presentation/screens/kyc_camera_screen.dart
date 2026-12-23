@@ -49,8 +49,9 @@ class _KycCameraScreenState extends State<KycCameraScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sideLabel =
-        widget.sideLabel.isEmpty ? 'document' : widget.sideLabel.toLowerCase();
+    final sideLabel = widget.sideLabel.isEmpty
+        ? 'document'
+        : widget.sideLabel.toLowerCase();
     return Scaffold(
       backgroundColor: const Color(0xFF0B1524),
       body: SafeArea(
@@ -102,10 +103,7 @@ class _KycCameraScreenState extends State<KycCameraScreen> {
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: AppColors.teal,
-                      width: 2,
-                    ),
+                    border: Border.all(color: AppColors.teal, width: 2),
                   ),
                   child: Stack(
                     children: [

@@ -298,8 +298,11 @@ class _OnboardingStep5RolesLanguagesScreenState
     final languageCodes = <String>[];
     for (final lang in _selectedLanguages) {
       if (lang != 'Other') {
-        final code = _languageCodeMap[lang] ??
-            (lang.length >= 2 ? lang.toLowerCase().substring(0, 2) : lang.toLowerCase());
+        final code =
+            _languageCodeMap[lang] ??
+            (lang.length >= 2
+                ? lang.toLowerCase().substring(0, 2)
+                : lang.toLowerCase());
         if (!languageCodes.contains(code)) {
           languageCodes.add(code);
         }
@@ -309,7 +312,8 @@ class _OnboardingStep5RolesLanguagesScreenState
         _otherLanguageName != null &&
         _otherLanguageName!.trim().isNotEmpty) {
       final customLang = _otherLanguageName!.trim();
-      final code = _languageCodeMap[customLang] ??
+      final code =
+          _languageCodeMap[customLang] ??
           (customLang.length >= 2
               ? customLang.toLowerCase().substring(0, 2)
               : customLang.toLowerCase());
@@ -456,132 +460,170 @@ class _OnboardingStep5RolesLanguagesScreenState
                     ),
                   ),
                 ),
-              const Text(
-                '83% Done',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primaryDark,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          // Progress Bar
-          ClipRRect(
-            borderRadius: BorderRadius.circular(9999),
-            child: const LinearProgressIndicator(
-              value: 5 / 6,
-              minHeight: 6,
-              backgroundColor: AppColors.primarySurface,
-              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // Title & Description
-          const Text(
-            'What work do you do?',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textHeadline,
-              letterSpacing: -0.55,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Select your services, experience, and languages spoken.',
-            style: TextStyle(
-              fontSize: 14,
-              color: AppColors.textBody,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // Section 1: Services / Roles
-          KeyedSubtree(
-            key: _rolesKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
                 const Text(
-                  'Your Services',
+                  '83% Done',
                   style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textHeadline,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primaryDark,
                   ),
                 ),
-                if (_isLoadingCategories) ...[
-                  const SizedBox(height: 6),
-                  const Row(
-                    children: [
-                      SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Fetching latest verified service categories...',
-                          style: TextStyle(fontSize: 11, color: AppColors.textMuted),
-                        ),
-                      ),
-                    ],
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Progress Bar
+            ClipRRect(
+              borderRadius: BorderRadius.circular(9999),
+              child: const LinearProgressIndicator(
+                value: 5 / 6,
+                minHeight: 6,
+                backgroundColor: AppColors.primarySurface,
+                valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Title & Description
+            const Text(
+              'What work do you do?',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textHeadline,
+                letterSpacing: -0.55,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Select your services, experience, and languages spoken.',
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.textBody,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Section 1: Services / Roles
+            KeyedSubtree(
+              key: _rolesKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Your Services',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textHeadline,
+                    ),
                   ),
-                ] else if (_categoriesError != null) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.info_outline_rounded,
-                        size: 13,
-                        color: AppColors.textMuted,
-                      ),
-                      const SizedBox(width: 6),
-                      const Expanded(
-                        child: Text(
-                          'Offline catalogue active. Tap to refresh.',
-                          style: TextStyle(fontSize: 11, color: AppColors.textMuted),
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: _fetchCategories,
-                        child: const Text(
-                          'Retry',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
+                  if (_isLoadingCategories) ...[
+                    const SizedBox(height: 6),
+                    const Row(
+                      children: [
+                        SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
                             color: AppColors.primary,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ..._availableRoles.map((role) {
-                      final isSelected = _selectedRoles.contains(role);
-                      return FilterChip(
-                        label: Text(role),
-                        selected: isSelected,
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Fetching latest verified service categories...',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ] else if (_categoriesError != null) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.info_outline_rounded,
+                          size: 13,
+                          color: AppColors.textMuted,
+                        ),
+                        const SizedBox(width: 6),
+                        const Expanded(
+                          child: Text(
+                            'Offline catalogue active. Tap to refresh.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: _fetchCategories,
+                          child: const Text(
+                            'Retry',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ..._availableRoles.map((role) {
+                        final isSelected = _selectedRoles.contains(role);
+                        return FilterChip(
+                          label: Text(role),
+                          selected: isSelected,
+                          onSelected: (val) {
+                            setState(() {
+                              if (val) {
+                                _selectedRoles.add(role);
+                              } else {
+                                _selectedRoles.remove(role);
+                              }
+                              if (_selectedRoles.isNotEmpty) {
+                                _rolesError = null;
+                              }
+                            });
+                          },
+                          selectedColor: AppColors.primaryLight,
+                          checkmarkColor: AppColors.primaryDark,
+                          labelStyle: TextStyle(
+                            color: isSelected
+                                ? AppColors.primaryDark
+                                : AppColors.textHeadline,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            fontSize: 13,
+                          ),
+                        );
+                      }),
+                      FilterChip(
+                        key: const Key('otherServiceChip'),
+                        label: const Text('Other'),
+                        selected: _isOtherServiceSelected,
                         onSelected: (val) {
                           setState(() {
+                            _isOtherServiceSelected = val;
                             if (val) {
-                              _selectedRoles.add(role);
+                              _selectedRoles.add('Other');
                             } else {
-                              _selectedRoles.remove(role);
+                              _selectedRoles.remove('Other');
+                              _otherServiceName = null;
+                              _otherServiceController.clear();
                             }
                             if (_selectedRoles.isNotEmpty) {
                               _rolesError = null;
@@ -591,236 +633,250 @@ class _OnboardingStep5RolesLanguagesScreenState
                         selectedColor: AppColors.primaryLight,
                         checkmarkColor: AppColors.primaryDark,
                         labelStyle: TextStyle(
-                          color: isSelected
+                          color: _isOtherServiceSelected
                               ? AppColors.primaryDark
                               : AppColors.textHeadline,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          fontWeight: _isOtherServiceSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                           fontSize: 13,
                         ),
-                      );
-                    }),
-                    FilterChip(
-                      key: const Key('otherServiceChip'),
-                      label: const Text('Other'),
-                      selected: _isOtherServiceSelected,
-                      onSelected: (val) {
-                        setState(() {
-                          _isOtherServiceSelected = val;
-                          if (val) {
-                            _selectedRoles.add('Other');
-                          } else {
-                            _selectedRoles.remove('Other');
-                            _otherServiceName = null;
-                            _otherServiceController.clear();
-                          }
-                          if (_selectedRoles.isNotEmpty) {
-                            _rolesError = null;
-                          }
-                        });
+                      ),
+                    ],
+                  ),
+                  if (_isOtherServiceSelected) ...[
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      key: const Key('otherServiceInputField'),
+                      controller: _otherServiceController,
+                      onChanged: (val) {
+                        _otherServiceName = val;
+                        if (_rolesError != null && val.trim().isNotEmpty) {
+                          setState(() => _rolesError = null);
+                        }
                       },
-                      selectedColor: AppColors.primaryLight,
-                      checkmarkColor: AppColors.primaryDark,
-                      labelStyle: TextStyle(
-                        color: _isOtherServiceSelected
-                            ? AppColors.primaryDark
-                            : AppColors.textHeadline,
-                        fontWeight: _isOtherServiceSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        fontSize: 13,
+                      decoration: InputDecoration(
+                        labelText: 'Specify Service',
+                        hintText: 'e.g. Pet Care, Electrician, Plumber',
+                        hintStyle: const TextStyle(
+                          color: AppColors.textPlaceholder,
+                          fontSize: 13,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: AppColors.borderLight,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: AppColors.borderLight,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                      ),
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ],
+                  if (_rolesError != null) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.errorLight,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: AppColors.error.withAlpha(80),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            size: 15,
+                            color: AppColors.error,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              _rolesError!,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.error,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Section 2: Experience Slider & Presets (Supporting > 20 Years)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Years of Experience',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textHeadline,
+                    ),
+                  ),
                 ),
-                if (_isOtherServiceSelected) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '$_experienceYears ${_experienceYears == 1 ? 'Year' : 'Years'}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Slider(
+              value: _experienceYears.clamp(0, 40).toDouble(),
+              min: 0,
+              max: 40,
+              divisions: 40,
+              activeColor: AppColors.primary,
+              inactiveColor: AppColors.primarySurface,
+              onChanged: (val) {
+                setState(() {
+                  _experienceYears = val.toInt();
+                });
+              },
+            ),
+            const SizedBox(height: 6),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final exp in [1, 3, 5, 10, 15, 20, 25, 30])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6.0),
+                      child: ActionChip(
+                        label: Text('$exp Yrs'),
+                        backgroundColor: _experienceYears == exp
+                            ? AppColors.primaryLight
+                            : AppColors.background,
+                        labelStyle: TextStyle(
+                          fontSize: 11,
+                          fontWeight: _experienceYears == exp
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: _experienceYears == exp
+                              ? AppColors.primaryDark
+                              : AppColors.textBody,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _experienceYears = exp;
+                          });
+                        },
+                      ),
+                    ),
+                  ActionChip(
+                    label: const Text('Custom...'),
+                    backgroundColor: AppColors.background,
+                    labelStyle: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    onPressed: _showCustomExperienceDialog,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Section 3: Languages Spoken
+            KeyedSubtree(
+              key: _languagesKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Languages Spoken',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textHeadline,
+                    ),
+                  ),
                   const SizedBox(height: 10),
-                  TextFormField(
-                    key: const Key('otherServiceInputField'),
-                    controller: _otherServiceController,
-                    onChanged: (val) {
-                      _otherServiceName = val;
-                      if (_rolesError != null && val.trim().isNotEmpty) {
-                        setState(() => _rolesError = null);
-                      }
-                    },
-                    decoration: InputDecoration(
-                      labelText: 'Specify Service',
-                      hintText: 'e.g. Pet Care, Electrician, Plumber',
-                      hintStyle: const TextStyle(
-                        color: AppColors.textPlaceholder,
-                        fontSize: 13,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.borderLight),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.borderLight),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                    ),
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                ],
-                if (_rolesError != null) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.errorLight,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: AppColors.error.withAlpha(80)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.error_outline_rounded,
-                          size: 15,
-                          color: AppColors.error,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            _rolesError!,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.error,
-                              fontWeight: FontWeight.w500,
-                            ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ..._availableLanguages.map((lang) {
+                        final isSelected = _selectedLanguages.contains(lang);
+                        return FilterChip(
+                          label: Text(lang),
+                          selected: isSelected,
+                          onSelected: (val) {
+                            setState(() {
+                              if (val) {
+                                _selectedLanguages.add(lang);
+                              } else {
+                                _selectedLanguages.remove(lang);
+                              }
+                              if (_selectedLanguages.isNotEmpty) {
+                                _languagesError = null;
+                              }
+                            });
+                          },
+                          selectedColor: AppColors.primaryLight,
+                          checkmarkColor: AppColors.primaryDark,
+                          labelStyle: TextStyle(
+                            color: isSelected
+                                ? AppColors.primaryDark
+                                : AppColors.textHeadline,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            fontSize: 13,
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // Section 2: Experience Slider & Presets (Supporting > 20 Years)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Expanded(
-                child: Text(
-                  'Years of Experience',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textHeadline,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  '$_experienceYears ${_experienceYears == 1 ? 'Year' : 'Years'}',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primaryDark,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Slider(
-            value: _experienceYears.clamp(0, 40).toDouble(),
-            min: 0,
-            max: 40,
-            divisions: 40,
-            activeColor: AppColors.primary,
-            inactiveColor: AppColors.primarySurface,
-            onChanged: (val) {
-              setState(() {
-                _experienceYears = val.toInt();
-              });
-            },
-          ),
-          const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final exp in [1, 3, 5, 10, 15, 20, 25, 30])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6.0),
-                    child: ActionChip(
-                      label: Text('$exp Yrs'),
-                      backgroundColor: _experienceYears == exp
-                          ? AppColors.primaryLight
-                          : AppColors.background,
-                      labelStyle: TextStyle(
-                        fontSize: 11,
-                        fontWeight: _experienceYears == exp
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        color: _experienceYears == exp
-                            ? AppColors.primaryDark
-                            : AppColors.textBody,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _experienceYears = exp;
-                        });
-                      },
-                    ),
-                  ),
-                ActionChip(
-                  label: const Text('Custom...'),
-                  backgroundColor: AppColors.background,
-                  labelStyle: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  onPressed: _showCustomExperienceDialog,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Section 3: Languages Spoken
-          KeyedSubtree(
-            key: _languagesKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Languages Spoken',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textHeadline,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ..._availableLanguages.map((lang) {
-                      final isSelected = _selectedLanguages.contains(lang);
-                      return FilterChip(
-                        label: Text(lang),
-                        selected: isSelected,
+                        );
+                      }),
+                      FilterChip(
+                        key: const Key('otherLanguageChip'),
+                        label: const Text('Other'),
+                        selected: _isOtherLanguageSelected,
                         onSelected: (val) {
                           setState(() {
+                            _isOtherLanguageSelected = val;
                             if (val) {
-                              _selectedLanguages.add(lang);
+                              _selectedLanguages.add('Other');
                             } else {
-                              _selectedLanguages.remove(lang);
+                              _selectedLanguages.remove('Other');
+                              _otherLanguageName = null;
+                              _otherLanguageController.clear();
                             }
                             if (_selectedLanguages.isNotEmpty) {
                               _languagesError = null;
@@ -830,130 +886,144 @@ class _OnboardingStep5RolesLanguagesScreenState
                         selectedColor: AppColors.primaryLight,
                         checkmarkColor: AppColors.primaryDark,
                         labelStyle: TextStyle(
-                          color: isSelected
+                          color: _isOtherLanguageSelected
                               ? AppColors.primaryDark
                               : AppColors.textHeadline,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          fontWeight: _isOtherLanguageSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                           fontSize: 13,
                         ),
-                      );
-                    }),
-                    FilterChip(
-                      key: const Key('otherLanguageChip'),
-                      label: const Text('Other'),
-                      selected: _isOtherLanguageSelected,
-                      onSelected: (val) {
-                        setState(() {
-                          _isOtherLanguageSelected = val;
-                          if (val) {
-                            _selectedLanguages.add('Other');
-                          } else {
-                            _selectedLanguages.remove('Other');
-                            _otherLanguageName = null;
-                            _otherLanguageController.clear();
-                          }
-                          if (_selectedLanguages.isNotEmpty) {
-                            _languagesError = null;
-                          }
-                        });
+                      ),
+                    ],
+                  ),
+                  if (_isOtherLanguageSelected) ...[
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      key: const Key('otherLanguageInputField'),
+                      controller: _otherLanguageController,
+                      onChanged: (val) {
+                        _otherLanguageName = val;
+                        if (_languagesError != null && val.trim().isNotEmpty) {
+                          setState(() => _languagesError = null);
+                        }
                       },
-                      selectedColor: AppColors.primaryLight,
-                      checkmarkColor: AppColors.primaryDark,
-                      labelStyle: TextStyle(
-                        color: _isOtherLanguageSelected
-                            ? AppColors.primaryDark
-                            : AppColors.textHeadline,
-                        fontWeight: _isOtherLanguageSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        fontSize: 13,
+                      decoration: InputDecoration(
+                        labelText: 'Specify Language',
+                        hintText: 'e.g. Konkani, Maithili, Bhojpuri',
+                        hintStyle: const TextStyle(
+                          color: AppColors.textPlaceholder,
+                          fontSize: 13,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: AppColors.borderLight,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: AppColors.borderLight,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                      ),
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ],
+                  if (_languagesError != null) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.errorLight,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: AppColors.error.withAlpha(80),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            size: 15,
+                            color: AppColors.error,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              _languagesError!,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.error,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                ),
-                if (_isOtherLanguageSelected) ...[
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    key: const Key('otherLanguageInputField'),
-                    controller: _otherLanguageController,
-                    onChanged: (val) {
-                      _otherLanguageName = val;
-                      if (_languagesError != null && val.trim().isNotEmpty) {
-                        setState(() => _languagesError = null);
-                      }
-                    },
-                    decoration: InputDecoration(
-                      labelText: 'Specify Language',
-                      hintText: 'e.g. Konkani, Maithili, Bhojpuri',
-                      hintStyle: const TextStyle(
-                        color: AppColors.textPlaceholder,
-                        fontSize: 13,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.borderLight),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.borderLight),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                    ),
-                    style: const TextStyle(fontSize: 13),
-                  ),
                 ],
-                if (_languagesError != null) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.errorLight,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: AppColors.error.withAlpha(80)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.error_outline_rounded,
-                          size: 15,
-                          color: AppColors.error,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            _languagesError!,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.error,
-                              fontWeight: FontWeight.w500,
-                            ),
+              ),
+            ),
+            const SizedBox(height: 40),
+
+            // Navigation Buttons (Back & Next)
+            Row(
+              children: [
+                if (widget.onBack != null) ...[
+                  Expanded(
+                    flex: 1,
+                    child: SizedBox(
+                      height: 50,
+                      child: OutlinedButton(
+                        onPressed: widget.onBack,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.textNavy,
+                          side: const BorderSide(color: AppColors.borderLight),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
                           ),
                         ),
-                      ],
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.arrow_back_rounded, size: 16),
+                            SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'Back',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 12),
                 ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 40),
-
-          // Navigation Buttons (Back & Next)
-          Row(
-            children: [
-              if (widget.onBack != null) ...[
                 Expanded(
-                  flex: 1,
+                  flex: 2,
                   child: SizedBox(
                     height: 50,
-                    child: OutlinedButton(
-                      onPressed: widget.onBack,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textNavy,
-                        side: const BorderSide(color: AppColors.borderLight),
+                    child: ElevatedButton(
+                      onPressed: _handleSaveAndNext,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -961,11 +1031,9 @@ class _OnboardingStep5RolesLanguagesScreenState
                       child: const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.arrow_back_rounded, size: 16),
-                          SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              'Back',
+                              'Next',
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 15,
@@ -973,49 +1041,16 @@ class _OnboardingStep5RolesLanguagesScreenState
                               ),
                             ),
                           ),
+                          SizedBox(width: 8),
+                          Icon(Icons.arrow_forward_rounded, size: 16),
                         ],
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
               ],
-              Expanded(
-                flex: 2,
-                child: SizedBox(
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: _handleSaveAndNext,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            'Next',
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Icon(Icons.arrow_forward_rounded, size: 16),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
         ),
       ),
     );

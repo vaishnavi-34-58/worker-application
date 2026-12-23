@@ -192,7 +192,8 @@ class FakeOnboardingRepository implements OnboardingRepository {
   Future<List<Map<String, dynamic>>> getServiceCategories() async => [];
 
   @override
-  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async => [];
+  Future<List<Map<String, dynamic>>> getServiceAreas({String? city}) async =>
+      [];
 
   @override
   Future<Map<String, dynamic>?> resolveServiceArea({
@@ -208,13 +209,17 @@ class FakeOnboardingRepository implements OnboardingRepository {
   }) async => null;
 
   @override
-  Future<Map<String, dynamic>?> getServiceCategoryById(String categoryId) async => null;
+  Future<Map<String, dynamic>?> getServiceCategoryById(
+    String categoryId,
+  ) async => null;
 
   @override
   Future<Map<String, dynamic>?> getServiceAreaById(String areaId) async => null;
 
   @override
-  Future<void> submitProfileForVerification([Map<String, dynamic>? data]) async {}
+  Future<void> submitProfileForVerification([
+    Map<String, dynamic>? data,
+  ]) async {}
 
   @override
   Future<WorkerProfileModel> setCriminalDeclaration({
@@ -335,7 +340,75 @@ void main() {
       );
     });
 
-    testWidgets('Backend validation error displays sanitized message in SnackBar', (
+    testWidgets(
+      'Backend validation error displays sanitized message in SnackBar',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final mockAuth = FakeAuthRepository()
+          ..shouldThrowValidation = true
+          ..validationMessage =
+              'Validation failed: Invalid mobile number format';
+
+        await tester.pumpWidget(
+          buildTestApp(child: const LoginScreen(), authRepo: mockAuth),
+        );
+        await tester.pumpAndSettle();
+
+        final phoneInput = find.byType(TextFormField);
+        await tester.enterText(phoneInput, '9876543210');
+        await tester.pumpAndSettle();
+
+        final continueBtn = find.byKey(const Key('continueButton'));
+        await tester.ensureVisible(continueBtn);
+        await tester.tap(continueBtn);
+        await tester.pumpAndSettle();
+
+        // Check SnackBar content is sanitized, no raw exception object
+        expect(
+          find.text('Validation failed: Invalid mobile number format'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Please enter a valid Indian mobile number.'),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+
+  group('BUG-005: Address & Emergency Contact Name Validation (Step 3)', () {
+    testWidgets('Rejects numeric-only legal name', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        buildTestApp(child: OnboardingStep3AddressScreen(onNext: () {})),
+      );
+      await tester.pumpAndSettle();
+
+      // Enter numbers into Full Name field (at index 0)
+      await tester.enterText(find.byType(TextFormField).at(0), '123456');
+      await tester.pumpAndSettle();
+
+      final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
+      await tester.ensureVisible(nextBtn);
+      await tester.tap(nextBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Full name cannot contain numbers'), findsOneWidget);
+    });
+
+    testWidgets('Rejects legal name with unsupported special characters', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(1080, 2400);
@@ -345,104 +418,56 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final mockAuth = FakeAuthRepository()
-        ..shouldThrowValidation = true
-        ..validationMessage = 'Validation failed: Invalid mobile number format';
-
       await tester.pumpWidget(
-        buildTestApp(child: const LoginScreen(), authRepo: mockAuth),
+        buildTestApp(child: OnboardingStep3AddressScreen(onNext: () {})),
       );
       await tester.pumpAndSettle();
 
-      final phoneInput = find.byType(TextFormField);
-      await tester.enterText(phoneInput, '9876543210');
+      await tester.enterText(find.byType(TextFormField).at(0), 'Ramesh@#');
       await tester.pumpAndSettle();
 
-      final continueBtn = find.byKey(const Key('continueButton'));
-      await tester.ensureVisible(continueBtn);
-      await tester.tap(continueBtn);
+      final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
+      await tester.ensureVisible(nextBtn);
+      await tester.tap(nextBtn);
       await tester.pumpAndSettle();
 
-      // Check SnackBar content is sanitized, no raw exception object
       expect(
-        find.text('Validation failed: Invalid mobile number format'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Please enter a valid Indian mobile number.'),
+        find.text('Name can only contain letters, spaces, and punctuation'),
         findsOneWidget,
       );
     });
-  });
 
-  group(
-    'BUG-005: Address & Emergency Contact Name Validation (Step 3)',
-    () {
-      testWidgets('Rejects numeric-only legal name', (tester) async {
-        tester.view.physicalSize = const Size(1080, 2400);
-        tester.view.devicePixelRatio = 2.0;
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
-
-        await tester.pumpWidget(
-          buildTestApp(
-            child: OnboardingStep3AddressScreen(onNext: () {}),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        // Enter numbers into Full Name field (at index 0)
-        await tester.enterText(find.byType(TextFormField).at(0), '123456');
-        await tester.pumpAndSettle();
-
-        final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
-        await tester.ensureVisible(nextBtn);
-        await tester.tap(nextBtn);
-        await tester.pumpAndSettle();
-
-        expect(find.text('Full name cannot contain numbers'), findsOneWidget);
+    testWidgets('Rejects emergency contact name with numbers', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
       });
 
-      testWidgets(
-        'Rejects legal name with unsupported special characters',
-        (tester) async {
-          tester.view.physicalSize = const Size(1080, 2400);
-          tester.view.devicePixelRatio = 2.0;
-          addTearDown(() {
-            tester.view.resetPhysicalSize();
-            tester.view.resetDevicePixelRatio();
-          });
-
-          await tester.pumpWidget(
-            buildTestApp(
-              child: OnboardingStep3AddressScreen(onNext: () {}),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          await tester.enterText(
-            find.byType(TextFormField).at(0),
-            'Ramesh@#',
-          );
-          await tester.pumpAndSettle();
-
-          final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
-          await tester.ensureVisible(nextBtn);
-          await tester.tap(nextBtn);
-          await tester.pumpAndSettle();
-
-          expect(
-            find.text('Name can only contain letters, spaces, and punctuation'),
-            findsOneWidget,
-          );
-        },
+      await tester.pumpWidget(
+        buildTestApp(child: OnboardingStep3AddressScreen(onNext: () {})),
       );
+      await tester.pumpAndSettle();
 
-      testWidgets('Rejects emergency contact name with numbers', (
-        tester,
-      ) async {
+      // 6th text field (index 5) is Emergency Contact Person Name
+      await tester.enterText(find.byType(TextFormField).at(5), 'Sunita123');
+      await tester.pumpAndSettle();
+
+      final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
+      await tester.ensureVisible(nextBtn);
+      await tester.tap(nextBtn);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Emergency contact name cannot contain numbers'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'Rejects emergency contact name with unsupported special characters',
+      (tester) async {
         tester.view.physicalSize = const Size(1080, 2400);
         tester.view.devicePixelRatio = 2.0;
         addTearDown(() {
@@ -451,17 +476,11 @@ void main() {
         });
 
         await tester.pumpWidget(
-          buildTestApp(
-            child: OnboardingStep3AddressScreen(onNext: () {}),
-          ),
+          buildTestApp(child: OnboardingStep3AddressScreen(onNext: () {})),
         );
         await tester.pumpAndSettle();
 
-        // 6th text field (index 5) is Emergency Contact Person Name
-        await tester.enterText(
-          find.byType(TextFormField).at(5),
-          'Sunita123',
-        );
+        await tester.enterText(find.byType(TextFormField).at(5), r'Sunita$%');
         await tester.pumpAndSettle();
 
         final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
@@ -470,203 +489,16 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('Emergency contact name cannot contain numbers'),
+          find.text('Name can only contain letters, spaces, and punctuation'),
           findsOneWidget,
         );
-      });
+      },
+    );
+  });
 
-      testWidgets(
-        'Rejects emergency contact name with unsupported special characters',
-        (tester) async {
-          tester.view.physicalSize = const Size(1080, 2400);
-          tester.view.devicePixelRatio = 2.0;
-          addTearDown(() {
-            tester.view.resetPhysicalSize();
-            tester.view.resetDevicePixelRatio();
-          });
-
-          await tester.pumpWidget(
-            buildTestApp(
-              child: OnboardingStep3AddressScreen(onNext: () {}),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          await tester.enterText(
-            find.byType(TextFormField).at(5),
-            r'Sunita$%',
-          );
-          await tester.pumpAndSettle();
-
-          final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
-          await tester.ensureVisible(nextBtn);
-          await tester.tap(nextBtn);
-          await tester.pumpAndSettle();
-
-          expect(
-            find.text('Name can only contain letters, spaces, and punctuation'),
-            findsOneWidget,
-          );
-        },
-      );
-    },
-  );
-
-  group(
-    'BUG-006: Emergency Contact Number Differs From Registered (Step 3)',
-    () {
-      testWidgets(
-        'Rejects emergency contact number matching registered worker mobile',
-        (tester) async {
-          tester.view.physicalSize = const Size(1080, 2400);
-          tester.view.devicePixelRatio = 2.0;
-          addTearDown(() {
-            tester.view.resetPhysicalSize();
-            tester.view.resetDevicePixelRatio();
-          });
-
-          const registeredMobile = '9876543210';
-          const authState = AuthState(
-            status: AuthStatus.authenticated,
-            session: AuthSession(
-              accessToken: 'mock_token',
-              refreshToken: 'mock_refresh',
-              mobile: registeredMobile,
-            ),
-          );
-
-          await tester.pumpWidget(
-            buildTestApp(
-              initialAuthState: authState,
-              child: OnboardingStep3AddressScreen(onNext: () {}),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          // Fill all required fields
-          await tester.enterText(
-            find.byType(TextFormField).at(0),
-            'Ramesh Kumar',
-          );
-          await tester.enterText(
-            find.byType(TextFormField).at(1),
-            'Flat 101, Lake View',
-          );
-          await tester.enterText(
-            find.byType(TextFormField).at(2),
-            'Kukatpally',
-          );
-          await tester.enterText(
-            find.byType(TextFormField).at(3),
-            'Hyderabad',
-          );
-          await tester.enterText(
-            find.byType(TextFormField).at(4),
-            '500072',
-          );
-          await tester.enterText(
-            find.byType(TextFormField).at(5),
-            'Sunita Devi',
-          );
-          // Same phone as registered worker
-          await tester.enterText(
-            find.byType(TextFormField).at(6),
-            '9876543210',
-          );
-          await tester.pumpAndSettle();
-
-          final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
-          await tester.ensureVisible(nextBtn);
-          await tester.tap(nextBtn);
-          await tester.pumpAndSettle();
-
-          expect(
-            find.text(
-              'Emergency contact number cannot be the same as your registered mobile number.',
-            ),
-            findsOneWidget,
-          );
-        },
-      );
-
-      testWidgets(
-        'Rejects emergency contact number formatted as +91 matching registered mobile',
-        (tester) async {
-          tester.view.physicalSize = const Size(1080, 2400);
-          tester.view.devicePixelRatio = 2.0;
-          addTearDown(() {
-            tester.view.resetPhysicalSize();
-            tester.view.resetDevicePixelRatio();
-          });
-
-          // Registered as +91 98765 43210
-          const authState = AuthState(
-            status: AuthStatus.authenticated,
-            session: AuthSession(
-              accessToken: 'mock_token',
-              refreshToken: 'mock_refresh',
-              mobile: '+91 98765 43210',
-            ),
-          );
-
-          await tester.pumpWidget(
-            buildTestApp(
-              initialAuthState: authState,
-              child: OnboardingStep3AddressScreen(onNext: () {}),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          // Fill emergency contact with raw 10 digits
-          await tester.enterText(
-            find.byType(TextFormField).at(0),
-            'Ramesh Kumar',
-          );
-          await tester.enterText(
-            find.byType(TextFormField).at(1),
-            'Flat 101, Lake View',
-          );
-          await tester.enterText(
-            find.byType(TextFormField).at(2),
-            'Kukatpally',
-          );
-          await tester.enterText(
-            find.byType(TextFormField).at(3),
-            'Hyderabad',
-          );
-          await tester.enterText(
-            find.byType(TextFormField).at(4),
-            '500072',
-          );
-          await tester.enterText(
-            find.byType(TextFormField).at(5),
-            'Sunita Devi',
-          );
-          await tester.enterText(
-            find.byType(TextFormField).at(6),
-            '9876543210',
-          );
-          await tester.pumpAndSettle();
-
-          final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
-          await tester.ensureVisible(nextBtn);
-          await tester.tap(nextBtn);
-          await tester.pumpAndSettle();
-
-          expect(
-            find.text(
-              'Emergency contact number cannot be the same as your registered mobile number.',
-            ),
-            findsOneWidget,
-          );
-        },
-      );
-    },
-  );
-
-  group('BUG-007: Referee Phone Number Differs From Registered (Step 4)', () {
+  group('BUG-006: Emergency Contact Number Differs From Registered (Step 3)', () {
     testWidgets(
-      'Rejects referee phone number matching registered worker mobile',
+      'Rejects emergency contact number matching registered worker mobile',
       (tester) async {
         tester.view.physicalSize = const Size(1080, 2400);
         tester.view.devicePixelRatio = 2.0;
@@ -688,20 +520,26 @@ void main() {
         await tester.pumpWidget(
           buildTestApp(
             initialAuthState: authState,
-            child: OnboardingStep4ReferenceScreen(onNext: () {}),
+            child: OnboardingStep3AddressScreen(onNext: () {}),
           ),
         );
         await tester.pumpAndSettle();
 
-        // Step 4 has Employer Name (field 0), Employer Phone (field 1), Relationship (field 2)
+        // Fill all required fields
         await tester.enterText(
           find.byType(TextFormField).at(0),
-          'Suresh Patel',
+          'Ramesh Kumar',
         );
         await tester.enterText(
           find.byType(TextFormField).at(1),
-          '9876543210',
+          'Flat 101, Lake View',
         );
+        await tester.enterText(find.byType(TextFormField).at(2), 'Kukatpally');
+        await tester.enterText(find.byType(TextFormField).at(3), 'Hyderabad');
+        await tester.enterText(find.byType(TextFormField).at(4), '500072');
+        await tester.enterText(find.byType(TextFormField).at(5), 'Sunita Devi');
+        // Same phone as registered worker
+        await tester.enterText(find.byType(TextFormField).at(6), '9876543210');
         await tester.pumpAndSettle();
 
         final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
@@ -711,12 +549,118 @@ void main() {
 
         expect(
           find.text(
-            'Referee phone number cannot be the same as your registered mobile number.',
+            'Emergency contact number cannot be the same as your registered mobile number.',
           ),
           findsOneWidget,
         );
       },
     );
+
+    testWidgets(
+      'Rejects emergency contact number formatted as +91 matching registered mobile',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        // Registered as +91 98765 43210
+        const authState = AuthState(
+          status: AuthStatus.authenticated,
+          session: AuthSession(
+            accessToken: 'mock_token',
+            refreshToken: 'mock_refresh',
+            mobile: '+91 98765 43210',
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildTestApp(
+            initialAuthState: authState,
+            child: OnboardingStep3AddressScreen(onNext: () {}),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Fill emergency contact with raw 10 digits
+        await tester.enterText(
+          find.byType(TextFormField).at(0),
+          'Ramesh Kumar',
+        );
+        await tester.enterText(
+          find.byType(TextFormField).at(1),
+          'Flat 101, Lake View',
+        );
+        await tester.enterText(find.byType(TextFormField).at(2), 'Kukatpally');
+        await tester.enterText(find.byType(TextFormField).at(3), 'Hyderabad');
+        await tester.enterText(find.byType(TextFormField).at(4), '500072');
+        await tester.enterText(find.byType(TextFormField).at(5), 'Sunita Devi');
+        await tester.enterText(find.byType(TextFormField).at(6), '9876543210');
+        await tester.pumpAndSettle();
+
+        final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
+        await tester.ensureVisible(nextBtn);
+        await tester.tap(nextBtn);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            'Emergency contact number cannot be the same as your registered mobile number.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+
+  group('BUG-007: Referee Phone Number Differs From Registered (Step 4)', () {
+    testWidgets('Rejects referee phone number matching registered worker mobile', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      const registeredMobile = '9876543210';
+      const authState = AuthState(
+        status: AuthStatus.authenticated,
+        session: AuthSession(
+          accessToken: 'mock_token',
+          refreshToken: 'mock_refresh',
+          mobile: registeredMobile,
+        ),
+      );
+
+      await tester.pumpWidget(
+        buildTestApp(
+          initialAuthState: authState,
+          child: OnboardingStep4ReferenceScreen(onNext: () {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Step 4 has Employer Name (field 0), Employer Phone (field 1), Relationship (field 2)
+      await tester.enterText(find.byType(TextFormField).at(0), 'Suresh Patel');
+      await tester.enterText(find.byType(TextFormField).at(1), '9876543210');
+      await tester.pumpAndSettle();
+
+      final nextBtn = find.widgetWithText(ElevatedButton, 'Next');
+      await tester.ensureVisible(nextBtn);
+      await tester.tap(nextBtn);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Referee phone number cannot be the same as your registered mobile number.',
+        ),
+        findsOneWidget,
+      );
+    });
 
     testWidgets(
       'Accepts referee phone number when different from registered mobile',
@@ -751,10 +695,7 @@ void main() {
           'Suresh Patel',
         );
         // Different mobile number
-        await tester.enterText(
-          find.byType(TextFormField).at(1),
-          '8765432109',
-        );
+        await tester.enterText(find.byType(TextFormField).at(1), '8765432109');
         await tester.pumpAndSettle();
 
         final nextBtn = find.widgetWithText(ElevatedButton, 'Next');

@@ -22,8 +22,7 @@ abstract final class OnboardingFlow {
     final hasUploadedIdentityDoc =
         verificationStatus?.checks.any(
           (c) =>
-              c.checkType.toUpperCase() == 'IDENTITY' &&
-              c.documents.isNotEmpty,
+              c.checkType.toUpperCase() == 'IDENTITY' && c.documents.isNotEmpty,
         ) ??
         false;
     if (hasUploadedIdentityDoc ||
@@ -32,8 +31,7 @@ abstract final class OnboardingFlow {
       return RouteNames.kycUpload;
     }
 
-    if (_hasItems(data['timeWindows']) ||
-        profile?.expectedSalary != null) {
+    if (_hasItems(data['timeWindows']) || profile?.expectedSalary != null) {
       return RouteNames.kycUpload;
     }
     if (_hasItems(data['shifts']) ||

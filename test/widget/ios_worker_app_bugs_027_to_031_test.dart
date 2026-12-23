@@ -466,7 +466,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           find.text(
-            'These time slots overlap. Please change the timings so each slot has a different time.',
+            'Your selected shifts overlap. Please choose different time slots.',
           ),
           findsOneWidget,
         );

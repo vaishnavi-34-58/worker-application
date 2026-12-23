@@ -7,108 +7,124 @@ import 'package:sevanest_worker_app/core/utils/phone_number_utils.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('BUG-011 and BUG-018 — Preferred Location: GPS Auto-Detection (LocationService)', () {
-    const channel = MethodChannel('com.sevanest.worker/location');
+  group(
+    'BUG-011 and BUG-018 — Preferred Location: GPS Auto-Detection (LocationService)',
+    () {
+      const channel = MethodChannel('com.sevanest.worker/location');
 
-    tearDown(() {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null);
-    });
-
-    test('Throws LocationServiceDisabledException when device GPS is disabled', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-        if (call.method == 'isLocationServiceEnabled') return false;
-        return null;
+      tearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
       });
 
-      final service = LocationService(channel);
-      expect(
-        () async => await service.getCurrentPosition(),
-        throwsA(
-          isA<LocationException>().having(
-            (e) => e.reason,
-            'reason',
-            LocationFailureReason.serviceDisabled,
-          ).having(
-            (e) => e.message,
-            'message',
-            contains('Location services are disabled on your device'),
-          ),
-        ),
-      );
-    });
+      test(
+        'Throws LocationServiceDisabledException when device GPS is disabled',
+        () async {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, (call) async {
+                if (call.method == 'isLocationServiceEnabled') return false;
+                return null;
+              });
 
-    test('Throws LocationPermissionDeniedException when permission is denied', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-        if (call.method == 'isLocationServiceEnabled') return true;
-        if (call.method == 'checkPermission') return false;
-        if (call.method == 'requestPermission') return false;
-        return null;
-      });
-
-      final service = LocationService(channel);
-      expect(
-        () async => await service.getCurrentPosition(),
-        throwsA(
-          isA<LocationException>().having(
-            (e) => e.reason,
-            'reason',
-            LocationFailureReason.permissionDenied,
-          ).having(
-            (e) => e.message,
-            'message',
-            contains('Location permission was denied'),
-          ),
-        ),
-      );
-    });
-
-    test('Retrieves real coordinates when permissions and GPS are active', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-        if (call.method == 'isLocationServiceEnabled') return true;
-        if (call.method == 'checkPermission') return true;
-        if (call.method == 'getCurrentPosition') {
-          return {'latitude': 17.4399, 'longitude': 78.3908};
-        }
-        return null;
-      });
-
-      final service = LocationService(channel);
-      final coords = await service.getCurrentPosition();
-      expect(coords.latitude, equals(17.4399));
-      expect(coords.longitude, equals(78.3908));
-    });
-
-    test('Handles platform unavailable exception cleanly', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-        if (call.method == 'isLocationServiceEnabled') return true;
-        if (call.method == 'checkPermission') return true;
-        if (call.method == 'getCurrentPosition') {
-          throw PlatformException(
-            code: 'UNAVAILABLE',
-            message: 'Unable to determine your GPS location.',
+          final service = LocationService(channel);
+          expect(
+            () async => await service.getCurrentPosition(),
+            throwsA(
+              isA<LocationException>()
+                  .having(
+                    (e) => e.reason,
+                    'reason',
+                    LocationFailureReason.serviceDisabled,
+                  )
+                  .having(
+                    (e) => e.message,
+                    'message',
+                    contains('Location services are disabled on your device'),
+                  ),
+            ),
           );
-        }
-        return null;
-      });
-
-      final service = LocationService(channel);
-      expect(
-        () async => await service.getCurrentPosition(),
-        throwsA(
-          isA<LocationException>().having(
-            (e) => e.reason,
-            'reason',
-            LocationFailureReason.unavailable,
-          ),
-        ),
+        },
       );
-    });
-  });
+
+      test(
+        'Throws LocationPermissionDeniedException when permission is denied',
+        () async {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, (call) async {
+                if (call.method == 'isLocationServiceEnabled') return true;
+                if (call.method == 'checkPermission') return false;
+                if (call.method == 'requestPermission') return false;
+                return null;
+              });
+
+          final service = LocationService(channel);
+          expect(
+            () async => await service.getCurrentPosition(),
+            throwsA(
+              isA<LocationException>()
+                  .having(
+                    (e) => e.reason,
+                    'reason',
+                    LocationFailureReason.permissionDenied,
+                  )
+                  .having(
+                    (e) => e.message,
+                    'message',
+                    contains('Location permission was denied'),
+                  ),
+            ),
+          );
+        },
+      );
+
+      test(
+        'Retrieves real coordinates when permissions and GPS are active',
+        () async {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, (call) async {
+                if (call.method == 'isLocationServiceEnabled') return true;
+                if (call.method == 'checkPermission') return true;
+                if (call.method == 'getCurrentPosition') {
+                  return {'latitude': 17.4399, 'longitude': 78.3908};
+                }
+                return null;
+              });
+
+          final service = LocationService(channel);
+          final coords = await service.getCurrentPosition();
+          expect(coords.latitude, equals(17.4399));
+          expect(coords.longitude, equals(78.3908));
+        },
+      );
+
+      test('Handles platform unavailable exception cleanly', () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              if (call.method == 'isLocationServiceEnabled') return true;
+              if (call.method == 'checkPermission') return true;
+              if (call.method == 'getCurrentPosition') {
+                throw PlatformException(
+                  code: 'UNAVAILABLE',
+                  message: 'Unable to determine your GPS location.',
+                );
+              }
+              return null;
+            });
+
+        final service = LocationService(channel);
+        expect(
+          () async => await service.getCurrentPosition(),
+          throwsA(
+            isA<LocationException>().having(
+              (e) => e.reason,
+              'reason',
+              LocationFailureReason.unavailable,
+            ),
+          ),
+        );
+      });
+    },
+  );
 
   group('BUG-012 — Work Preferences: Salary Range (> ₹50,000)', () {
     test('Validates salary amounts above ₹50,000 successfully', () {
@@ -136,11 +152,17 @@ void main() {
         contains('positive amount'),
       );
       expect(
-        ChargeBasis.validateAmount(basis: ChargeBasis.monthly, rawAmount: '-5000'),
+        ChargeBasis.validateAmount(
+          basis: ChargeBasis.monthly,
+          rawAmount: '-5000',
+        ),
         contains('positive amount'),
       );
       expect(
-        ChargeBasis.validateAmount(basis: ChargeBasis.monthly, rawAmount: '60000.50'),
+        ChargeBasis.validateAmount(
+          basis: ChargeBasis.monthly,
+          rawAmount: '60000.50',
+        ),
         contains('whole rupee'),
       );
     });
@@ -172,25 +194,33 @@ void main() {
       expect(filtered, equals(['Madhapur']));
     });
 
-    test('Detects when custom location is not in existing areas and avoids duplicates', () {
-      final areas = {'Kukatpally', 'Hitec City', 'Madhapur', 'Gachibowli'};
-      final custom1 = 'Banjara Hills';
-      final exists = areas.any((a) => a.toLowerCase() == custom1.toLowerCase());
-      expect(exists, isFalse);
+    test(
+      'Detects when custom location is not in existing areas and avoids duplicates',
+      () {
+        final areas = {'Kukatpally', 'Hitec City', 'Madhapur', 'Gachibowli'};
+        final custom1 = 'Banjara Hills';
+        final exists = areas.any(
+          (a) => a.toLowerCase() == custom1.toLowerCase(),
+        );
+        expect(exists, isFalse);
 
-      areas.add(custom1);
-      expect(areas.contains('Banjara Hills'), isTrue);
+        areas.add(custom1);
+        expect(areas.contains('Banjara Hills'), isTrue);
 
-      // Attempting to add same location in different case is detected as duplicate
-      final existsNow = areas.any((a) => a.toLowerCase() == 'banjara hills');
-      expect(existsNow, isTrue);
-    });
+        // Attempting to add same location in different case is detected as duplicate
+        final existsNow = areas.any((a) => a.toLowerCase() == 'banjara hills');
+        expect(existsNow, isTrue);
+      },
+    );
   });
 
   group('BUG-015 — Available Timings: Full Day Mutual Exclusivity', () {
     test('Full Day and individual time slots are mutually exclusive', () {
       const fullDay = 'Full Day (08:00 - 18:00)';
-      final selected = <String>{'Morning (08:00 - 12:00)', 'Evening (16:00 - 20:00)'};
+      final selected = <String>{
+        'Morning (08:00 - 12:00)',
+        'Evening (16:00 - 20:00)',
+      };
 
       // Selecting Full Day clears individual slots
       void selectTiming(String label, bool val) {
@@ -222,7 +252,10 @@ void main() {
       // Selecting Afternoon keeps Morning and adds Afternoon
       selectTiming('Afternoon (12:00 - 16:00)', true);
       expect(selected.contains(fullDay), isFalse);
-      expect(selected, containsAll(['Morning (08:00 - 12:00)', 'Afternoon (12:00 - 16:00)']));
+      expect(
+        selected,
+        containsAll(['Morning (08:00 - 12:00)', 'Afternoon (12:00 - 16:00)']),
+      );
 
       // Selecting Full Day again clears both Morning and Afternoon
       selectTiming(fullDay, true);
@@ -240,12 +273,17 @@ void main() {
       ];
 
       final uuidPattern = RegExp(r'^[0-9a-fA-F-]{36}$');
-      final validUuids = inputIds.where((id) => uuidPattern.hasMatch(id)).toList();
+      final validUuids = inputIds
+          .where((id) => uuidPattern.hasMatch(id))
+          .toList();
 
-      expect(validUuids, equals([
-        'd3b07384-d113-40e1-a080-69229fbc62be',
-        'c4a12345-e678-4901-b234-56789abcdef0',
-      ]));
+      expect(
+        validUuids,
+        equals([
+          'd3b07384-d113-40e1-a080-69229fbc62be',
+          'c4a12345-e678-4901-b234-56789abcdef0',
+        ]),
+      );
       expect(validUuids.contains('cat-pet-care'), isFalse);
     });
 
@@ -258,7 +296,8 @@ void main() {
         ),
       );
 
-      const rawJson = '{"statusCode":400,"message":["categoryIds must contain only valid UUIDs"],"error":"Bad Request"}';
+      const rawJson =
+          '{"statusCode":400,"message":["categoryIds must contain only valid UUIDs"],"error":"Bad Request"}';
       expect(
         PhoneNumberUtils.sanitizeErrorMessage(rawJson),
         equals(
@@ -268,4 +307,3 @@ void main() {
     });
   });
 }
-

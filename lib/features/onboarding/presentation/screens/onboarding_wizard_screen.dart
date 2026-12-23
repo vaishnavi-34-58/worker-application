@@ -37,11 +37,17 @@ class OnboardingWizardScreen extends ConsumerWidget {
       onPopInvokedWithResult: (didPop, result) async {
         if (!didPop) {
           if (currentStep > 1) {
-            ref.read(onboardingStateProvider.notifier).goToStep(currentStep - 1);
+            ref
+                .read(onboardingStateProvider.notifier)
+                .goToStep(currentStep - 1);
           } else {
-            await ref.read(authStateProvider.notifier).exitRegistrationToLogin();
+            await ref
+                .read(authStateProvider.notifier)
+                .exitRegistrationToLogin();
             if (context.mounted) {
-              Navigator.of(context).pushNamedAndRemoveUntil(RouteNames.login, (r) => false);
+              Navigator.of(
+                context,
+              ).pushNamedAndRemoveUntil(RouteNames.login, (r) => false);
             }
           }
         }
@@ -59,14 +65,22 @@ class OnboardingWizardScreen extends ConsumerWidget {
               color: AppColors.textNavy,
               size: 20,
             ),
-            tooltip: currentStep > 1 ? 'Back to previous step' : 'Back to login',
+            tooltip: currentStep > 1
+                ? 'Back to previous step'
+                : 'Back to login',
             onPressed: () async {
               if (currentStep > 1) {
-                ref.read(onboardingStateProvider.notifier).goToStep(currentStep - 1);
+                ref
+                    .read(onboardingStateProvider.notifier)
+                    .goToStep(currentStep - 1);
               } else {
-                await ref.read(authStateProvider.notifier).exitRegistrationToLogin();
+                await ref
+                    .read(authStateProvider.notifier)
+                    .exitRegistrationToLogin();
                 if (context.mounted) {
-                  Navigator.of(context).pushNamedAndRemoveUntil(RouteNames.login, (r) => false);
+                  Navigator.of(
+                    context,
+                  ).pushNamedAndRemoveUntil(RouteNames.login, (r) => false);
                 }
               }
             },
@@ -167,9 +181,7 @@ class OnboardingWizardScreen extends ConsumerWidget {
           key: const ValueKey(6),
           onBack: () => ref.read(onboardingStateProvider.notifier).goToStep(5),
           onSubmit: () {
-            Navigator.of(
-              context,
-            ).pushNamed(RouteNames.verificationStatus);
+            Navigator.of(context).pushNamed(RouteNames.verificationStatus);
           },
         );
     }

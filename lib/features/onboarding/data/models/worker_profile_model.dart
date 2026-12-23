@@ -277,19 +277,33 @@ class WorkerAddressModel {
 }
 
 class EmergencyContactModel {
-  const EmergencyContactModel({required this.name, required this.mobile});
+  const EmergencyContactModel({
+    required this.name,
+    required this.mobile,
+    this.relationship,
+  });
 
   final String name;
   final String mobile;
+  final String? relationship;
 
   factory EmergencyContactModel.fromJson(Map<String, dynamic> json) {
+    final rawRelationship = json['relationship']?.toString().trim();
     return EmergencyContactModel(
       name: (json['name'] ?? '') as String,
       mobile: (json['mobile'] ?? '') as String,
+      relationship: (rawRelationship != null && rawRelationship.isNotEmpty)
+          ? rawRelationship
+          : null,
     );
   }
 
-  Map<String, dynamic> toJson() => {'name': name, 'mobile': mobile};
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'mobile': mobile,
+    if (relationship != null && relationship!.trim().isNotEmpty)
+      'relationship': relationship!.trim(),
+  };
 }
 
 class PreviousEmployerModel {

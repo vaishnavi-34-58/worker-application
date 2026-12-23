@@ -46,7 +46,9 @@ class _PayoutHistoryScreenState extends ConsumerState<PayoutHistoryScreen> {
       final meta = wallet.payoutMeta;
       if (!wallet.isPayoutsLoading && wallet.payouts.length < meta.total) {
         _currentPage++;
-        ref.read(walletStateProvider.notifier).fetchPayouts(
+        ref
+            .read(walletStateProvider.notifier)
+            .fetchPayouts(
               page: _currentPage,
               status: _activeStatusFilter,
               loadMore: true,
@@ -57,10 +59,9 @@ class _PayoutHistoryScreenState extends ConsumerState<PayoutHistoryScreen> {
 
   void _loadData() {
     _currentPage = 1;
-    ref.read(walletStateProvider.notifier).fetchPayouts(
-          page: 1,
-          status: _activeStatusFilter,
-        );
+    ref
+        .read(walletStateProvider.notifier)
+        .fetchPayouts(page: 1, status: _activeStatusFilter);
   }
 
   void _showPayoutDetail(WithdrawalRecordModel initialPayout) async {
@@ -84,8 +85,8 @@ class _PayoutHistoryScreenState extends ConsumerState<PayoutHistoryScreen> {
                 : payout.requestedAt;
             final procDate = payout.processedAt != null
                 ? (payout.processedAt!.contains('T')
-                    ? payout.processedAt!.split('T').first
-                    : payout.processedAt!)
+                      ? payout.processedAt!.split('T').first
+                      : payout.processedAt!)
                 : null;
 
             final statusColor = switch (payout.status.toUpperCase()) {
@@ -143,7 +144,9 @@ class _PayoutHistoryScreenState extends ConsumerState<PayoutHistoryScreen> {
                         const SizedBox(height: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: statusBg,
                             borderRadius: BorderRadius.circular(20),
@@ -165,19 +168,28 @@ class _PayoutHistoryScreenState extends ConsumerState<PayoutHistoryScreen> {
                   const SizedBox(height: 14),
                   _buildDetailRow('Reference ID', '#${payout.id}'),
                   const SizedBox(height: 10),
-                  _buildDetailRow('Destination Account', payout.bankAccountMasked),
+                  _buildDetailRow(
+                    'Destination Account',
+                    payout.bankAccountMasked,
+                  ),
                   const SizedBox(height: 10),
                   _buildDetailRow('Requested Date', reqDate),
                   const SizedBox(height: 10),
                   _buildDetailRow(
                     'Processed Date',
-                    procDate ?? (payout.isPaid ? 'Completed' : 'Pending Bank Clearance'),
+                    procDate ??
+                        (payout.isPaid
+                            ? 'Completed'
+                            : 'Pending Bank Clearance'),
                   ),
                   if (payout.failureReason != null &&
                       payout.failureReason!.isNotEmpty) ...[
                     const SizedBox(height: 10),
-                    _buildDetailRow('Failure Reason', payout.failureReason!,
-                        isDestructive: true),
+                    _buildDetailRow(
+                      'Failure Reason',
+                      payout.failureReason!,
+                      isDestructive: true,
+                    ),
                   ],
                   const SizedBox(height: 20),
                   Container(
@@ -188,14 +200,19 @@ class _PayoutHistoryScreenState extends ConsumerState<PayoutHistoryScreen> {
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.lock_clock_outlined,
-                            size: 16, color: Color(0xFF64748B)),
+                        Icon(
+                          Icons.lock_clock_outlined,
+                          size: 16,
+                          color: Color(0xFF64748B),
+                        ),
                         SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Settlement transfers follow RBI RTGS/NEFT/IMPS processing windows.',
                             style: TextStyle(
-                                fontSize: 11.5, color: Color(0xFF64748B)),
+                              fontSize: 11.5,
+                              color: Color(0xFF64748B),
+                            ),
                           ),
                         ),
                       ],
@@ -210,8 +227,11 @@ class _PayoutHistoryScreenState extends ConsumerState<PayoutHistoryScreen> {
     );
   }
 
-  Widget _buildDetailRow(String label, String value,
-      {bool isDestructive = false}) {
+  Widget _buildDetailRow(
+    String label,
+    String value, {
+    bool isDestructive = false,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -331,81 +351,79 @@ class _PayoutHistoryScreenState extends ConsumerState<PayoutHistoryScreen> {
                 child: isLoading
                     ? const Center(child: CircularProgressIndicator())
                     : payouts.isEmpty
-                        ? Center(
-                            child: SingleChildScrollView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.all(24.0),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(
-                                    Icons.account_balance_wallet_outlined,
-                                    size: 54,
-                                    color: Color(0xFFCBD5E1),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  const Text(
-                                    'No Payouts Yet',
-                                    style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF1B3354),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  const Text(
-                                    "You haven't requested any bank withdrawals yet. Completed shift earnings can be transferred directly to your bank account.",
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF64748B),
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 20),
-                                  ElevatedButton(
-                                    onPressed: () => Navigator.pushNamed(
-                                      context,
-                                      RouteNames.walletWithdraw,
-                                    ),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF1B3354),
-                                      foregroundColor: Colors.white,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    child: const Text(
-                                      'Withdraw Funds',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                ],
+                    ? Center(
+                        child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(24.0),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.account_balance_wallet_outlined,
+                                size: 54,
+                                color: Color(0xFFCBD5E1),
                               ),
-                            ),
-                          )
-                        : ListView.separated(
-                            controller: _scrollController,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.all(16),
-                            itemCount: payouts.length +
-                                (wallet.isPayoutsLoading ? 1 : 0),
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 12),
-                            itemBuilder: (ctx, idx) {
-                              if (idx == payouts.length) {
-                                return const Center(
-                                  child: Padding(
-                                    padding: EdgeInsets.all(16.0),
-                                    child: CircularProgressIndicator(),
+                              const SizedBox(height: 14),
+                              const Text(
+                                'No Payouts Yet',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1B3354),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                "You haven't requested any bank withdrawals yet. Completed shift earnings can be transferred directly to your bank account.",
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF64748B),
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              ElevatedButton(
+                                onPressed: () => Navigator.pushNamed(
+                                  context,
+                                  RouteNames.walletWithdraw,
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF1B3354),
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
-                                );
-                              }
-                              final payout = payouts[idx];
-                              return _buildPayoutCard(payout);
-                            },
+                                ),
+                                child: const Text(
+                                  'Withdraw Funds',
+                                  style: TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ],
                           ),
+                        ),
+                      )
+                    : ListView.separated(
+                        controller: _scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(16),
+                        itemCount:
+                            payouts.length + (wallet.isPayoutsLoading ? 1 : 0),
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        itemBuilder: (ctx, idx) {
+                          if (idx == payouts.length) {
+                            return const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(16.0),
+                                child: CircularProgressIndicator(),
+                              ),
+                            );
+                          }
+                          final payout = payouts[idx];
+                          return _buildPayoutCard(payout);
+                        },
+                      ),
               ),
             ),
           ],
@@ -516,11 +534,16 @@ class _PayoutHistoryScreenState extends ConsumerState<PayoutHistoryScreen> {
               children: [
                 Text(
                   'Ref #${payout.id.length > 8 ? payout.id.substring(0, 8) : payout.id} • $dateStr',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF94A3B8),
+                  ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: statusBg,
                     borderRadius: BorderRadius.circular(6),

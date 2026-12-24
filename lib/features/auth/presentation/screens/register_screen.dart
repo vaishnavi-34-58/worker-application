@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/app/route_names.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
@@ -28,6 +27,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _mobileFocusNode = FocusNode();
   final _formKey = GlobalKey<FormState>();
   String? _mobileError;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -49,54 +49,71 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       'Please enter a valid Indian mobile number starting with 6, 7, 8, or 9.';
 
   Future<void> _handleSendOtp() async {
-    final raw = _mobileController.text.trim();
-    if (raw.isEmpty) {
+    if (_isSubmitting) return;
+    final validation = PhoneNumberUtils.parseAndValidateIndianMobile(
+      _mobileController.text,
+      emptyMessage: 'Please enter your mobile number to register',
+      invalidMessage: _friendlyMobileError,
+    );
+    if (!validation.isValid) {
       setState(() {
-        _mobileError = 'Please enter your mobile number to register';
+        _mobileError = validation.errorMessage;
       });
       return;
     }
-    if (raw.length != 10 || !RegExp(r'^[6-9]\d{9}$').hasMatch(raw)) {
-      setState(() {
-        _mobileError = _friendlyMobileError;
-      });
-      return;
-    }
-    setState(() => _mobileError = null);
-
-    final success = await ref.read(authStateProvider.notifier).sendOtp(raw);
-
-    if (!mounted) return;
-
-    if (success) {
-      Navigator.of(context).pushNamed(
-        RouteNames.otpVerification,
-        arguments: {'mobile': raw, 'isRegistration': true},
+    final normalized = validation.normalizedNumber!;
+    if (_mobileController.text.trim() != normalized) {
+      _mobileController.text = normalized;
+      _mobileController.selection = TextSelection.collapsed(
+        offset: normalized.length,
       );
-    } else {
-      final rawError = ref.read(authStateProvider).errorMessage;
-      final isMobileError =
-          rawError != null &&
-          (rawError.toLowerCase().contains('mobile') ||
-              rawError.toLowerCase().contains('phone') ||
-              rawError.toLowerCase().contains('number') ||
-              rawError.toLowerCase().contains('invalid'));
-      final displayError = isMobileError
-          ? _friendlyMobileError
-          : PhoneNumberUtils.sanitizeErrorMessage(
-              rawError,
-              defaultMessage: 'Failed to send OTP. Please try again.',
-            );
-      if (isMobileError) {
-        setState(() => _mobileError = _friendlyMobileError);
+    }
+    setState(() {
+      _mobileError = null;
+      _isSubmitting = true;
+    });
+
+    try {
+      final success = await ref
+          .read(authStateProvider.notifier)
+          .sendOtp(normalized);
+
+      if (!mounted) return;
+
+      if (success) {
+        await Navigator.of(context).pushNamed(
+          RouteNames.otpVerification,
+          arguments: {'mobile': normalized, 'isRegistration': true},
+        );
+      } else {
+        final rawError = ref.read(authStateProvider).errorMessage;
+        final isMobileError =
+            rawError != null &&
+            (rawError.toLowerCase().contains('mobile') ||
+                rawError.toLowerCase().contains('phone') ||
+                rawError.toLowerCase().contains('number') ||
+                rawError.toLowerCase().contains('invalid'));
+        final displayError = isMobileError
+            ? _friendlyMobileError
+            : PhoneNumberUtils.sanitizeErrorMessage(
+                rawError,
+                defaultMessage: 'Failed to send OTP. Please try again.',
+              );
+        if (isMobileError) {
+          setState(() => _mobileError = _friendlyMobileError);
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(displayError),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(displayError),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
@@ -358,9 +375,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             controller: _mobileController,
                             focusNode: _mobileFocusNode,
                             keyboardType: TextInputType.phone,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(10),
+                            autofillHints: const [
+                              AutofillHints.telephoneNumberNational,
+                              AutofillHints.telephoneNumber,
+                            ],
+                            inputFormatters: const [
+                              IndianMobileInputFormatter(),
                             ],
                             onChanged: (val) {
                               if (_mobileError != null) {
@@ -424,7 +444,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     minHeight: 50,
                     child: ElevatedButton(
                       key: const Key('registerSendOtpButton'),
-                      onPressed: isLoading ? null : _handleSendOtp,
+                      onPressed: (isLoading || _isSubmitting)
+                          ? null
+                          : _handleSendOtp,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
@@ -438,7 +460,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: isLoading
+                      child: (isLoading || _isSubmitting)
                           ? const SizedBox(
                               width: 20,
                               height: 20,

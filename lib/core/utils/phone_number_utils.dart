@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/services.dart';
 
 /// Utility functions for Indian mobile number validation, phone number normalization,
 /// and error message sanitization across authentication and onboarding workflows.
@@ -218,5 +219,165 @@ abstract final class PhoneNumberUtils {
     }
 
     return text;
+  }
+
+  /// Validates and normalizes an Indian mobile input string (10 digits, `+91...`, or `91...`).
+  ///
+  /// Rejects invalid country-code prefixes, leading-zero numbers, short numbers,
+  /// and numbers longer than the accepted format without silently truncating into
+  /// a different subscriber's number.
+  static IndianMobileValidationResult parseAndValidateIndianMobile(
+    String? input, {
+    String emptyMessage = 'Please enter your mobile number',
+    String invalidMessage = 'Please enter a valid Indian mobile number.',
+  }) {
+    final trimmed = (input ?? '').trim();
+    if (trimmed.isEmpty) {
+      return IndianMobileValidationResult(errorMessage: emptyMessage);
+    }
+
+    final hasPlus = trimmed.startsWith('+');
+    final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) {
+      return IndianMobileValidationResult(errorMessage: invalidMessage);
+    }
+
+    if (hasPlus) {
+      if (!digits.startsWith('91')) {
+        return const IndianMobileValidationResult(
+          errorMessage:
+              'Invalid country code. Please enter a 10-digit Indian mobile number (+91).',
+        );
+      }
+      final national = digits.substring(2);
+      if (national.startsWith('0')) {
+        return const IndianMobileValidationResult(
+          errorMessage:
+              'Please enter a 10-digit Indian mobile number without a leading 0, starting with 6, 7, 8, or 9.',
+        );
+      }
+      if (national.length < 10) {
+        return IndianMobileValidationResult(errorMessage: invalidMessage);
+      }
+      if (national.length > 10) {
+        return const IndianMobileValidationResult(
+          errorMessage:
+              'Mobile number is too long. Please enter a valid 10-digit Indian mobile number.',
+        );
+      }
+      if (!RegExp(r'^[6-9]\d{9}$').hasMatch(national)) {
+        return IndianMobileValidationResult(errorMessage: invalidMessage);
+      }
+      return IndianMobileValidationResult(normalizedNumber: national);
+    }
+
+    if (digits.startsWith('0')) {
+      return const IndianMobileValidationResult(
+        errorMessage:
+            'Please enter a 10-digit Indian mobile number without a leading 0, starting with 6, 7, 8, or 9.',
+      );
+    }
+
+    if (digits.length == 12 && digits.startsWith('91')) {
+      final national = digits.substring(2);
+      if (!RegExp(r'^[6-9]\d{9}$').hasMatch(national)) {
+        return IndianMobileValidationResult(errorMessage: invalidMessage);
+      }
+      return IndianMobileValidationResult(normalizedNumber: national);
+    }
+
+    if (digits.length < 10) {
+      return IndianMobileValidationResult(errorMessage: invalidMessage);
+    }
+
+    if (digits.length > 10) {
+      return const IndianMobileValidationResult(
+        errorMessage:
+            'Mobile number is too long. Please enter a valid 10-digit Indian mobile number.',
+      );
+    }
+
+    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(digits)) {
+      return IndianMobileValidationResult(errorMessage: invalidMessage);
+    }
+
+    return IndianMobileValidationResult(normalizedNumber: digits);
+  }
+}
+
+/// Result of validating and normalizing an Indian mobile number.
+class IndianMobileValidationResult {
+  const IndianMobileValidationResult({
+    this.normalizedNumber,
+    this.errorMessage,
+  });
+
+  final String? normalizedNumber;
+  final String? errorMessage;
+
+  bool get isValid => normalizedNumber != null && errorMessage == null;
+}
+
+/// Formats Indian mobile input while preserving `+91` / `91` country-code prefixes
+/// until normalized to 10 digits, without silently truncating a prefixed number
+/// into a different 10-digit number.
+class IndianMobileInputFormatter extends TextInputFormatter {
+  const IndianMobileInputFormatter({this.maxRawDigits = 15});
+
+  final int maxRawDigits;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final trimmedLeft = newValue.text.trimLeft();
+    final hasLeadingPlus = trimmedLeft.startsWith('+');
+    var digits = trimmedLeft.replaceAll(RegExp(r'\D'), '');
+
+    if (digits.length > maxRawDigits) {
+      digits = digits.substring(0, maxRawDigits);
+    }
+
+    String formatted;
+    if (hasLeadingPlus) {
+      if (digits.startsWith('91') &&
+          digits.length == 12 &&
+          RegExp(r'^[6-9]\d{9}$').hasMatch(digits.substring(2))) {
+        formatted = digits.substring(2);
+      } else {
+        formatted = '+$digits';
+      }
+    } else if (digits.length == 12 &&
+        digits.startsWith('91') &&
+        RegExp(r'^[6-9]\d{9}$').hasMatch(digits.substring(2))) {
+      formatted = digits.substring(2);
+    } else {
+      formatted = digits;
+    }
+
+    // Preserve cursor position cleanly when editing or normalizing.
+    int cursorOffset;
+    if (formatted != newValue.text) {
+      if (newValue.selection.baseOffset >= newValue.text.length) {
+        cursorOffset = formatted.length;
+      } else {
+        final rawBeforeCursor = newValue.text.substring(
+          0,
+          newValue.selection.baseOffset.clamp(0, newValue.text.length),
+        );
+        final keptBefore = rawBeforeCursor
+            .replaceAll(RegExp(r'[^\d+]'), '')
+            .length;
+        cursorOffset = keptBefore.clamp(0, formatted.length);
+      }
+    } else {
+      cursorOffset = newValue.selection.baseOffset.clamp(0, formatted.length);
+    }
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: cursorOffset),
+    );
   }
 }

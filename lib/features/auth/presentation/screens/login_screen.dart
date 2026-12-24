@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_worker_app/app/route_names.dart';
 import 'package:sevanest_worker_app/core/constants/app_colors.dart';
@@ -38,16 +37,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _handleContinue() async {
     if (_isSubmitting) return;
-    final raw = _mobileController.text.trim();
-    if (raw.isEmpty) {
-      setState(() => _mobileError = 'Please enter your mobile number');
+    final validation = PhoneNumberUtils.parseAndValidateIndianMobile(
+      _mobileController.text,
+      emptyMessage: 'Please enter your mobile number',
+    );
+    if (!validation.isValid) {
+      setState(() => _mobileError = validation.errorMessage);
       return;
     }
-    if (raw.length != 10 || !PhoneNumberUtils.isValidIndianMobile(raw)) {
-      setState(
-        () => _mobileError = 'Please enter a valid Indian mobile number.',
+    final normalized = validation.normalizedNumber!;
+    if (_mobileController.text.trim() != normalized) {
+      _mobileController.text = normalized;
+      _mobileController.selection = TextSelection.collapsed(
+        offset: normalized.length,
       );
-      return;
     }
     setState(() {
       _mobileError = null;
@@ -55,14 +58,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     try {
-      final success = await ref.read(authStateProvider.notifier).sendOtp(raw);
+      final success = await ref
+          .read(authStateProvider.notifier)
+          .sendOtp(normalized);
 
       if (!mounted) return;
 
       if (success) {
         await Navigator.of(context).pushNamed(
           RouteNames.otpVerification,
-          arguments: {'mobile': raw, 'isRegistration': false},
+          arguments: {'mobile': normalized, 'isRegistration': false},
         );
       } else {
         final rawError = ref.read(authStateProvider).errorMessage;
@@ -95,7 +100,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _handleRegister() async {
     final raw = _mobileController.text.trim();
-    Navigator.of(context).pushNamed(RouteNames.register, arguments: raw);
+    final validation = PhoneNumberUtils.parseAndValidateIndianMobile(raw);
+    Navigator.of(context).pushNamed(
+      RouteNames.register,
+      arguments: validation.normalizedNumber ?? raw,
+    );
   }
 
   @override
@@ -302,9 +311,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             controller: _mobileController,
                             focusNode: _mobileFocusNode,
                             keyboardType: TextInputType.phone,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(10),
+                            autofillHints: const [
+                              AutofillHints.telephoneNumberNational,
+                              AutofillHints.telephoneNumber,
+                            ],
+                            inputFormatters: const [
+                              IndianMobileInputFormatter(),
                             ],
                             onChanged: (val) {
                               if (_mobileError != null) {

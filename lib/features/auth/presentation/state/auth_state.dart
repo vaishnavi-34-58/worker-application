@@ -217,7 +217,10 @@ class AuthNotifier extends Notifier<AuthState> {
     } catch (e) {
       state = state.copyWith(
         status: AuthStatus.unauthenticated,
-        errorMessage: e.toString().replaceFirst('Exception: ', ''),
+        errorMessage: PhoneNumberUtils.sanitizeErrorMessage(
+          e.toString().replaceFirst('Exception: ', ''),
+          defaultMessage: 'Code verification failed. Please try again.',
+        ),
       );
       return false;
     }

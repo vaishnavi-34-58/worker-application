@@ -119,6 +119,7 @@ class SupportNotifier extends Notifier<SupportState> {
   }
 
   Future<void> loadTickets({String? tab}) async {
+    if (state.isLoading) return;
     final activeTab = tab ?? state.selectedTab;
     state = state.copyWith(
       isLoading: true,

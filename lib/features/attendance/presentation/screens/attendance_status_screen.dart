@@ -285,15 +285,26 @@ class _AttendanceStatusScreenState
             targetLat,
             targetLng,
           );
+          final withinGeofence = dist <= 150.0;
           setState(() {
             _distanceFromHouseholdMeters = dist;
-            _isGeofenceVerified = dist <= 150.0;
+            _isGeofenceVerified = withinGeofence;
           });
+          if (!withinGeofence) {
+            setState(() {
+              _actionErrorMessage =
+                  'You are ${dist.round()} m away from the shift location. Please move within 150 m to check in.';
+            });
+            return;
+          }
         } else if (coords != null) {
           setState(() {
             _distanceFromHouseholdMeters = null;
             _isGeofenceVerified = false;
+            _actionErrorMessage =
+                'Booking location coordinates are unavailable. Location check cannot be completed.';
           });
+          return;
         }
       } on LocationException catch (e) {
         if (!mounted) return;

@@ -154,9 +154,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
           );
         }
 
-        // DEF_007: Registering with an already registered mobile number keeps
-        // the verified session and routes directly to the worker's account
-        // instead of logging out back to the sign-in screen.
+        // TC_AUTH_021 / DEF-002: Registering an already-registered mobile number
+        // must not retain an unintended authenticated session. Clear tokens/state
+        // and redirect the worker to Login with a clear message.
         final isExistingWorker =
             !isNewUser &&
             obState.profile != null &&
@@ -166,17 +166,23 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     obState.profile!.name != 'Worker'));
 
         if (widget.isRegistration && isExistingWorker) {
+          await ref.read(authStateProvider.notifier).logout();
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               key: Key('workerAlreadyExistsSnackBar'),
               content: Text(
-                'Welcome back! Signing you into your existing account.',
+                'An account already exists with this mobile number. Please sign in.',
               ),
               backgroundColor: AppColors.info,
               behavior: SnackBarBehavior.floating,
               duration: Duration(seconds: 4),
             ),
           );
+          Navigator.of(
+            context,
+          ).pushNamedAndRemoveUntil(RouteNames.login, (route) => false);
+          return;
         }
 
         if (obState.profile == null) {

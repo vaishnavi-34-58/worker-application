@@ -147,7 +147,9 @@ class SupportRepositoryImpl implements SupportRepository {
         }
       }
     } catch (_) {
-      // Fall through to return cached list on network failure
+      // Propagate network/server failures so SupportNotifier surfaces an error
+      // while preserving existing cached tickets in UI state.
+      rethrow;
     }
 
     if (statusFilter == null || statusFilter == 'All') {

@@ -795,14 +795,14 @@ void main() {
         await tester.tap(find.byKey(const Key('verifyButton')));
         await tester.pumpAndSettle();
 
-        expect(find.text('Home Screen Marker'), findsOneWidget);
-        expect(find.text('Sign In Screen Marker'), findsNothing);
-        expect(authRepo.logoutCalled, isFalse);
-        expect(tokenStorage.clearCalled, isFalse);
-        expect(await tokenStorage.getAccessToken(), isNotNull);
+        expect(find.text('Sign In Screen Marker'), findsOneWidget);
+        expect(find.text('Home Screen Marker'), findsNothing);
+        expect(authRepo.logoutCalled, isTrue);
+        expect(tokenStorage.clearCalled, isTrue);
+        expect(await tokenStorage.getAccessToken(), isNull);
         expect(
           container.read(authStateProvider).status,
-          AuthStatus.authenticated,
+          AuthStatus.unauthenticated,
         );
       },
     );
